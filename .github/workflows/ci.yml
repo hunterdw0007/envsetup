@@ -56,6 +56,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: No new comments (docs/adr/0002-no-code-comments.md)
+        run: |
+          go vet ./.github/scripts/comments
+          go test -count=1 ./.github/scripts/comments
+          go run ./.github/scripts/comments check
+
       - name: tests/release.sh
         run: tests/release.sh
 

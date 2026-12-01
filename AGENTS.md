@@ -11,7 +11,7 @@ Every change must keep the requirements true.
 ## Writing rules
 
 All writing in this repo follows these five rules.
-They cover docs, code comments, messages that users see, commit messages and PR descriptions.
+They cover docs, ADRs, messages that users see, commit messages and PR descriptions.
 
 1. Use active voice.
 2. Write all sentences in 20 words or fewer.
@@ -21,6 +21,33 @@ They cover docs, code comments, messages that users see, commit messages and PR 
 
 Names of tools, commands, files and variables are not jargon.
 Explain any other technical term the first time you use it.
+
+## Comments
+
+envsetup's code has no comments.
+[ADR 0002](docs/adr/0002-no-code-comments.md) explains why.
+
+- Do not add a comment to a `*.go`, `*.sh` or `*.yml` file.
+- Make the code clear with names, types, small functions and tests.
+- Record a design decision in an ADR (architecture decision record) in `docs/adr/`.
+  [`docs/adr/README.md`](docs/adr/README.md) explains how.
+- Record why a change happened in its commit message.
+- Track a known problem or a shortcut in an issue, not in the code.
+- Some lines look like comments, but tools read them.
+  These stay: a shebang, a shellcheck directive, a Go directive such as `//go:embed`, and a Dependabot version after a pinned action.
+- `config.example.sh` is documentation for users, so its comments stay.
+- `.github/scripts/comments` finds the comments.
+  It uses `go/parser` for Go and `shfmt --to-json` for shell, and it reads YAML line by line.
+- `.github/comment-baseline` lists the comment lines that each file may still have.
+  An empty file means that no file may have any.
+- CI runs `go run ./.github/scripts/comments check`.
+  It fails when a file has more comment lines than its baseline.
+  It also fails when a file has fewer, so the baseline only goes down.
+- After you delete comments, run `go run ./.github/scripts/comments update` and commit the baseline.
+  `update` never raises a count.
+- `go run ./.github/scripts/comments list [file...]` prints each comment.
+  `go run ./.github/scripts/comments strip <file>...` deletes them.
+- The `/delete-comment` skill (`.claude/skills/delete-comment/SKILL.md`) runs the audit again on files with comments.
 
 ## Commit messages
 
@@ -178,7 +205,8 @@ The file `version` next to the copy records the release.
   shellcheck also fails on syntax errors.
   So a script that fails locally also fails in CI.
 - To silence one shellcheck warning, add `# shellcheck disable=SC____` on that line.
-  Add a comment that explains why.
+  Put the reason on the same line, after a second `#`: `# shellcheck disable=SC2086 # split on purpose`.
+  The comment check treats the whole line as a directive.
   Do not silence a whole file.
   Fix the cause instead when the fix is simple.
   For example, SC2155 asks for `VAR=$(cmd); export VAR` instead of `export VAR=$(cmd)`.
@@ -312,7 +340,7 @@ envsetup is a Go program: `cmd/envsetup`, `internal/setup` and `internal/ui`.
   `envsetup::arch` returns `amd64` or `arm64`.
 - Run steps that need root through `envsetup::as_root`.
   It uses sudo or doas, or runs the step directly when the user is already root.
-- Write a comment for any other assumption about the OS or architecture.
+- Record any other assumption about the OS or architecture in [ADR 0006](docs/adr/0006-pinned-downloads-and-installers.md).
 
 ## Where new content goes
 
@@ -382,6 +410,7 @@ On pushes to `main`, it also runs `release` after `shell-checks`, `smoke` and `g
 `.github/workflows/commits.yml` checks the commit messages and the PR title on every PR.
 
 - `shell-checks` runs `shellcheck` and `shfmt` on every `*.sh` file.
+  It also runs the comment check and its tests (see Comments).
   It also runs `tests/release.sh`.
   That script tests the release flow against a local test remote with the hash-locked commitizen.
   To run it locally, put `cz` on your PATH.

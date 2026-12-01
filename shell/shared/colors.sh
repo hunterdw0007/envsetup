@@ -1,17 +1,7 @@
 # shellcheck shell=bash
-# This file sets ANSI color and style variables for your own shell.
-# functions.sh loads it.
-# Usage: echo -e "${RED}This is red text${RESET}"
-# Run show_colors to see every color.
-# Each value is only a default.
-# If a variable with the same name already has a value, this file does not change it.
-# For example, you may set one in your startup file before the envsetup block.
-# envsetup's own functions do not use these variables.
 
-# Reset
 : "${RESET=\033[0m}"
 
-# Regular Colors
 : "${BLACK=\033[0;30m}"
 : "${RED=\033[0;31m}"
 : "${GREEN=\033[0;32m}"
@@ -21,7 +11,6 @@
 : "${CYAN=\033[0;36m}"
 : "${WHITE=\033[0;37m}"
 
-# Bold Colors
 : "${BOLD_BLACK=\033[1;30m}"
 : "${BOLD_RED=\033[1;31m}"
 : "${BOLD_GREEN=\033[1;32m}"
@@ -31,7 +20,6 @@
 : "${BOLD_CYAN=\033[1;36m}"
 : "${BOLD_WHITE=\033[1;37m}"
 
-# Underlined Colors
 : "${UNDERLINE_BLACK=\033[4;30m}"
 : "${UNDERLINE_RED=\033[4;31m}"
 : "${UNDERLINE_GREEN=\033[4;32m}"
@@ -41,7 +29,6 @@
 : "${UNDERLINE_CYAN=\033[4;36m}"
 : "${UNDERLINE_WHITE=\033[4;37m}"
 
-# Background Colors
 : "${BG_BLACK=\033[40m}"
 : "${BG_RED=\033[41m}"
 : "${BG_GREEN=\033[42m}"
@@ -51,7 +38,6 @@
 : "${BG_CYAN=\033[46m}"
 : "${BG_WHITE=\033[47m}"
 
-# High Intensity (Bright) Colors
 : "${BRIGHT_BLACK=\033[0;90m}"
 : "${BRIGHT_RED=\033[0;91m}"
 : "${BRIGHT_GREEN=\033[0;92m}"
@@ -61,7 +47,6 @@
 : "${BRIGHT_CYAN=\033[0;96m}"
 : "${BRIGHT_WHITE=\033[0;97m}"
 
-# High Intensity Background Colors
 : "${BG_BRIGHT_BLACK=\033[0;100m}"
 : "${BG_BRIGHT_RED=\033[0;101m}"
 : "${BG_BRIGHT_GREEN=\033[0;102m}"
@@ -71,7 +56,6 @@
 : "${BG_BRIGHT_CYAN=\033[0;106m}"
 : "${BG_BRIGHT_WHITE=\033[0;107m}"
 
-# Text Styles
 : "${BOLD=\033[1m}"
 : "${DIM=\033[2m}"
 : "${ITALIC=\033[3m}"
@@ -80,7 +64,6 @@
 : "${REVERSE=\033[7m}"
 : "${STRIKETHROUGH=\033[9m}"
 
-# Reset Styles (turn off one style)
 : "${RESET_BOLD=\033[22m}"
 : "${RESET_DIM=\033[22m}"
 : "${RESET_ITALIC=\033[23m}"
@@ -89,12 +72,10 @@
 : "${RESET_REVERSE=\033[27m}"
 : "${RESET_STRIKETHROUGH=\033[29m}"
 
-# Short names
 : "${NC=$RESET}"
 : "${GRAY=$BRIGHT_BLACK}"
 : "${GREY=$BRIGHT_BLACK}"
 
-# show_colors prints every color and style.
 show_colors() {
 	echo -e "${BOLD}Regular Colors:${RESET}"
 	echo -e "${BLACK}BLACK${RESET} ${RED}RED${RESET} ${GREEN}GREEN${RESET} ${YELLOW}YELLOW${RESET}"

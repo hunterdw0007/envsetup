@@ -1,28 +1,16 @@
 #!/usr/bin/env bash
-# The smoke test runs envsetup for real on a bare Ubuntu container.
-# Only the slow parts and the network parts are fakes: gum's menus, package installs and vendor downloads.
-# These parts are real: the git install, the clone and the setup.sh menu flow.
-# The startup file links, and a real bash and zsh that load the result, are real too.
 #
-#   docker run --rm -t -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/smoke.sh
 #
-# The test needs a terminal (-t), because install.sh starts setup.sh through /dev/tty.
-# It needs a temporary container, because it installs git and zsh and writes to /root.
-# SMOKE_APT_CACHE is a folder of apt lists and .debs for git, zsh and jq (lists/, archives/).
-# With it, the test can run offline, as CI does (see the smoke job in ci.yml).
-# From CI, Ubuntu's package servers often take minutes.
 # shellcheck disable=SC2016 # code in single quotes expands later, in the fakes and test shells
 set -euo pipefail
 
 SRC=/src
 CLONE=/root/envsetup
 W=/tmp/smoke
-STUBS=$W/stubs     # fake gum and sudo, on PATH for every run
-OFFLINE=$W/offline # fake package manager, curl, chsh, and vendor tools that count as installed
-HOOKS=$W/hooks     # fake direnv and zoxide that print a marker function as their hook, and a fake vim
+STUBS=$W/stubs
+OFFLINE=$W/offline
+HOOKS=$W/hooks
 export SMOKE_LOG=$W/calls.log SMOKE_CHOICES=$W/choices SMOKE_CONFIRMS=$W/confirms
-# The container has no Go, so CI builds envsetup outside and mounts it (see the smoke job in ci.yml).
-# setup.sh and install.sh run this binary instead of building one.
 export ENVSETUP_BIN=${ENVSETUP_BIN:-/envsetup-bin/envsetup}
 failures=0
 
@@ -40,25 +28,18 @@ has() { command -v "$1" >/dev/null; }
 count() { grep -cF -- "$1" "$2" || true; }
 not_grep() { ! grep -q -- "$1" "$2"; }
 none_exist() { for f; do [ ! -e "$f" ] || return 1; done; }
-# none_exist_in <text> <file>... passes when none of the files contain the text.
 none_exist_in() {
 	local text=$1 f
 	shift
 	for f; do ! grep -qF -- "$text" "$f" || return 1; done
 }
 not() { ! "$@"; }
-same_list() { [ -n "$1" ] && [ "$1" = "$2" ]; } # an empty expected list means a broken test, not a pass
-# Both commits must exist, so two failed lookups cannot count as equal.
+same_list() { [ -n "$1" ] && [ "$1" = "$2" ]; }
 same_commit() {
 	local a b
 	a=$(git -C "$1" rev-parse --verify -q HEAD) && b=$(git -C "$2" rev-parse --verify -q HEAD) && [ "$a" = "$b" ]
 }
 
-# Find the commit under test, for install.sh's ENVSETUP_VERSION.
-# Without it, install.sh would pick the newest release.
-# Use the branch that /src has checked out.
-# When HEAD is detached, as in CI, use the commit itself.
-# Read the files by hand, because git is missing until the test installs it.
 read -r UNDER_TEST <"$SRC/.git/HEAD"
 UNDER_TEST=${UNDER_TEST#ref: refs/heads/}
 
@@ -67,16 +48,11 @@ UNDER_TEST=${UNDER_TEST#ref: refs/heads/}
 	exit 2
 }
 if [[ -n "${SMOKE_APT_CACHE:-}" ]]; then
-	rm -f /etc/apt/apt.conf.d/docker-clean # it deletes the .debs after apt installs them
+	rm -f /etc/apt/apt.conf.d/docker-clean
 	cp -a "$SMOKE_APT_CACHE/lists/." /var/lib/apt/lists/
 	cp "$SMOKE_APT_CACHE"/archives/*.deb /var/cache/apt/archives/
-	# Offline, apt-get update would spend about 8 seconds on retries.
-	# One failed try for each source is enough.
 	echo 'Acquire::Retries "0";' >/etc/apt/apt.conf.d/99smoke
 fi
-# The container is temporary, so dpkg does not need to fsync every file it unpacks.
-# Skip recommended packages, which are half of git's 50 or so packages.
-# The container is then smaller and faster.
 echo force-unsafe-io >/etc/dpkg/dpkg.cfg.d/smoke
 echo 'APT::Install-Recommends "0";' >/etc/apt/apt.conf.d/98smoke
 
@@ -84,19 +60,11 @@ mkdir -p "$STUBS" "$OFFLINE"
 : >"$SMOKE_CONFIRMS"
 
 cp "$SRC/tests/gum.sh" "$STUBS/gum"
-# The test is root in the container, and a real machine has sudo.
 printf '#!/bin/sh\nexec "$@"\n' >"$STUBS/sudo"
 
-# The fake apt-get refuses any install that includes smoke-conflict, like a real package conflict.
-# Like the real apt-get, it fails for a user who is not root, and then it logs nothing.
 printf '#!/bin/sh\n[ "$(id -u)" = 0 ] || { echo "apt-get: are you root?" >&2; exit 100; }\necho "apt-get $*" >>"$SMOKE_LOG"\ncase "$*" in *smoke-conflict*) exit 100 ;; esac\n' >"$OFFLINE/apt-get"
 printf '#!/bin/sh\necho "chsh $*" >>"$SMOKE_LOG"\n' >"$OFFLINE/chsh"
-# --status asks dpkg-query about each package, and the fake apt-get installs none.
-# So the fake dpkg-query reports every package as installed.
 printf '#!/bin/sh\necho "install ok installed"\n' >"$OFFLINE/dpkg-query"
-# The fake curl serves a fake oh-my-zsh installer, a fake kubectl, and install.sh for the envsetup command.
-# Any other download is a bug in the test.
-# SMOKE_CURL_FAIL=1 makes every download fail, as offline.
 cat >"$OFFLINE/curl" <<'EOF'
 #!/bin/sh
 echo "curl $*" >>"$SMOKE_LOG"
@@ -123,8 +91,6 @@ esac
 EOF
 for tool in kubectl helm terraform aws docker lazygit; do printf '#!/bin/sh\n' >"$OFFLINE/$tool"; done
 printf '#!/bin/sh\necho "gh $*" >>"$SMOKE_LOG"\n' >"$OFFLINE/gh"
-# The container has no openssh-client.
-# A real ssh-keygen would also wait for a passphrase.
 cp "$SRC/tests/ssh-keygen.sh" "$OFFLINE/ssh-keygen"
 mkdir -p "$HOOKS"
 printf '#!/bin/sh\necho "_direnv_hook() { :; }"\n' >"$HOOKS/direnv"
@@ -132,10 +98,6 @@ printf '#!/bin/sh\necho "__zoxide_z() { :; }"\n' >"$HOOKS/zoxide"
 printf '#!/bin/sh\n' >"$HOOKS/vim"
 chmod +x "$STUBS"/* "$OFFLINE"/* "$HOOKS"/*
 
-# run_menu <home> <answers...> runs the cloned setup.sh offline and answers the menu.
-# Options for setup.sh go in SETUP_ARGS.
-# Answers to gum confirm go in CONFIRMS.
-# SETUP=curl_bash runs setup.sh through install.sh instead, as `curl ... | bash` does.
 SETUP_ARGS=() CONFIRMS=()
 run_menu() {
 	local home=$1
@@ -146,17 +108,11 @@ run_menu() {
 	HOME=$home PATH="$OFFLINE:$STUBS:$PATH" \
 		"${SETUP:-$CLONE/setup.sh}" "${SETUP_ARGS[@]}" >"$home/setup.out" 2>&1 </dev/tty
 }
-# install.sh downloads into TMP (mktemp -d).
-# TMP must be empty after install.sh ends.
 TMP=$W/tmp
 mkdir -p "$TMP"
 # shellcheck disable=SC2120 # run_menu passes it SETUP_ARGS
 curl_bash() { ENVSETUP_VERSION=$UNDER_TEST ENVSETUP_REPO_URL=$SRC TMPDIR=$TMP bash "$SRC/install.sh" "$@"; }
 left_nothing() { [ -z "$(ls -A "$TMP")" ]; }
-# envsetup_in <bash|zsh> <args> runs the envsetup command in a real interactive shell.
-# Unlike in_shell, the shell keeps the terminal, because install.sh reads from /dev/tty.
-# config.sh sets ENVSETUP_REPO_URL, so the test does not set it here.
-# An empty ENVSETUP_VERSION stays empty, so envsetup picks the release itself.
 envsetup_in() {
 	local sh=$1 version=${ENVSETUP_VERSION-$UNDER_TEST}
 	shift
@@ -164,8 +120,6 @@ envsetup_in() {
 }
 envsetup_bash() { envsetup_in bash "$@"; }
 envsetup_zsh() { envsetup_in zsh "$@"; }
-# This prints everything under a home: paths and file contents.
-# It leaves out the test's own output files.
 snapshot() {
 	(
 		cd "$1" || exit 1
@@ -188,9 +142,7 @@ n_installers() {
 	for s in "$CLONE/installers/$1"/*.sh; do [ -f "$s" ] && n=$((n + 1)); done
 	echo "$n"
 }
-# described <count> <text> passes when the count behind a label is real and the menu shows the text.
 described() { [ "$1" -gt 0 ] && grep -qF -- "$2" "$SMOKE_LOG"; }
-# Both checks run without gum on PATH, so they fail if they call gum.
 help_ok() { HOME=$1 PATH=/usr/bin:/bin "$CLONE/setup.sh" --help >"$1/help.out" 2>&1 && grep -q '^Usage: ' "$1/help.out"; }
 rejects_unknown() {
 	local rc=0
@@ -198,13 +150,8 @@ rejects_unknown() {
 	[ "$rc" = 2 ] && grep -qF 'unknown option: --bogus' "$1/bogus.out"
 }
 includes() { git config --file "$1/.gitconfig" --get-all include.path || true; }
-# PS1 comes from shell/shared/ps1.sh, not the distro's .bashrc.
 has_prompt() { [[ "$(in_shell "$1" bash 'printf %s "$PROMPT_COMMAND $PS1"')" == *_envsetup_prompt*'${_envsetup_prompt_dir}'* ]]; }
-# prompt_var <home> <dir> <var> prints the value that _envsetup_prompt (PROMPT_COMMAND) gives <var> in <dir>.
 prompt_var() { in_shell "$1" bash "cd '$2' && _envsetup_prompt && printf %s \"\$_envsetup_prompt_$3\""; }
-# in_shell <home> <bash|zsh> <cmd> runs cmd in a real interactive shell that loads the linked startup file.
-# stderr goes to <home>/shell.err.
-# The function drops the job control notices that a shell without a terminal prints.
 in_shell() {
 	local out
 	out=$(HOME=$1 setsid "$2" -i -c "$3" 2>"$1/shell.raw" </dev/null)
@@ -212,19 +159,12 @@ in_shell() {
 	echo "$out"
 }
 
-# not_interactive <home> <cmd> runs cmd in a non-interactive bash that still runs envsetup's block.
-# `ssh host cmd` does this where ~/.bashrc does not return early, as on Fedora.
-# Ubuntu's ~/.bashrc returns early.
-# So the function copies the block out and runs it through BASH_ENV.
-# The output includes stderr.
 not_interactive() {
 	sed -n '/^# >>> envsetup >>>$/,/^# <<< envsetup <<<$/p' "$1/.bashrc" >"$1/rc-block.sh"
 	HOME=$1 BASH_ENV=$1/rc-block.sh bash -c "$2" 2>&1 </dev/null
 }
 
 echo "== install.sh on macOS: stops before it changes anything (#103)"
-# bash keeps an OSTYPE from the environment.
-# This scenario runs first, while the container still has no git.
 mac() { OSTYPE=darwin24 curl_bash >$W/mac.out 2>&1; }
 check "exited non-zero" not mac
 check "  ...named the last release for macOS" grep -qF 'ENVSETUP_VERSION=v0.3.0 bash' $W/mac.out
@@ -232,7 +172,6 @@ check "  ...installed no git" not has git
 check "  ...and downloaded nothing" left_nothing
 
 echo "== install.sh without git: shows the command that installs git, then stops (#104)"
-# The test runs as root, so the commands have no sudo.
 no_git() { curl_bash >$W/no-git.out 2>&1; }
 check "exited non-zero" not no_git
 check "  ...named apt-get" grep -qF 'This machine has apt-get.' $W/no-git.out
@@ -240,10 +179,8 @@ check "  ...showed the command" grep -qxF '  apt-get update && apt-get install g
 check "  ...said to run the curl command again" grep -qF 'run the curl command again' $W/no-git.out
 check "  ...installed no git" not has git
 check "  ...and downloaded nothing" left_nothing
-# Each folder on PATH holds one fake package manager and nothing else.
-# So install.sh finds only that package manager.
 only_pm() { PATH=$W/pm/$1 "$BASH" "$SRC/install.sh" >"$W/no-git-$1.out" 2>&1; }
-fake() { # fake <dir> <command>... adds empty commands to a folder
+fake() {
 	local dir=$1
 	shift
 	mkdir -p "$dir"
@@ -260,8 +197,6 @@ done
 mkdir -p "$W/pm/none"
 check "no package manager: exited non-zero" not only_pm none
 check "  ...and linked to git's download page" grep -qF 'https://git-scm.com/downloads' "$W/no-git-none.out"
-# A user who is not root gets sudo or doas in front of the command.
-# Without either one, the hint says to run the command as root.
 as_user() { setpriv --reuid=65534 --regid=65534 --clear-groups env PATH="$W/pm/$1" "$BASH" "$SRC/install.sh" >"$W/no-git-$1.out" 2>&1; }
 fake "$W/pm/sudo" apt-get sudo
 fake "$W/pm/doas" apt-get doas
@@ -274,22 +209,18 @@ check "  ...and said to run it as root" grep -qF 'This machine has apt-get. As r
 check "  ...without a prefix" grep -qxF '  apt-get update && apt-get install git' "$W/no-git-apt-get.out"
 
 echo "== install.sh on a bare box with git: a real download, hand-off to setup.sh"
-# The user runs the command from the hint, with real apt.
-# yes answers apt-get's question.
 hint=$(sed -n 's/^  \(.*git\)$/\1/p' $W/no-git.out)
 mkdir -p "$W/apt"
 if [[ -n "${SMOKE_APT_CACHE:-}" ]]; then
-	# Offline, the cached lists stand in for apt-get update.
 	printf '#!/bin/sh\n[ "$1" = update ] && exit 0\nexec /usr/bin/apt-get "$@"\n' >"$W/apt/apt-get"
 	chmod +x "$W/apt/apt-get"
 fi
-# yes reads from a process substitution, so its SIGPIPE does not fail a pipeline under pipefail.
 PATH="$W/apt:$PATH" DEBIAN_FRONTEND=noninteractive bash -c "$hint" < <(yes) >$W/git.out 2>&1 || {
 	show $W/git.out
 	exit 1
 }
 check "the command from the hint installed git" has git
-printf '[safe]\n\tdirectory = *\n' >/etc/gitconfig # /src is owned by the host's user
+printf '[safe]\n\tdirectory = *\n' >/etc/gitconfig
 printf 'Quit\n' >"$SMOKE_CHOICES"
 : >"$SMOKE_LOG"
 if PATH="$STUBS:$PATH" curl_bash >$W/install.out 2>&1; then
@@ -301,8 +232,6 @@ fi
 check "setup.sh reached the menu on a first run" grep -q '^gum choose Select profile (current: none)' "$SMOKE_LOG"
 check "  ...from a download in TMPDIR" grep -qF "to $TMP/" $W/install.out
 check "  ...which is gone" left_nothing
-# This is a contributor's checkout.
-# Most scenarios below run setup.sh from it.
 git clone -q "$SRC" "$CLONE"
 git -C "$CLONE" checkout -q --detach "$(git -C "$SRC" rev-parse HEAD)"
 check "(the checkout is at the commit under test)" same_commit "$SRC" "$CLONE"
@@ -310,8 +239,6 @@ mac_setup() { OSTYPE=darwin24 "$CLONE/setup.sh" --help >$W/mac-setup.out 2>&1; }
 check "setup.sh in a clone on macOS: exited non-zero" not mac_setup
 check "  ...and named the last release for macOS" grep -qF 'git checkout v0.3.0 && ./setup.sh --uninstall' $W/mac-setup.out
 
-# Install a real zsh, so the test checks the shell config in a real zsh.
-# Install a real jq, because "Move dotfiles to XDG dirs" reads xdg-ninja's notes with it.
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zsh jq >$W/zsh.out 2>&1 || {
 	show $W/zsh.out
 	exit 1
@@ -342,7 +269,6 @@ for sh in bash zsh; do
 	check "  ...and says that it checks nothing" grep -qF 'without the checks of Edit config' "$h/shell.err"
 	check "  ...an unknown command fails" [ "$(in_shell "$h" $sh 'envsetup bogus; echo $?')" = 2 ]
 done
-# config.sh sets ENVSETUP_REPO_URL without export, as a user would.
 echo "ENVSETUP_REPO_URL=$SRC" >>"$h/.config/envsetup/config.sh"
 before=$(snapshot "$h")
 for sh in bash zsh; do
@@ -354,7 +280,6 @@ for sh in bash zsh; do
 	check "  ...changed nothing" [ "$(snapshot "$h")" = "$before" ]
 	check "  ...and deleted its download" left_nothing
 done
-# Without ENVSETUP_VERSION, envsetup status checks the release in the version file.
 SETUP_ARGS=(status)
 ENVSETUP_VERSION='' SETUP=envsetup_bash check "envsetup status in a new shell: exited 0" run_menu "$h"
 check "  ...downloaded the release that the shells use" grep -qF "Downloaded envsetup $(cat "$data/version" 2>/dev/null) " "$h/setup.out"
@@ -366,8 +291,6 @@ SETUP_ARGS=()
 check "  ...and named docker" grep -qF 'missing  docker is not on PATH' "$h/setup.out"
 check "  ...changed nothing" [ "$(snapshot "$h")" = "$before" ]
 check "  ...and deleted its download" left_nothing
-# envsetup config runs Edit config from the release that the shells use (#152).
-# Each fake editor adds one line to config.sh.
 cfg=$h/.config/envsetup/config.sh
 cp "$cfg" $W/config.sh
 printf '#!/bin/sh\necho exit >>"$1"\n' >$W/add-exit
@@ -378,7 +301,6 @@ EDITOR=$W/add-exit ENVSETUP_VERSION='' SETUP=envsetup_bash check "envsetup confi
 check "  ...downloaded the release that the shells use" grep -qF "Downloaded envsetup $(cat "$data/version" 2>/dev/null) " "$h/setup.out"
 check "  ...saved the exit" [ "$(tail -n 1 "$cfg")" = exit ]
 check "  ...and warned that config.sh stops before its end" grep -qF 'config.sh stops before its end' "$h/setup.out"
-# A new shell closes at the exit, so the user runs setup.sh --edit-config to remove it.
 printf '#!/bin/sh\nsed -i "\\$d" "$1"\n' >$W/drop-last
 chmod +x $W/drop-last
 SETUP_ARGS=(--edit-config)
@@ -410,8 +332,6 @@ SETUP_ARGS=(--bogus)
 SETUP=curl_bash check "setup.sh failing fails install.sh" not run_menu "$h"
 SETUP_ARGS=()
 check "  ...which still deletes its download" left_nothing
-# Ctrl-C sends a signal to the terminal's foreground job: gum, setup.sh and install.sh.
-# Job control (set -m) gives install.sh its own process group, as a terminal would.
 signalled() {
 	set -m
 	SETUP=curl_bash run_menu "$h" "$1"
@@ -423,7 +343,6 @@ check "Ctrl-C ends install.sh" signalled SIGINT
 check "  ...which still deletes its download" left_nothing
 check "so does a kill" signalled SIGTERM
 check "  ...which still deletes its download" left_nothing
-# The answers: remove, yes; keep config.sh, no.
 SETUP_ARGS=(uninstall) CONFIRMS=(yes no)
 SETUP=envsetup_bash check "envsetup uninstall (curl | bash -s -- --uninstall): exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
@@ -459,39 +378,26 @@ check "a non-interactive bash (ssh host cmd) runs the rc block" [ "$(not_interac
 check "  ...but gets no functions" [ "$(not_interactive "$h" 'type -t fetchAll || echo none')" = none ]
 check "  ...no aliases" [ "$(not_interactive "$h" 'alias ll >/dev/null 2>&1 || echo none')" = none ]
 check "  ...but the exports (ssh host git commit gets EDITOR)" [ "$(PATH=$HOOKS:$PATH not_interactive "$h" 'printf %s "${EDITOR:-}"')" = vim ]
-# The next check needs an image without vim, so a vim in a later image fails here with a clear name.
 check "  ...(the test image has no vim)" [ -z "$(command -v vim)" ]
 check "  ...but no EDITOR on a machine without vim (#156)" [ "$(not_interactive "$h" 'printf %s "${EDITOR:-none}"')" = none ]
 check "  ...and prints nothing of its own (scp needs a silent shell)" [ "$(not_interactive "$h" 'echo marker')" = marker ]
 check "values set before envsetup's block stay" [ "$(EDITOR=nano XDG_CONFIG_HOME=$h/mine MANPAGER=most in_shell "$h" bash 'printf %s "$EDITOR|$XDG_CONFIG_HOME|$MANPAGER"')" = "nano|$h/mine|most" ]
 check "  ...and with no envsetup dir in that XDG_CONFIG_HOME, ~/.config/envsetup stays in use" [ "$(XDG_CONFIG_HOME=$h/mine in_shell "$h" bash 'alias kc')" = "alias kc='kubectl'" ]
 check "git gets the shipped defaults" same_list "$(git config --file "$CLONE/git/gitconfig" alias.l)" "$(HOME=$h git config --global --includes alias.l)"
-# CONTRIBUTING.md sets a requirement: the shell config adds less than 50 ms to each new shell (#126).
-# work full loads the most files, so this scenario times it.
-# Two copies of the home differ only in the envsetup block in their startup files.
-# The copies keep the saved profile, so the shells load the same files as in $h.
-# CI runners vary in speed.
-# So the test starts each shell many times, takes turns between the homes, and compares the medians.
-# The shells run without a terminal and exit before the first prompt.
-# PATH has no direnv, zoxide, mise or fzf, so their hooks do not run.
-runs=31 # an odd count, so one run is the median
+runs=31
 linked=$(mktemp -d) bare=$(mktemp -d)
 cp -a "$h/." "$linked"
 cp -a "$h/." "$bare"
 sed '/^# >>> envsetup >>>$/,/^# <<< envsetup <<<$/!d' "$h/.bashrc" >"$linked/.zshrc"
 sed -i '/^# >>> envsetup >>>$/,/^# <<< envsetup <<<$/d' "$bare/.bashrc"
-# An empty ~/.zshrc stops zsh from starting its new-user setup.
 : >"$bare/.zshrc"
-# startup_ms <home> <bash|zsh> prints how long a new interactive shell takes to start and exit, in ms.
 startup_ms() {
 	local t0=$EPOCHREALTIME
 	HOME=$1 setsid -w "$2" -i -c exit </dev/null >/dev/null 2>&1
 	echo $(((${EPOCHREALTIME/./} - ${t0/./}) / 1000))
 }
 median() { sort -n | sed -n "$((runs / 2 + 1))p"; }
-# Both medians must exist, so two failed runs cannot pass.
 under_50ms() { [[ -n "$1" && -n "$2" ]] && (($1 - $2 < 50)); }
-# profile_is <home> <bash|zsh> <profile> passes when a new shell in <home> loads <profile>.
 profile_is() { [[ "$(in_shell "$1" "$2" 'printf %s "${ENVSETUP_PROFILE:-none}"')" == "$3" ]]; }
 for sh in bash zsh; do
 	with=() without=()
@@ -504,8 +410,6 @@ for sh in bash zsh; do
 	check "  ...which adds less than 50 ms ($a ms with it, $b ms without)" under_50ms "$a" "$b"
 	check "  ...(the other home does not load it)" profile_is "$bare" "$sh" none
 done
-# status runs setup.sh --status (#97).
-# PATH has no gum, and the repo for the newest release is out of reach, as offline.
 status() { HOME=$h ENVSETUP_REPO_URL=$W/no-repo PATH="$OFFLINE:/usr/bin:/bin" "$CLONE/setup.sh" --status >$W/status.out 2>&1; }
 all_ok() { [ "$(grep -c '^ok ' $W/status.out)" = 7 ] && [ "$(wc -l <$W/status.out)" = 7 ]; }
 check "--status exited 0" status
@@ -520,8 +424,6 @@ check "re-run didn't link twice" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" 
 ((failures)) && show "$h/setup.out"
 
 echo "== pruneBranches: deletes only what it lists, and keeps unmerged branches (#62)"
-# This uses the work/full home above.
-# The repo has main, 7 merged branches and an older unmerged branch.
 r=$h/prune
 git init -q -b main "$r"
 pgit() { GIT_COMMITTER_DATE=$1 git -C "$r" -c user.name=smoke -c user.email=smoke@example.com "${@:2}"; }
@@ -532,8 +434,6 @@ pgit 2020-01-03T00:00:00 switch -q main
 pgit 2020-01-03T00:00:00 commit -q --allow-empty -m newer
 for b in 1 2 3 4 5 6 7; do git -C "$r" branch "merged-$b"; done
 branches() { git -C "$r" for-each-ref --format='%(refname:short)' refs/heads | wc -l; }
-# Only the branches that are left count here.
-# An unknown option returns 2, and set -e would stop on it.
 prune() { in_shell "$h" bash "cd '$r' && pruneBranches $*" >/dev/null || true; }
 check "(before: 9 branches)" [ "$(branches)" = 9 ]
 prune --help
@@ -589,7 +489,7 @@ check "  ...and offer it to gh" grep -qF 'would ask to add it to your GitHub acc
 check "  ...and add it as a signing key on yes" grep -qF 'would add it to your GitHub account as a signing key with gh, if you say yes to both questions' "$SMOKE_LOG"
 check "  ...ran no ssh-keygen or gh" not_grep '^\(ssh-keygen\|gh\) ' "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
-CONFIRMS=(yes yes) # add it with gh; sign commits with it
+CONFIRMS=(yes yes)
 check "exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
 CONFIRMS=()
 check "created the key, named for this machine" grep -qxF "ssh-ed25519 AAAAsmoke $(id -un)@$HOSTNAME" "$key.pub"
@@ -600,7 +500,7 @@ before=$(snapshot "$h")
 check "a second run exited 0" run_menu "$h" "Set up SSH key" Quit
 check "  ...ran no ssh-keygen" not_grep '^ssh-keygen ' "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes) # remove; keep the key
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes)
 check "--uninstall exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...asked about the key" grep -qF 'gum confirm Keep ~/.ssh/id_ed25519?' "$SMOKE_LOG"
@@ -629,7 +529,7 @@ mv $W/gh "$OFFLINE/gh"
 check "created the key in Run everything" [ -f "$key" ]
 check "  ...and showed it, with where to add it" grep -qF 'Add this public key at https://github.com/settings/keys' "$SMOKE_LOG"
 check "  ...left git signing alone when told no" [ "$(signing "$h")" = none ]
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes no) # remove; don't keep the key
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes no)
 check "--uninstall exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...deleted the key and ~/.ssh" none_exist "$key" "$key.pub" "$h/.ssh"
@@ -676,9 +576,6 @@ check "  ...warned once (the menu loads config.sh each time it shows)" [ "$(coun
 printf 'ENVSETUP_EXTRAS=(lazygit\n' >"$h/.config/envsetup/config.sh"
 check "a syntax error: exited 0" run_menu "$h" "Configure git" Quit
 check "  ...warned once, with the line" [ "$(count 'did not load completely (line 1: unexpected EOF' "$h/setup.out")" = 1 ]
-# This is the README's own example.
-# On this work machine, the test on the last line is false, so `source` returns 1.
-# That is not an error.
 printf 'ENVSETUP_EXTRAS=(lazygit)\n[[ $ENVSETUP_PROFILE == home ]] && ENVSETUP_EXTRAS+=(k9s)\n' >"$h/.config/envsetup/config.sh"
 check "a last line of [[ false ]] && ...: exited 0" run_menu "$h" "Configure git" Quit
 check "  ...and no warning" not_grep 'failed. envsetup continues' "$h/setup.out"
@@ -694,15 +591,11 @@ check "  ...and nothing in the other one" [ ! -e "$f" ]
 
 echo "== work/lite with XDG_CONFIG_HOME set, and odd paths: envsetup keeps its state and the shell copy there"
 h=$(new_home)
-# Both paths contain a space, ", $(...) and a backtick, and the block must quote them (#46).
-# If a shell ran $(exit 1) or `false`, ENVSETUP_ROOT would not be the path.
 x="$h/xdg config \"q\" \$(touch $h/ran) \`touch $h/ran\`"
 odd="$W/env setup \"q\" \$(exit 1) \`false\`"
 XDG_CONFIG_HOME=$x XDG_DATA_HOME=$odd check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
 check "saved the profile in \$XDG_CONFIG_HOME/envsetup" [ "$(cat "$x/envsetup/profile" 2>/dev/null)" = work ]
 check "  ...and nothing in ~/.config/envsetup" [ ! -e "$h/.config/envsetup" ]
-# Lite mode loads no exports.
-# Without the saved mode, a shell would load full mode's EDITOR=vim.
 check "a shell with the same XDG_CONFIG_HOME finds it (lite: no EDITOR)" [ "$(XDG_CONFIG_HOME=$x PATH=$HOOKS:$PATH in_shell "$h" bash 'printf %s "${EDITOR:-none}"')" = none ]
 check "  ...and so does a shell without XDG_CONFIG_HOME (ssh, cron): the rc block keeps the dir" [ "$(PATH=$HOOKS:$PATH in_shell "$h" bash 'printf %s "${EDITOR:-none}|$ENVSETUP_STATE"')" = "none|$x/envsetup" ]
 check "  ...and the copy of shell/ in \$XDG_DATA_HOME" [ "$(in_shell "$h" bash 'printf %s "$ENVSETUP_ROOT"')" = "$odd/envsetup" ]
@@ -814,7 +707,6 @@ check "--dry-run Link shell config: exited 0" run_menu "$h" "Select profile" wor
 SETUP_ARGS=()
 check "  ...said it would create shell.d" grep -qF "would create $d" "$SMOKE_LOG"
 check "  ...and didn't" [ ! -e "$d" ]
-# A zsh login shell gets ~/.zshrc linked too, so a real zsh loads shell.d.
 SHELL=/usr/bin/zsh check "Link shell config: exited 0" run_menu "$h" "Select profile" work lite "Link shell config" Quit
 check "  ...created shell.d" [ -d "$d" ]
 check "bash starts with the empty folder" [ "$(in_shell "$h" bash 'echo started')" = started ]
@@ -866,13 +758,11 @@ check "  ...and does not run the text" none_exist "$h/dry-run-was-here"
 before=$(snapshot "$d")
 SHELL=/usr/bin/zsh check "Link shell config again: exited 0" run_menu "$h" "Link shell config" Quit
 check "  ...and left shell.d unchanged" [ "$(snapshot "$d")" = "$before" ]
-# The answers: remove, yes; keep config.sh, yes; keep shell.d, yes.
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes yes)
 check "--uninstall exits 0" run_menu "$h"
 check "  ...asked to keep shell.d" grep -qF "gum confirm Keep $d?" "$SMOKE_LOG"
 check "  ...kept it when told to" [ "$(snapshot "$d")" = "$before" ]
 check "  ...and listed it" grep -qF "your shell files: $d" "$SMOKE_LOG"
-# The answers: remove, yes; keep config.sh, no; keep shell.d, no.
 CONFIRMS=(yes no no)
 check "--uninstall again exits 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
@@ -888,7 +778,6 @@ check "  ...without writing anything" [ ! -e "$h/.config" ]
 run_menu "$h" Quit
 check "a first run shows a welcome" grep -qF 'Welcome to envsetup' "$SMOKE_LOG"
 w=$(n_expected work) wi=$(n_installers work) hm=$(n_expected home)
-# Answer with whole lines, the way gum returns a selected label.
 run_menu "$h" "Select profile" "work  bash · (as gum returns it)" "lite  no sudo: (as gum returns it)" Quit
 check "work is described from its config" described "$w" "work  bash · $w packages · $wi installers ("
 check "home is described from its config" described "$hm" "home  bash · $hm packages · $(n_installers home) installer (docker)"
@@ -990,7 +879,6 @@ check "  ...added the file's text to config.sh" [ "$(cat "$c" 2>/dev/null)" = EN
 check "  ...and showed the changed setting" grep -qxF 'gum style Shell: +zsh -bash' "$SMOKE_LOG"
 
 echo "== A renamed setting in config.sh: ask, then migrate (#124)"
-# The shipped ENVSETUP_RENAMED is empty, so a copy of the clone gets a test item.
 M=$W/renamed
 cp -a "$CLONE" "$M"
 sed -i 's/^ENVSETUP_RENAMED=()$/ENVSETUP_RENAMED=(ENVSETUP_OLD_SHELL=ENVSETUP_SHELL)/' "$M/lib/config.sh"
@@ -998,7 +886,6 @@ check "  ...(control: the copy has the test item)" grep -qxF 'ENVSETUP_RENAMED=(
 h=$(new_home)
 c=$h/.config/envsetup/config.sh
 mkdir -p "${c%/*}"
-# The first line has a byte that is not valid UTF-8, before the old name (Latin-1 text).
 old=$'# caf\xe9\nENVSETUP_OLD_SHELL=zsh\n# ENVSETUP_OLD_SHELLS stays'
 printf '%s\n' "$old" >"$c"
 check "the shipped list is empty, so it asks nothing" run_menu "$h" Quit
@@ -1033,22 +920,15 @@ check "left ~/.bashrc as it was" cmp -s /etc/skel/.bashrc "$h/.bashrc"
 check "still saved the profile you picked" [ "$(cat "$h/.config/envsetup/profile" 2>/dev/null)" = work ]
 
 echo "== install.sh: the newest release by default, or the one asked for (and passes --version to setup.sh)"
-# Every commit on this origin is the code under test.
-# The releases come later.
 R=$W/releases
 git init -q -b main "$R"
 git -C "$CLONE" archive HEAD | tar -x -C "$R"
 rel() { git -C "$R" -c user.name=smoke -c user.email=smoke@example.com "$@"; }
-# release <message> [tag] adds a commit to the origin's main, with the given tag.
 release() {
 	rel add -A
 	rel commit -q --allow-empty -m "$1"
 	if [ -n "${2:-}" ]; then rel tag -a "$2" -m "$2"; fi
 }
-# install_version <ENVSETUP_VERSION> runs install.sh from that origin, then setup.sh --version.
-# FROM names another origin.
-# gum is not on PATH, because the bash releases' --version works before gum is installed.
-# PATH has the fake curl for the release binaries.
 install_version() {
 	ENVSETUP_VERSION=$1 ENVSETUP_REPO_URL=${FROM:-$R} TMPDIR=$TMP PATH="$OFFLINE:/usr/bin:/bin" \
 		bash "$SRC/install.sh" --version >$W/version.out 2>&1
@@ -1073,8 +953,6 @@ check "  ...and deletes its download" left_nothing
 ((failures)) && show $W/version.out
 
 echo "== install.sh: a release downloads its envsetup binary and checks its sha256"
-# Each release folder on the fake release server holds the binary under test for both architectures.
-# v1.0.0's binary has one more byte than its SHA256SUMS says, as after a broken download.
 DL=$W/dl
 for v in v1.1.0 v1.0.0; do
 	mkdir -p "$DL/$v"
@@ -1084,8 +962,6 @@ for v in v1.1.0 v1.0.0; do
 done
 echo >>"$DL/v1.0.0/envsetup-linux-amd64"
 echo >>"$DL/v1.0.0/envsetup-linux-arm64"
-# downloads <cmd> runs <cmd> without ENVSETUP_BIN, so install.sh downloads the binary as for a real user.
-# The origin is a local folder, not GitHub, so install.sh needs ENVSETUP_DOWNLOAD_URL.
 downloads() {
 	: >"$SMOKE_LOG"
 	(
@@ -1114,13 +990,11 @@ check "  ...and deletes its download" left_nothing
 URL='' check "an origin that is not on GitHub, without ENVSETUP_DOWNLOAD_URL, exits 1" exits_1 downloads install_version 1.1.0
 check "  ...and says to set it" grep -qF 'Set ENVSETUP_DOWNLOAD_URL' $W/version.out
 check "  ...and deletes its download" left_nothing
-# The last bash release has no binary, so install.sh runs its setup.sh as before.
 FROM=$SRC check "ENVSETUP_VERSION=v1.0.0 from before Go exits 0" downloads install_version v1.0.0
 check "  ...runs its setup.sh" reports v1.0.0
 check "  ...and downloads no binary" not_grep '^curl ' "$SMOKE_LOG"
 check "  ...and deletes its download" left_nothing
 ((failures)) && show $W/version.out
-# The copy of shell/ matches the release that linked it last.
 from_releases() { ENVSETUP_REPO_URL=$R TMPDIR=$TMP bash "$SRC/install.sh" "$@"; }
 h=$(new_home)
 ENVSETUP_VERSION=1.1.0 SETUP=from_releases check "Link shell config from v1.1.0: exits 0" run_menu "$h" "Link shell config" Quit
@@ -1134,8 +1008,6 @@ check "  ...and deletes its download" left_nothing
 ((failures)) && show "$h/setup.out"
 
 echo "== an rc block from before #86, which loads shell/ from a checkout, is rewritten"
-# old_install <home> creates ~/envsetup and the block that linked it.
-# Then it adds one line of the user's own.
 old_install() {
 	cp -a "$CLONE" "$1/envsetup"
 	printf '%s\n' '# >>> envsetup >>>' "export ENVSETUP_ROOT=$1/envsetup" \
@@ -1169,11 +1041,6 @@ check "  ...and still rewrote the block" grep -qxF "export ENVSETUP_ROOT=$h/.loc
 ((failures)) && show "$h/setup.out"
 
 echo "== update from the last 0.x release, with the same config.sh (#125)"
-# The last 0.x release is the newest v0.* tag below the commit under test.
-# So the choice needs no edit at each release.
-# It also stays the same from 1.0.0 on.
-# HEAD^ leaves out a tag on HEAD itself, so a release commit does not update to itself.
-# CI fetches every tag for this (fetch-depth: 0 in ci.yml), so the test stays offline.
 old=$(git -C "$CLONE" describe --tags --abbrev=0 --match 'v0.*' --exclude '*-*' HEAD^ 2>/dev/null || true)
 check "(found the last 0.x release: ${old:-none, so fetch the tags})" [ -n "$old" ]
 if [ -n "$old" ]; then
@@ -1184,34 +1051,26 @@ if [ -n "$old" ]; then
 	cp "$h/.config/envsetup/config.sh" $W/config.before
 	echo '# a line of my own' >>"$h/.bashrc"
 	echo 'my own notes' >"$h/notes.txt"
-	# The user installed the old release with its own install.sh.
 	git -C "$CLONE" show "$old:install.sh" >$W/old-install.sh
 	old_release() { ENVSETUP_VERSION=$old ENVSETUP_REPO_URL=$SRC TMPDIR=$TMP bash $W/old-install.sh "$@"; }
 	SETUP=old_release check "install $old, Run everything: exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
 	check "  ...recorded $old" same_list "$old" "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)"
-	# The user then updates with the envsetup command from the old release.
 	SETUP_ARGS=(update)
 	SETUP=envsetup_bash check "envsetup update to the commit under test, Run everything: exited 0" run_menu "$h" "Run everything" Quit
 	SETUP_ARGS=()
 	check "  ...recorded the new release" same_list "$(PATH=/usr/bin:/bin "$CLONE/setup.sh" --version)" "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)"
-	# CONFIRMS is empty, so the fake gum answers "no" to any question.
-	# A later item in ENVSETUP_RENAMED (#124) then leaves config.sh as it is.
-	# The smoke scenario for #124 covers the "yes" answer.
 	check "  ...kept config.sh the same" cmp -s $W/config.before "$h/.config/envsetup/config.sh"
 	check "  ...kept the user's line in ~/.bashrc" grep -qxF '# a line of my own' "$h/.bashrc"
 	check "  ...and the user's own file" [ "$(cat "$h/notes.txt")" = 'my own notes' ]
-	# The new release must still apply each setting in the old config.sh.
 	check "  ...still skips the package in ENVSETUP_SKIP" same_list "$(expected home | grep -vx tig)" "$(installed)"
 	check "  ...still adds the git setting in ENVSETUP_GIT_CONFIG" [ "$(HOME=$h git config --global --includes --get alias.smoke)" = status ]
 	check "  ...and still links ~/.zshrc for ENVSETUP_SHELL=zsh" grep -qF "Already linked in $h/.zshrc" "$h/setup.out"
-	# bash prints "alias ll=...", and zsh prints "ll=...".
 	has_ll() { [[ "$(in_shell "$1" "$2" 'alias ll')" == *"ll='ls -alh'" ]]; }
 	for sh in bash zsh; do
 		check "$sh loads the aliases" has_ll "$h" $sh
 		check "  ...without errors" [ ! -s "$h/shell.err" ]
 		[ -s "$h/shell.err" ] && show "$h/shell.err"
 	done
-	# Requirement 3: a second run changes nothing.
 	before=$(snapshot "$h")
 	SETUP_ARGS=(update)
 	SETUP=envsetup_bash check "envsetup update again, Run everything: exited 0" run_menu "$h" "Run everything" Quit
@@ -1263,11 +1122,10 @@ echo "== Uninstall from the menu: home on zsh, with a config.sh"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'alias smoke=true' >"$h/.config/envsetup/config.sh"
-CONFIRMS=(no no yes) # no to the SSH key's two questions, yes to make zsh the login shell
+CONFIRMS=(no no yes)
 run_menu "$h" "Select profile" home "Run everything" "Set up zsh + oh-my-zsh" Quit
 check "(before: ~/.zshrc is linked)" grep -qF '# >>> envsetup >>>' "$h/.zshrc"
 check "(before: noted that it switched the login shell)" [ -f "$h/.config/envsetup/chsh" ]
-# The answers: remove, yes; keep config.sh, no; keep the SSH key, no; keep zsh as the login shell, no.
 CONFIRMS=(yes no no no)
 SHELL=/usr/bin/zsh check "exited 0" run_menu "$h" Uninstall
 CONFIRMS=()
@@ -1307,8 +1165,6 @@ ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<re
 check "  ...cloned the repo" same_commit "$cfg" "$st/repo"
 check "  ...linked config.sh to it" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
 check "  ...and used its settings on the first run" same_list smoke-from-repo "$(installed)"
-# git pull writes its own notes into .git, for example FETCH_HEAD.
-# So this check leaves out the clone's .git folder.
 but_git() {
 	(
 		cd "$h" || exit 1
@@ -1317,7 +1173,7 @@ but_git() {
 	) | md5sum
 }
 before=$(but_git)
-CONFIRMS=(yes) # pull
+CONFIRMS=(yes)
 check "a second run, with nothing new in the repo: exited 0" run_menu "$h" Quit
 CONFIRMS=()
 check "  ...asked to pull first" grep -qF "gum confirm Pull your config repo ($st/repo)" "$SMOKE_LOG"
@@ -1326,14 +1182,13 @@ echo 'ENVSETUP_PACKAGES=(smoke-pulled)' >"$cfg/config.sh"
 cgit commit -q -am update
 check "a second run, after a new commit, no to the pull: exited 0" run_menu "$h" Quit
 check "  ...did not pull" not same_commit "$cfg" "$st/repo"
-CONFIRMS=(yes) # pull
+CONFIRMS=(yes)
 check "  ...yes to the pull: exited 0" run_menu "$h" "Install packages" Quit
 CONFIRMS=()
 check "  ...pulled the repo, without ENVSETUP_CONFIG_REPO" same_commit "$cfg" "$st/repo"
 check "  ...and used the new settings" same_list smoke-pulled "$(installed)"
 ENVSETUP_CONFIG_REPO=$W/other check "another ENVSETUP_CONFIG_REPO than the clone's: exited 0" run_menu "$h" Quit
 check "  ...warned" grep -qF "ENVSETUP_CONFIG_REPO is $W/other, but $st/repo comes from $cfg" "$SMOKE_LOG"
-# A dry-run edit must change the session's copy, not the clone behind the link.
 dirty() { [ -n "$(git -C "$st/repo" status --porcelain)" ]; }
 printf '#!/bin/sh\necho "# smoke edit" >>"$1"\n' >$W/edit-append
 chmod +x $W/edit-append
@@ -1349,7 +1204,7 @@ SMOKE_WRITE='# smoke paste' check "Paste config with a linked config.sh: exited 
 check "  ...added the text to the clone's config.sh" [ "$(tail -n 1 "$st/repo/config.sh")" = '# smoke paste' ]
 check "  ...and said to commit and push it" grep -qF 'Commit and push your edits there' "$SMOKE_LOG"
 git -C "$st/repo" checkout -q -- config.sh
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes no) # remove; keep the repo; keep config.sh, no
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes no)
 check "--uninstall: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...asked about the repo" grep -qF "gum confirm Keep $st/repo?" "$SMOKE_LOG"
@@ -1362,7 +1217,7 @@ h=$(new_home)
 st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
-CONFIRMS=(yes) # keep your own config.sh
+CONFIRMS=(yes)
 ENVSETUP_CONFIG_REPO=$cfg check "keep it: exited 0" run_menu "$h" Quit
 CONFIRMS=()
 check "  ...asked first" grep -qF "gum confirm Keep your own $st/config.sh?" "$SMOKE_LOG"
@@ -1377,7 +1232,7 @@ h=$(new_home)
 st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
-CONFIRMS=(ESC) # cancel the question
+CONFIRMS=(ESC)
 ENVSETUP_CONFIG_REPO=$cfg check "esc on the question: exited 0" run_menu "$h" Quit
 CONFIRMS=()
 check "  ...asked first" grep -qF "gum confirm Keep your own $st/config.sh?" "$SMOKE_LOG"
@@ -1387,12 +1242,12 @@ h=$(new_home)
 st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
-CONFIRMS=(no) # replace it
+CONFIRMS=(no)
 ENVSETUP_CONFIG_REPO=$cfg check "replace it: exited 0" run_menu "$h" Quit
 check "  ...linked config.sh to the repo" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
 check "  ...and moved the old text to config.sh.bak" grep -qxF 'alias mine=true' "$st/config.sh.bak"
 check "  ...and said so" grep -qF "Moved your old config.sh to $st/config.sh.bak" "$SMOKE_LOG"
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes no yes) # remove; keep the repo, no; keep config.sh, yes
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes no yes)
 check "--uninstall, delete the repo but keep config.sh: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...deleted the repo" [ ! -e "$st/repo" ]
@@ -1403,7 +1258,7 @@ check "  ...and listed it" grep -qF "your old config: $st/config.sh.bak" "$SMOKE
 h=$(new_home)
 st=$h/.config/envsetup
 ENVSETUP_CONFIG_REPO=$cfg run_menu "$h" Quit || true
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes no no) # remove; keep the repo, no; keep config.sh, no
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes no no)
 check "--uninstall, delete both: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...deleted the repo and config.sh, as answered" [ ! -e "$st" ]
@@ -1426,9 +1281,6 @@ check "still ran the installers after it" grep -qF "Running kubectl.sh" "$SMOKE_
 ((failures)) && show "$h/setup.out"
 
 echo "== ENVSETUP_PACKAGES, ENVSETUP_INSTALLER_DIRS and XDG_STATE_HOME, with one action at a time"
-# The other scenarios run these actions only inside Run everything.
-# These settings replace the profile's lists, so nothing from packages/ or installers/ runs.
-# kubectl.sh records kubectl's pin, as a pinned installer does after its install.
 h=$(new_home)
 mine=$h/my-installers st=$h/state
 mkdir -p "$h/.config/envsetup" "$mine"
@@ -1455,11 +1307,6 @@ check "  ...deleted the record in \$XDG_STATE_HOME" none_exist "$st/envsetup"
 ((failures)) && show "$h/setup.out"
 
 echo "== Move dotfiles to XDG dirs (ENVSETUP_XDG_NINJA=1, offline copy of xdg-ninja)"
-# These notes use xdg-ninja's real format.
-# The notes are a move with an export, a move only, and a dotfile that the user's .bashrc mentions.
-# Two more notes are unsafe, and envsetup must leave both alone.
-# One exports BASH_ENV, which makes every bash script run the file.
-# The other has a path that leads out of the XDG folder.
 mkdir -p $W/xdg-ninja/programs
 cat >$W/xdg-ninja/programs/docker.json <<'JSON'
 {"name": "docker", "files": [{"path": "$HOME/.docker", "movable": true,
@@ -1495,7 +1342,7 @@ SETUP_ARGS=(--dry-run)
 check "--dry-run exits 0" run_menu "$h" "Move dotfiles to XDG dirs" Quit
 check "  ...says it would fetch the notes" grep -qF "would download xdg-ninja's notes" "$SMOKE_LOG"
 check "  ...and changes nothing" [ "$(snapshot "$h")" = "$before" ]
-SETUP_ARGS=() CONFIRMS=(no no yes) # no to the SSH key's two questions, yes to the moves
+SETUP_ARGS=() CONFIRMS=(no no yes)
 check "Run everything exited 0" run_menu "$h" "Select profile" work full "Run everything" Quit
 check "moved ~/.htoprc (program reads the XDG path)" cmp -s <(echo 'color_scheme=1') "$h/.config/htop/htoprc"
 check "moved ~/.docker" [ -f "$h/.config/docker/config.json" ]
@@ -1508,7 +1355,7 @@ check "left the dotfile a note exports as BASH_ENV" [ -f "$h/.envrc-unsafe" ]
 check "  ...and exported no BASH_ENV" [ "$(grep -c BASH_ENV "$h/.config/envsetup/xdg.sh")" = 0 ]
 check "left the dotfile a note moves out of the XDG dir" [ -f "$h/.outside" ]
 check "  ...and said both need manual steps" [ "$(grep -cE 'leaving ~/\.(envrc-unsafe|outside) \(unsafe\): needs manual steps' "$h/setup.out")" = 2 ]
-mkdir "$h/.docker" # a program without DOCKER_CONFIG creates it again (cron, a launcher)
+mkdir "$h/.docker"
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes)
 check "--uninstall with ~/.docker made again exits non-zero" not run_menu "$h"
 check "  ...moved ~/.htoprc back" cmp -s <(echo 'color_scheme=1') "$h/.htoprc"
@@ -1524,9 +1371,6 @@ unset ENVSETUP_XDG_NINJA_URL
 ((failures)) && show "$h/setup.out"
 
 echo "== work/full: Run installers updates only the tools that envsetup installed (#96)"
-# A copy of the clone pins kubectl to the fake curl's kubectl.
-# The record says that envsetup installed kubectl 1.0.0 and the pinned helm.
-# envsetup did not install terraform, which the fakes put on PATH.
 c=$W/clone-96
 cp -a "$CLONE" "$c"
 pins=$c/installers/versions.txt
@@ -1544,7 +1388,6 @@ check "  ...and only that one" [ "$(count 'would update ' "$SMOKE_LOG")" = 1 ]
 check "  ...downloaded nothing" not_grep '^curl ' "$SMOKE_LOG"
 check "  ...and left the record as it was" [ "$(cat "$rec")" = "$(printf 'kubectl 1.0.0\nhelm %s' "$helm_pin")" ]
 SETUP=$c/setup.sh check "Run installers: exited 0" run_menu "$h" "Run installers" Quit
-# line_of <text> prints the number of the first log line with the text.
 line_of() { grep -nF -- "$1" "$SMOKE_LOG" | head -n 1 | cut -d: -f1; }
 listed_first() {
 	local u r
@@ -1569,9 +1412,6 @@ check "  ...and kept the tool" [ -x /usr/local/bin/kubectl ]
 rm -rf /usr/local/bin/kubectl "$c"
 
 echo "== download verification (lib/common.sh), offline"
-# install_release gets a file:// URL from a fake curl that only copies local files.
-# gpg_verify checks tests/fixtures/signed.txt with the real gpgv.
-# It uses a temporary key made for this test, and nobody kept the secret half of that key.
 v=$W/verify
 mkdir -p "$v/bin"
 printf '#!/bin/sh\nfor a; do out=$url; url=$a; done\n[ "$out" != "${out#-}" ] && exit 2\ncp "${url#file://}" "$out"\n' >"$v/bin/curl"
@@ -1595,8 +1435,6 @@ check "  ...and the sha256 for a platform" pins_sha
 check "  ...fails for a platform with none" not verify envsetup::pin kubectl linux-riscv64
 check "  ...saying which" grep -qF "no checksum of kubectl for linux-riscv64" "$v/out"
 check "  ...fails for a name it doesn't pin" not verify envsetup::pin no-such-tool
-# Every name that the code pins is in the file.
-# A name with hashes has an amd64 hash and an arm64 hash.
 pins_complete() {
 	local n names
 	names=$(grep -rhoE 'envsetup::pin [a-z0-9]+' "$CLONE/installers" "$CLONE/lib" | cut -d' ' -f2 | sort -u)
@@ -1621,12 +1459,6 @@ VPATH=$v/nogpg check "  ...fails closed with neither gpgv nor gpg" not verify en
 check "  ...saying what to install" grep -qF "to check the signature of signed.txt. Install gnupg." "$v/out"
 
 echo "== a normal user with sudo, then with doas: Run everything (#198)"
-# The other scenarios run as root, so envsetup::as_root never calls sudo or doas.
-# Here a normal user runs setup.sh.
-# The fake sudo and doas log each call, then run the command as root.
-# They use a setuid-root copy of setpriv, so a step through them really runs as root.
-# A step that skips sudo then fails at the fake apt-get.
-# A file that sudo writes belongs to root.
 useradd -m smoke
 cp /usr/bin/setpriv $W/rootpriv
 chmod 4755 $W/rootpriv
@@ -1635,12 +1467,9 @@ for tool in sudo doas; do
 	printf '#!/bin/sh\necho "%s $*" >>"$SMOKE_LOG"\nexec %s --reuid=0 --regid=0 --clear-groups "$@"\n' "$tool" "$W/rootpriv" >"$W/$tool/$tool"
 	chmod +x "$W/$tool/$tool"
 done
-# /root is closed to other users, so the user gets a clone of its own.
 cp -a "$CLONE" $W/user-clone
 chown -R smoke: $W/user-clone
-# envsetup and the fakes write to these files as the user.
 chmod 666 "$SMOKE_LOG" "$SMOKE_CHOICES" "$SMOKE_CONFIRMS"
-# as_smoke <sudo|doas> <home> <answers...> runs setup.sh as the user, with only that tool on PATH.
 as_smoke() {
 	local tool=$1 home=$2
 	shift 2
@@ -1656,7 +1485,7 @@ for run in "sudo home" "sudo work full" "doas home"; do
 	mkdir -p "$h/.config/envsetup"
 	echo 'ENVSETUP_SHELL=zsh' >"$h/.config/envsetup/config.sh"
 	chown -R smoke: "$h"
-	CONFIRMS=(yes) # make zsh the login shell
+	CONFIRMS=(yes)
 	# shellcheck disable=SC2086 # "work full" is two answers
 	check "$tool, $profile: exited 0" as_smoke "$tool" "$h" "Select profile" $profile "Run everything" Quit
 	CONFIRMS=()
@@ -1676,9 +1505,9 @@ check "esc on the profile picker saves nothing" run_menu "$h" "Select profile" E
 check "  ...and returns to the menu" [ "$(count 'gum choose Select profile' "$SMOKE_LOG")" = 2 ]
 check "  ...with no profile saved" [ ! -e "$h/.config/envsetup/profile" ]
 h=$(new_home)
-CONFIRMS=(no no) # no gh; no signing
+CONFIRMS=(no no)
 check "a key that envsetup created: exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
-SETUP_ARGS=(--uninstall) CONFIRMS=(yes ESC) # remove; cancel "Keep ~/.ssh/id_ed25519?"
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes ESC)
 check "esc on Keep ~/.ssh/id_ed25519? in uninstall: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...asked about the key" grep -qF 'gum confirm Keep ~/.ssh/id_ed25519?' "$SMOKE_LOG"

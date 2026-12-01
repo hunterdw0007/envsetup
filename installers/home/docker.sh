@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# This script installs Docker if it is not already on PATH.
-# Docker needs an installer, not a line in a package list.
-# The package differs for each distro, and RHEL-like systems do not ship one at all.
-# The script must also leave an installed Docker CE or Docker Desktop alone.
 set -euo pipefail
 
 source "$ENVSETUP_ROOT/lib/common.sh"
@@ -18,14 +14,6 @@ dnf)
 	fedora) pkgs=(moby-engine) ;;
 	amzn) pkgs=(docker) ;;
 	*)
-		# RHEL-like systems ship podman, not docker.
-		# So this uses Docker CE's own repo.
-		# This script writes the repo file, so nothing unchecked runs as root.
-		# dnf checks each package against Docker's key in docker.asc.
-		# Docker publishes the key's fingerprint at https://docs.docker.com/engine/install/rhel/:
-		# 060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35
-		# If Docker changes its key, replace docker.asc with https://download.docker.com/linux/centos/gpg.
-		# Then copy the new fingerprint from that page into this comment.
 		repo=centos
 		[[ "$id" == rhel ]] && repo=rhel
 		envsetup::as_root rpm --import "$ENVSETUP_ROOT/installers/home/docker.asc"

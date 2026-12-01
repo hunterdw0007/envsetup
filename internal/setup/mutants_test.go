@@ -1,8 +1,5 @@
 package setup
 
-// This file holds tests that kill mutants that gremlins found alive (issue #202).
-// Each test names the line that it checks, as gremlins reported it on the baseline run.
-
 import (
 	"os"
 	"slices"
@@ -10,7 +7,6 @@ import (
 	"testing"
 )
 
-// config.go ShowWarning: a warning shows once, and an empty one never shows.
 func TestShowWarning(t *testing.T) {
 	u := newFakeUI(t)
 	s := &Setup{UI: u}
@@ -20,7 +16,6 @@ func TestShowWarning(t *testing.T) {
 	checkUILog(t, u.log, []string{"warn: first", "warn: second"})
 }
 
-// config.go cfgProfile and cfgMode: the values without a config, and with one.
 func TestCfgProfileAndMode(t *testing.T) {
 	for _, tc := range []struct {
 		cfg           *Config
@@ -37,19 +32,16 @@ func TestCfgProfileAndMode(t *testing.T) {
 	}
 }
 
-// config.go parseDump: a last item without a NUL counts, and a count past the end stops the parse.
 func TestParseDumpBounds(t *testing.T) {
 	if got := parseDump([]byte("A\x001\x00x")); len(got) != 1 || !slices.Equal(got["A"], []string{"x"}) {
 		t.Errorf("parseDump without a last NUL = %q, want A=[x]", got)
 	}
-	// B claims 3 items, but only 2 fields follow it.
 	got := parseDump([]byte("A\x000\x00B\x003\x00x\x00"))
 	if a, ok := got["A"]; len(got) != 1 || !ok || len(a) != 0 {
 		t.Errorf("parseDump with a count past the end = %q, want only an empty A", got)
 	}
 }
 
-// main.go copyTree: it copies files and folders, follows links, and skips a link to nothing.
 func TestCopyTree(t *testing.T) {
 	src, dst := t.TempDir(), t.TempDir()
 	writeTestFile(t, src+"/a", "a")
@@ -76,10 +68,9 @@ func TestCopyTree(t *testing.T) {
 	if exists(dst + "/d") {
 		t.Error("copyTree copied a link to nothing")
 	}
-	copyTree(src+"/missing", dst) // a missing folder copies nothing, and does not panic
+	copyTree(src+"/missing", dst)
 }
 
-// installers.go and menu.go: the error from resolved_installers goes to stderr, and only when there is one.
 func TestInstallersErrOnStderr(t *testing.T) {
 	s, _, _ := menuSetup(t, "home", "full")
 	s.Cfg.ResolvedInstallers = nil
@@ -99,7 +90,6 @@ func TestInstallersErrOnStderr(t *testing.T) {
 	}
 }
 
-// packages.go: only dnf asks about EPEL.
 func TestInstallPackagesNoEPELOnApt(t *testing.T) {
 	s, _, f := newTestSetup(t, "home", "full")
 	fakeOSRelease(t, s, map[string]string{"ID": "rocky", "ID_LIKE": "rhel centos fedora"})
@@ -114,14 +104,12 @@ func TestInstallPackagesNoEPELOnApt(t *testing.T) {
 	}
 }
 
-// status.go newestTag: the highest tag wins, also when it is not the last line.
 func TestNewestTagUnsorted(t *testing.T) {
 	if got := newestTag("a\trefs/tags/v1.10.0\na\trefs/tags/v1.9.0\n"); got != "v1.10.0" {
 		t.Errorf("newestTag = %q, want v1.10.0", got)
 	}
 }
 
-// status.go verrevcmp: the first digit that differs decides, also when a later part says otherwise.
 func TestVerrevcmpFirstDigit(t *testing.T) {
 	if got := verrevcmp("v1.9.0", "v1.8.5"); got <= 0 {
 		t.Errorf("verrevcmp(v1.9.0, v1.8.5) = %d, want > 0", got)
@@ -131,7 +119,6 @@ func TestVerrevcmpFirstDigit(t *testing.T) {
 	}
 }
 
-// link.go linkRC: a new block reports where it went.
 func TestLinkRCReportsTheBlock(t *testing.T) {
 	s, u, _ := newTestSetup(t, "home", "full")
 	file := s.Home + "/.bashrc"
@@ -141,7 +128,6 @@ func TestLinkRCReportsTheBlock(t *testing.T) {
 	checkUILog(t, u.log, []string{"success: Linked shell config into " + file + ". Open a new shell to load it."})
 }
 
-// link.go dropCheckout: a no deletes the old checkout and says so.
 func TestDropCheckoutDeletes(t *testing.T) {
 	s, u, _ := newTestSetup(t, "home", "full")
 	old := t.TempDir() + "/envsetup"
@@ -156,7 +142,6 @@ func TestDropCheckoutDeletes(t *testing.T) {
 	checkUILog(t, u.log, []string{"confirm: Keep " + old + "? New shells and updates no longer use it.", "success: Deleted " + old})
 }
 
-// zsh.go: with zsh, curl and chsh on PATH, SetUpZsh installs nothing, also in work lite.
 func TestSetUpZshNothingMissing(t *testing.T) {
 	s, u, f := newTestSetup(t, "home", "full")
 	t.Setenv("SHELL", "/bin/zsh")
@@ -185,12 +170,10 @@ func TestSetUpZshLiteNothingMissing(t *testing.T) {
 	}
 }
 
-// uninstall.go: a signing setting that is already gone (git exits 5) is not a failure.
 func TestUninstallRemovesSigning(t *testing.T) {
 	s, u, _ := uninstallTest(t)
 	key := s.Home + "/.ssh/id_ed25519"
 	writeTestFile(t, s.SSHMarker, "")
-	// gpg.format and commit.gpgsign are gone already.
 	writeTestFile(t, s.Home+"/.gitconfig", "[user]\n\tsigningkey = "+key+".pub\n")
 	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
@@ -204,7 +187,6 @@ func TestUninstallRemovesSigning(t *testing.T) {
 	}
 }
 
-// xdg.go xdgPlan: a note whose last line is the export, in a fence that never closes, is a move.
 func TestXDGPlanUnclosedFence(t *testing.T) {
 	s, _, _ := xdgSetup(t, xdgNote{"unc", "$HOME/.uncrc", "```\nexport UNCRC=$XDG_CONFIG_HOME/unc"})
 	xdgWrite(t, s.Home+"/.uncrc", "x")
@@ -214,7 +196,6 @@ func TestXDGPlanUnclosedFence(t *testing.T) {
 	}
 }
 
-// configedit.go SyncConfigRepo: a pull that works shows no warning, and a new link says so.
 func TestSyncConfigRepoMessages(t *testing.T) {
 	s, u, f := cfgSetup(t)
 	src := cfgRepo(t, f, map[string]string{"config.sh": "x=1\n"})
@@ -235,7 +216,6 @@ func TestSyncConfigRepoMessages(t *testing.T) {
 	}
 }
 
-// configedit.go addShellFile: a saved file says where it went.
 func TestPasteConfigShellFileMessage(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	u.answer("x=1", "shell", "a")

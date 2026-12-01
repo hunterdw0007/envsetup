@@ -5,15 +5,10 @@ import (
 	"strings"
 )
 
-// gitSigns reports whether git already has a signing key or already signs commits (envsetup::git_signs).
-// GPG signing is an example.
-// envsetup then leaves signing alone, so it never replaces the user's own settings.
 func (s *Setup) gitSigns() bool {
 	return s.gitGlobal("user.signingkey", false)+s.gitGlobal("commit.gpgsign", false) != ""
 }
 
-// hostname returns $HOSTNAME as bash sets it.
-// bash keeps an inherited HOSTNAME, and otherwise asks the kernel.
 func hostname() string {
 	if h, ok := os.LookupEnv("HOSTNAME"); ok {
 		return h
@@ -22,14 +17,9 @@ func hostname() string {
 	return h
 }
 
-// SetUpSSHKey creates this machine's SSH key once (envsetup::set_up_ssh_key).
-// It then offers to add the key to GitHub and to sign git commits with it.
-// It needs no sudo, so work lite runs it too.
 func (s *Setup) SetUpSSHKey() error {
 	key := s.Home + "/.ssh/id_ed25519"
 	const url = "https://github.com/settings/keys"
-	// GitHub advises one key per machine.
-	// The comment names the machine in a list of keys.
 	user, err := s.Output("id", "-un")
 	if err != nil {
 		return err
@@ -66,28 +56,22 @@ func (s *Setup) SetUpSSHKey() error {
 		if err := os.Mkdir(s.Home+"/.ssh", 0o700); err != nil {
 			return err
 		}
-		if err := os.Chmod(s.Home+"/.ssh", 0o700); err != nil { // like mkdir -m, the mode ignores the umask
+		if err := os.Chmod(s.Home+"/.ssh", 0o700); err != nil {
 			return err
 		}
 	}
-	// ssh-keygen asks for the passphrase itself.
-	// So the passphrase never shows in a process list.
 	if err := s.Run("ssh-keygen", "-t", "ed25519", "-C", comment, "-f", key); err != nil {
 		return err
 	}
-	// The marker lets uninstall offer to delete only a key that envsetup created.
 	if err := makeMarker(s.SSHMarker); err != nil {
 		return err
 	}
 	s.Success("Created the SSH key " + key)
 
-	// After a no here, the step also uploads no signing key below.
 	useGH := false
 	if HasCmd("gh") {
 		useGH, _ = s.UI.Confirm("Add the key to your GitHub account with gh?", false)
 	}
-	// gh fails when it has no login or no admin:public_key scope.
-	// The step then shows the key instead.
 	if useGH && s.Run("gh", "ssh-key", "add", key+".pub", "--title", comment) == nil {
 		s.Success("Added the key to your GitHub account")
 	} else {
@@ -108,10 +92,6 @@ func (s *Setup) SetUpSSHKey() error {
 		}
 	}
 	s.Success("git now signs your commits with " + key)
-	// GitHub marks a signed commit "Verified" only when it has the key as a signing key.
-	// gh exits 0 when GitHub already has the key.
-	// gh fails without the admin:ssh_signing_key scope.
-	// The step then says where to add the key instead.
 	if useGH && s.Run("gh", "ssh-key", "add", key+".pub", "--type", "signing", "--title", comment+" signing") == nil {
 		s.Success("Added the key to your GitHub account as a signing key")
 	} else {

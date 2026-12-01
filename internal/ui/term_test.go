@@ -9,10 +9,8 @@ import (
 	"testing"
 )
 
-// ansi matches the escape codes of colors and text styles.
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
-// TestTheme checks that every kind of message keeps its text, and that each kind looks different from plain text.
 func TestTheme(t *testing.T) {
 	t.Setenv("TTY_FORCE", "1")
 	t.Setenv("TERM", "xterm-256color")
@@ -57,23 +55,18 @@ func TestPrintColor(t *testing.T) {
 	}
 }
 
-// keys returns a term that reads the given keys and draws nowhere.
 func keys(s string) term { return term{in: strings.NewReader(s), out: io.Discard} }
 
-// TestMain gives the form tests a full terminal type.
-// TestDumbTerminal covers TERM=dumb, where huh asks in plain text.
 func TestMain(m *testing.M) {
 	os.Setenv("TERM", "xterm-256color")
 	os.Exit(m.Run())
 }
 
-// TestDumbTerminal checks the plain-text questions that huh asks for TERM=dumb (accessible mode).
 func TestDumbTerminal(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	if got, ok := keys("2\n").Choose("Pick", Options("a", "b")...); !ok || got != "b" {
 		t.Errorf("Choose 2: got (%q, %v), want (b, true)", got, ok)
 	}
-	// huh v2.0.3 panics here, and run turns the panic into a cancel.
 	if got, ok := keys("j\r").Choose("Pick", Options("a", "b")...); ok {
 		t.Errorf("Choose with no number before the end of input: got (%q, true), want a cancel", got)
 	}
@@ -88,11 +81,11 @@ func TestChoose(t *testing.T) {
 	}{
 		{"\r", "a", true},
 		{"j\r", "b", true},
-		{"\x1b[B\x1b[B\r", "c", true}, // the down arrow
+		{"\x1b[B\x1b[B\r", "c", true},
 		{"jjk\r", "b", true},
-		{"/j\r", "b", true}, // the filter is off, so "/" does nothing
+		{"/j\r", "b", true},
 		{"j\x1b", "", false},
-		{"\x03", "", false}, // ctrl+c
+		{"\x03", "", false},
 	} {
 		got, ok := keys(tc.keys).Choose("Pick", opts...)
 		if got != tc.want || ok != tc.wantOK {
@@ -131,7 +124,6 @@ func TestInputAndWrite(t *testing.T) {
 	if got, ok := keys("Jane\x1b").Input("Your name", ""); got != "" || ok {
 		t.Errorf("Input cancelled: got (%q, %v)", got, ok)
 	}
-	// ctrl+j (\n) adds a line, and enter (\r) saves.
 	if got, ok := keys("[a]\nb = 1\n\n\r").Write("Config"); got != "[a]\nb = 1" || !ok {
 		t.Errorf("Write: got (%q, %v)", got, ok)
 	}
@@ -140,14 +132,11 @@ func TestInputAndWrite(t *testing.T) {
 	}
 }
 
-// drawn returns a term that reads the keys, and the buffer that its forms draw into.
 func drawn(s string) (term, *bytes.Buffer) {
 	var out bytes.Buffer
 	return term{in: strings.NewReader(s), out: &out}, &out
 }
 
-// TestFormsDrawTheirText checks that the header and each description show (gremlins, #202).
-// With TERM=dumb, huh asks in plain text, so the text shows before the answer.
 func TestFormsDrawTheirText(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	tm, out := drawn("1\n")
@@ -167,7 +156,6 @@ func TestFormsDrawTheirText(t *testing.T) {
 	}
 }
 
-// TestFormsPrintNoErrorOnSuccess checks that an answer and a cancel print nothing to stderr (gremlins, #202).
 func TestFormsPrintNoErrorOnSuccess(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {

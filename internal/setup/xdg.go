@@ -1,20 +1,5 @@
 package setup
 
-// This file moves dotfiles out of $HOME into the XDG base folders.
-// It uses xdg-ninja's notes on each program (https://github.com/b3nj5m1n/xdg-ninja).
-// Those notes are text for people, so envsetup applies only two simple kinds of note:
-//   - exactly one `export VAR="$XDG_*_HOME"/path` and nothing else: move and export
-//   - the program already reads the XDG path, and the note names it: move only
-//
-// envsetup leaves a dotfile in place and lists it in these cases:
-//   - the note mentions a version or extra steps
-//   - the move clashes with something
-//   - your startup files mention the dotfile
-//
-// envsetup records every move, so uninstall can move it back.
-// The notes are downloaded data.
-// envsetup only matches them against strict patterns and never runs them.
-
 import (
 	"fmt"
 	"os"
@@ -25,8 +10,6 @@ import (
 	"strings"
 )
 
-// The patterns of lib/xdg.sh in the last bash release.
-// Each uses POSIX rules (leftmost-longest), like bash's =~.
 const (
 	xdgVarRE     = `\$\{?XDG_(CONFIG|DATA|STATE|CACHE)_HOME\}?`
 	xdgPathRE    = `((/[A-Za-z0-9._-]+)+)`
@@ -43,17 +26,11 @@ var (
 	xdgHomePath = regexp.MustCompilePOSIX(`^\$HOME/([A-Za-z0-9._-]+)$`)
 )
 
-// envsetup never moves these files and variables by itself.
-// A shell or envsetup reads the files before any exports load.
-// More than one program, or a running agent, depends on the variables.
 const (
 	xdgKeepFiles = " .bashrc .bash_profile .bash_login .profile .zshrc .zshenv .zprofile .zlogin .gitconfig "
 	xdgKeepVars  = " HISTFILE ZDOTDIR GNUPGHOME "
 )
 
-// xdgTarget returns the new path and the variable for a note that envsetup can apply (envsetup::xdg_target).
-// The variable is empty when the note asks only for a move.
-// ok is false for any other note.
 func xdgTarget(help string) (target, variable string, ok bool) {
 	if xdgCaveat.MatchString(strings.ToLower(help)) {
 		return "", "", false
@@ -73,16 +50,12 @@ func xdgTarget(help string) (target, variable string, ok bool) {
 		variable, base, sub = m[1], m[2], m[3]
 	} else if loc := xdgMove.FindStringSubmatchIndex(help); len(code) == 0 && loc != nil {
 		base, sub = help[loc[4]:loc[5]], help[loc[6]:loc[7]]
-		// A second "move ... to" means more than one target, so the note is not simple.
 		if xdgAnother.MatchString(help[loc[1]:]) {
 			return "", "", false
 		}
 	} else {
 		return "", "", false
 	}
-	// Reject a path that leads out of the XDG folder.
-	// Also reject a variable that makes the shell or the program loader run the file.
-	// shortcut: this checks only known names; the list that you confirm shows each export.
 	if strings.Contains(sub+"/", "/../") || xdgBadVar.MatchString(variable) {
 		return "", "", false
 	}
@@ -103,7 +76,6 @@ func firstOf(list []string) string {
 	return list[0]
 }
 
-// envOr is ${name:-def}.
 func envOr(name, def string) string {
 	if v := os.Getenv(name); v != "" {
 		return v
@@ -111,24 +83,18 @@ func envOr(name, def string) string {
 	return def
 }
 
-// xdgItem is one dotfile of the plan: a move, or a skip with its reason.
 type xdgItem struct {
 	name, old, new, variable, reason string
 }
 
-// xdgCache is where envsetup keeps xdg-ninja's notes.
 func (s *Setup) xdgCache() string { return s.CacheDir() + "/xdg-ninja" }
 
-// xdgMoves is the list of moves that uninstall undoes.
 func (s *Setup) xdgMoves() string { return s.State + "/xdg-moves" }
 
-// xdgEnv is the exports file that every shell loads (shell/init.sh).
 func (s *Setup) xdgEnv() string { return s.State + "/xdg.sh" }
 
-// unTSV undoes the escapes that jq's @tsv adds, like printf %b did.
 var unTSV = strings.NewReplacer(`\\`, `\`, `\t`, "\t", `\n`, "\n", `\r`, "\r")
 
-// xdgPlan sorts each dotfile in $HOME that a note names into skips and moves (envsetup::xdg_plan).
 func (s *Setup) xdgPlan() (skips, moves []xdgItem) {
 	var rcs []string
 	for _, rc := range []string{".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile", ".zshenv"} {
@@ -138,7 +104,7 @@ func (s *Setup) xdgPlan() (skips, moves []xdgItem) {
 	}
 	files, _ := filepath.Glob(s.xdgCache() + "/programs/*.json")
 	if files == nil {
-		files = []string{s.xdgCache() + "/programs/*.json"} // like bash, jq gets the pattern and reports it
+		files = []string{s.xdgCache() + "/programs/*.json"}
 	}
 	c := exec.Command("jq", append([]string{"-r", `.name as $n | .files[] | select(.movable) | [$n, .path, .help] | @tsv`}, files...)...)
 	c.Stderr = os.Stderr
@@ -147,7 +113,6 @@ func (s *Setup) xdgPlan() (skips, moves []xdgItem) {
 	var planned []xdgItem
 	varCount := map[string]int{}
 	for _, line := range splitLines(string(out)) {
-		// read with IFS=$'\t' drops empty fields, and the last one keeps the rest of the line.
 		f := strings.FieldsFunc(line, func(r rune) bool { return r == '\t' })
 		for len(f) < 3 {
 			f = append(f, "")
@@ -200,7 +165,6 @@ func (s *Setup) xdgPlan() (skips, moves []xdgItem) {
 	return skips, moves
 }
 
-// referencedFrom lists the startup files that mention the dotfile, like grep -lF, joined by ", ".
 func referencedFrom(rcs []string, base, old string) string {
 	needles := []string{"~/" + base, "$HOME/" + base, "${HOME}/" + base, old}
 	var found []string
@@ -219,9 +183,6 @@ func referencedFrom(rcs []string, base, old string) string {
 	return strings.Join(found, ", ")
 }
 
-// xdgFetch clones xdg-ninja's notes into the cache, or updates them (envsetup::xdg_fetch).
-// Without a network, it uses the copy that is already there.
-// It returns false when there are no notes to use.
 func (s *Setup) xdgFetch() bool {
 	cache := s.xdgCache()
 	switch {
@@ -246,7 +207,6 @@ func (s *Setup) xdgFetch() bool {
 	return true
 }
 
-// xdgWriteEnv writes the exports again from the list of moves (envsetup::xdg_write_env).
 func (s *Setup) xdgWriteEnv() error {
 	data, err := os.ReadFile(s.xdgMoves())
 	if err != nil {
@@ -262,7 +222,6 @@ func (s *Setup) xdgWriteEnv() error {
 	return os.WriteFile(s.xdgEnv(), []byte(b.String()), 0o666)
 }
 
-// splitMove splits a line of the list of moves, like read -r old new var with IFS=$'\t'.
 func splitMove(line string) (old, new, variable string) {
 	f := strings.FieldsFunc(line, func(r rune) bool { return r == '\t' })
 	for len(f) < 3 {
@@ -271,7 +230,6 @@ func splitMove(line string) (old, new, variable string) {
 	return f[0], f[1], strings.Join(f[2:], "\t")
 }
 
-// tilde writes a path under $HOME with ~, like ${p/#$HOME/\~}.
 func (s *Setup) tilde(p string) string {
 	if rest, ok := strings.CutPrefix(p, s.Home); ok {
 		return "~" + rest
@@ -279,7 +237,6 @@ func (s *Setup) tilde(p string) string {
 	return p
 }
 
-// XDGTidy moves dotfiles into the XDG folders (envsetup::xdg_tidy).
 func (s *Setup) XDGTidy() error {
 	if !HasCmd("jq") || !HasCmd("git") {
 		s.Warn("Moving dotfiles needs jq and git. packages/common.txt includes both. Skipping this step.")
@@ -323,7 +280,6 @@ func (s *Setup) XDGTidy() error {
 	failed := false
 	for _, it := range moves {
 		if os.MkdirAll(filepath.Dir(it.new), 0o777) == nil && s.Run("mv", "-n", it.old, it.new) == nil && !statOK(it.old) {
-			// Uninstall moves a dotfile back only from this list, so a failed write ends the step, as set -e did.
 			if _, err := fmt.Fprintf(list, "%s\t%s\t%s\n", it.old, it.new, it.variable); err != nil {
 				list.Close()
 				return err
@@ -343,16 +299,11 @@ func (s *Setup) XDGTidy() error {
 	return nil
 }
 
-// statOK is [[ -e p ]]: it follows links.
 func statOK(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
 }
 
-// xdgRestore moves every dotfile back, newest move first (envsetup::xdg_restore).
-// Then it deletes the exports, the list of moves and the saved notes.
-// A move that it cannot undo stays in the list, with its export.
-// So a later uninstall can try again.
 func (s *Setup) xdgRestore() error {
 	var kept []string
 	files := []string{s.xdgCache()}
@@ -372,7 +323,7 @@ func (s *Setup) xdgRestore() error {
 				s.Would("move " + new + " back to " + old)
 				continue
 			case s.Run("mv", "-n", new, old) == nil && !statOK(new):
-				rmdir(filepath.Dir(new), false) // the folder that the move created, if it is empty now
+				rmdir(filepath.Dir(new), false)
 				continue
 			default:
 				reason = "couldn't move it"

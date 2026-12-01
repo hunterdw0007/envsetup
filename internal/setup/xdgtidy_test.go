@@ -10,17 +10,12 @@ import (
 	"testing"
 )
 
-// This file tests "Move dotfiles to XDG dirs" (XDGTidy) and its uninstall (xdgRestore).
-
-// xdgNote is one file of a program in xdg-ninja's notes.
 type xdgNote struct{ program, path, help string }
 
-// xdgFence wraps the lines in a code block, like xdg-ninja's notes.
 func xdgFence(lines ...string) string {
 	return "Text:\n\n```bash\n" + strings.Join(lines, "\n") + "\n```\n"
 }
 
-// xdgSetup returns a Setup with jq, a fake git and these notes in the cache, as a clone.
 func xdgSetup(t *testing.T, notes ...xdgNote) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	if !HasCmd("jq") {
@@ -54,7 +49,6 @@ func writeNotes(t *testing.T, s *Setup, notes ...xdgNote) {
 	}
 }
 
-// xdgLogged reports whether a line of the UI log contains the text.
 func xdgLogged(u *fakeUI, text string) bool {
 	return slices.ContainsFunc(u.log, func(l string) bool { return strings.Contains(l, text) })
 }
@@ -83,13 +77,11 @@ func TestXDGTidy(t *testing.T) {
 	xdgWrite(t, s.Home+"/.bar", "bar data")
 	foo, bar := s.Home+"/.config/foo/foorc", s.Home+"/.local/share/bar"
 
-	// Dry run: nothing changes, and the action says what it would move.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.XDGTidy(); err != nil {
 		t.Fatal(err)
 	}
-	// The notes come in the order of their file names.
 	want := []string{
 		"note:   would move ~/.bar to ~/.local/share/bar",
 		"note:   would move ~/.foorc to ~/.config/foo/foorc and export FOORC",
@@ -104,7 +96,6 @@ func TestXDGTidy(t *testing.T) {
 		t.Errorf("the dry run ran %q", c)
 	}
 
-	// A "no" moves nothing.
 	s.DryRun = false
 	u.answer("no")
 	if err := s.XDGTidy(); err != nil {
@@ -114,7 +105,6 @@ func TestXDGTidy(t *testing.T) {
 		t.Errorf("a no changed HOME: %q", d)
 	}
 
-	// First run: the action moves both files, records them and writes the export.
 	u.answer("yes")
 	if err := s.XDGTidy(); err != nil {
 		t.Fatal(err)
@@ -134,7 +124,6 @@ func TestXDGTidy(t *testing.T) {
 		t.Errorf("calls = %q, want two pulls", c)
 	}
 
-	// Second run: nothing is left to move.
 	moved := snapshotHome(t)
 	if err := s.XDGTidy(); err != nil {
 		t.Fatal(err)
@@ -146,8 +135,7 @@ func TestXDGTidy(t *testing.T) {
 		t.Errorf("the second run changed HOME: %q", d)
 	}
 
-	// Uninstall moves both files back and deletes the record, the exports and the notes.
-	f.set("git", fakeCmd{Code: 1}) // ~/.gitconfig includes nothing
+	f.set("git", fakeCmd{Code: 1})
 	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -162,7 +150,6 @@ func TestXDGTidy(t *testing.T) {
 	}
 }
 
-// TestXDGTidyFailedMove moves one file, and fails to move another into a folder that it cannot write.
 func TestXDGTidyFailedMove(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can write to a closed folder")
@@ -173,7 +160,6 @@ func TestXDGTidyFailedMove(t *testing.T) {
 	)
 	xdgWrite(t, s.Home+"/.foorc", "foo data")
 	xdgWrite(t, s.Home+"/.bar", "bar data")
-	// The state folder is in ~/.config, so the closed folder is ~/.local/share.
 	if err := os.MkdirAll(s.Home+"/.local/share", 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +174,6 @@ func TestXDGTidyFailedMove(t *testing.T) {
 	if !xdgLogged(u, "fail: Couldn't move "+s.Home+"/.bar") || xdgRead(s.Home+"/.bar") != "bar data" {
 		t.Errorf("log = %q, want .bar left in place", u.log)
 	}
-	// Only the move that worked is in the record.
 	foo := s.Home + "/.config/foo/foorc"
 	if got, want := xdgRead(s.xdgMoves()), s.Home+"/.foorc\t"+foo+"\tFOORC\n"; got != want {
 		t.Errorf("xdg-moves = %q, want %q", got, want)
@@ -207,13 +192,11 @@ func TestXDGFetch(t *testing.T) {
 	s, u, f := xdgSetup(t)
 	clone := "git clone -q --depth 1 https://github.com/b3nj5m1n/xdg-ninja " + s.xdgCache()
 
-	// Dry run without notes: it says what it would download.
 	s.DryRun = true
 	if s.xdgFetch() || !xdgLogged(u, "would download xdg-ninja's notes into "+s.xdgCache()) {
 		t.Errorf("dry run: log %q", u.log)
 	}
 
-	// A failed download changes nothing, except the empty folder for the notes.
 	s.DryRun = false
 	f.set("git", fakeCmd{Code: 128})
 	before := snapshotHome(t)
@@ -230,7 +213,6 @@ func TestXDGFetch(t *testing.T) {
 		t.Error("a failed download left notes or a record")
 	}
 
-	// ENVSETUP_XDG_NINJA_URL names another copy.
 	t.Setenv("ENVSETUP_XDG_NINJA_URL", "file:///srv/xdg-ninja")
 	f.set("git", fakeCmd{})
 	if !s.xdgFetch() {
@@ -241,7 +223,6 @@ func TestXDGFetch(t *testing.T) {
 		t.Errorf("calls = %q, want %q, then %q", c, clone, wantClone)
 	}
 
-	// A failed update uses the copy from last time.
 	writeNotes(t, s)
 	f.set("git", fakeCmd{Code: 1})
 	if !s.xdgFetch() || !xdgLogged(u, "Couldn't update xdg-ninja's notes. Using the copy from last time.") {
@@ -302,7 +283,6 @@ func TestXDGPlanSkips(t *testing.T) {
 		t.Errorf("skips = %q, want only %d", got, len(want))
 	}
 
-	// XDGTidy lists each skip, with ~ for HOME.
 	if err := s.XDGTidy(); err != nil {
 		t.Fatal(err)
 	}
@@ -348,11 +328,10 @@ func TestXDGRestore(t *testing.T) {
 	newA, newB := s.Home+"/.config/a/arc", s.Home+"/.config/b"
 	xdgWrite(t, newA, "a")
 	xdgWrite(t, newB, "b")
-	xdgWrite(t, b, "b again") // the program made a new .b
+	xdgWrite(t, b, "b again")
 	xdgWrite(t, s.xdgMoves(), a+"\t"+newA+"\tARC\n"+b+"\t"+newB+"\tBRC\n"+s.Home+"/.gone\t"+s.Home+"/.config/gone\t\n")
 	xdgWrite(t, s.xdgEnv(), "old\n")
 
-	// Dry run: nothing changes.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.xdgRestore(); err != nil {
@@ -365,7 +344,6 @@ func TestXDGRestore(t *testing.T) {
 		t.Errorf("the dry run changed HOME: %q", d)
 	}
 
-	// .a moves back, and .b stays with its record and its export.
 	s.DryRun = false
 	if err := s.xdgRestore(); !errors.Is(err, ErrFailed) {
 		t.Errorf("xdgRestore = %v, want ErrFailed for .b", err)
@@ -386,7 +364,6 @@ func TestXDGRestore(t *testing.T) {
 		t.Errorf("log = %q", u.log)
 	}
 
-	// After the user deletes the new .b, a second run moves it back and deletes the rest.
 	if err := os.Remove(b); err != nil {
 		t.Fatal(err)
 	}
@@ -398,9 +375,6 @@ func TestXDGRestore(t *testing.T) {
 	}
 }
 
-// TestXDGTidyRepairsExports checks #159.
-// A Ctrl-C after a move leaves the move in xdg-moves, but not its export in xdg.sh.
-// The next run must write the export again.
 func TestXDGTidyRepairsExports(t *testing.T) {
 	t.Skip("#159")
 	s, _, _ := xdgSetup(t, xdgNote{"foo", "$HOME/.foorc", xdgFence(`export FOORC="$XDG_CONFIG_HOME"/foo/foorc`)})

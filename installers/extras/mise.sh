@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# This script installs mise, which sets the tool and runtime versions for each project.
-# installers/versions.txt pins the version, for linux x64 or arm64.
-# The build is static.
 set -euo pipefail
 
 source "$ENVSETUP_ROOT/lib/common.sh"
 
 envsetup::up_to_date mise mise && exit 0
 
-# shell/shared/tools.sh turns it on in new shells.
 version=$(envsetup::pin mise)
 sha=$(envsetup::pin mise "linux-$(envsetup::arch)")
 arch=x64

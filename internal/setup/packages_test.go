@@ -10,14 +10,10 @@ import (
 	"testing"
 )
 
-// This file tests Install packages, Run installers and the package helpers around them.
-
-// managerCmds maps each package manager to the command that PkgManager looks for.
 var managerCmds = map[string]string{
 	"apt": "apt-get", "dnf": "dnf", "zypper": "zypper", "pacman": "pacman", "apk": "apk", "brew": "brew", "nix": "nix-env",
 }
 
-// onlyManager leaves one package manager on PATH, as a fake that succeeds.
 func onlyManager(f *fakes, manager string) {
 	for m, c := range managerCmds {
 		if m != manager {
@@ -27,14 +23,11 @@ func onlyManager(f *fakes, manager string) {
 	f.set(managerCmds[manager], fakeCmd{})
 }
 
-// asUser makes AsRoot act as a normal user, or as root with uid 0.
 func asUser(t *testing.T, uid int) {
 	geteuid = func() int { return uid }
 	t.Cleanup(func() { geteuid = os.Geteuid })
 }
 
-// fakeOSRelease gives s a root whose lib/common.sh reads these /etc/os-release fields.
-// The rest of the root links to this repo.
 func fakeOSRelease(t *testing.T, s *Setup, fields map[string]string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -57,8 +50,6 @@ func fakeOSRelease(t *testing.T, s *Setup, fields map[string]string) {
 	s.Root = dir
 }
 
-// pkgCalls returns the calls to these commands only.
-// The bash helpers call sudo only when the test runs as a normal user, so the tests leave sudo out.
 func pkgCalls(f *fakes, names ...string) []string {
 	var out []string
 	for _, c := range f.rawCalls() {
@@ -104,15 +95,15 @@ func TestAsRoot(t *testing.T) {
 	if got := f.calls()[before:]; len(got) > 0 {
 		t.Errorf("AsRoot with neither ran %q", got)
 	}
-	f.cmds["sudo"], f.cmds["doas"] = fakeCmd{}, fakeCmd{} // the calls above were on purpose
+	f.cmds["sudo"], f.cmds["doas"] = fakeCmd{}, fakeCmd{}
 }
 
 func TestPackageManagers(t *testing.T) {
 	pkgs := []string{"vim", "dnsutils", "openssh-client", "npm"}
 	tests := []struct {
 		manager string
-		names   []string // the names from packages/names.txt; "" means none
-		install string   // the call of the manager
+		names   []string
+		install string
 	}{
 		{"apt", []string{"vim", "dnsutils", "openssh-client", "npm"}, "apt-get install -y vim dnsutils openssh-client npm"},
 		{"dnf", []string{"vim-enhanced", "bind-utils", "openssh-clients", "npm"}, "dnf install -y vim-enhanced bind-utils openssh-clients npm"},
@@ -128,7 +119,7 @@ func TestPackageManagers(t *testing.T) {
 			f := fakeCommands(t)
 			onlyManager(f, tt.manager)
 			f.set("sudo", fakeCmd{Real: "/usr/bin/env"})
-			f.set("nix", fakeCmd{Code: 1}) // no new-style nix profile
+			f.set("nix", fakeCmd{Code: 1})
 			s := &Setup{Root: os.Getenv("ENVSETUP_FILES"), Tmp: t.TempDir()}
 			if got := s.PkgManager(); got != tt.manager {
 				t.Fatalf("PkgManager = %q, want %q", got, tt.manager)
@@ -191,7 +182,6 @@ func TestPkgInstalled(t *testing.T) {
 			t.Errorf("%s: pkgInstalled = true, want false", tt.manager)
 		}
 	}
-	// A new-style nix profile lists the package as <attribute path>.<name>.
 	f.set("nix", fakeCmd{Out: "Flake attribute: legacyPackages.x86_64-linux.vim\n"})
 	if !s.pkgInstalled("nix", "vim") {
 		t.Error("nix profile: pkgInstalled = false, want true")
@@ -214,7 +204,6 @@ func TestInstallPackages(t *testing.T) {
 	}
 	install := "apt-get install -y " + strings.Join(names, " ")
 
-	// Dry run: nothing changes, and the action says what it would install.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.InstallPackages(); err != nil {
@@ -231,7 +220,6 @@ func TestInstallPackages(t *testing.T) {
 		t.Errorf("the dry run ran %q", c)
 	}
 
-	// First run: apt-get updates once, then installs every package in one call.
 	s.DryRun = false
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
@@ -239,7 +227,6 @@ func TestInstallPackages(t *testing.T) {
 	if got := pkgCalls(f, "apt-get"); !slices.Equal(got, []string{"apt-get update", install}) {
 		t.Errorf("first run: calls = %q, want update, then %q", got, install)
 	}
-	// Second run: the same run does not update again, and apt-get skips what it has.
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +243,7 @@ func TestInstallPackagesSkip(t *testing.T) {
 	if err := os.WriteFile(s.UserConfig, []byte("ENVSETUP_SKIP=(vim)\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f.passThrough("git") // lib/config.sh reads git/gitconfig
+	f.passThrough("git")
 	cfg, err := s.Load("home", "full", s.UserConfig, true)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +262,6 @@ func TestInstallPackagesSkip(t *testing.T) {
 	}
 }
 
-// Lite mode installs nothing and runs no installers.
 func TestInstallPackagesLite(t *testing.T) {
 	s, u, f := newTestSetup(t, "work", "lite")
 	if err := s.InstallPackages(); err != nil {
@@ -302,7 +288,6 @@ func TestInstallPackagesNoManager(t *testing.T) {
 		t.Errorf("no manager: %v, log %q", err, u.log)
 	}
 
-	// brew needs none of these packages.
 	onlyManager(f, "brew")
 	s.Cfg.ResolvedPackages = []string{"openssh-client", "npm"}
 	if err := s.InstallPackages(); err != nil || !pkgLogged(u, "No packages listed for home.") {
@@ -341,8 +326,8 @@ func TestEnableEPEL(t *testing.T) {
 	tests := []struct {
 		name    string
 		release map[string]string
-		rpm     int  // the exit code of rpm -q
-		dry     bool // a dry run
+		rpm     int
+		dry     bool
 		answer  string
 		dnf     int
 		crb     bool
@@ -386,7 +371,6 @@ func TestEnableEPEL(t *testing.T) {
 	}
 }
 
-// fakeInstaller writes a script that records its run in the file ran, then exits with code.
 func fakeInstaller(t *testing.T, dir, name string, code int) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
@@ -403,7 +387,6 @@ func TestRunInstallers(t *testing.T) {
 	s.Cfg.ResolvedInstallers = []string{fakeInstaller(t, dir, "bad.sh", 1), fakeInstaller(t, dir, "good.sh", 0)}
 	s.Cfg.InstallersErr = "envsetup: an installer folder is missing"
 
-	// Dry run: no installer runs.
 	s.DryRun = true
 	if err := s.RunInstallers(); err != nil {
 		t.Fatal(err)
@@ -412,7 +395,6 @@ func TestRunInstallers(t *testing.T) {
 		t.Errorf("dry run: log %q, ran %v", u.log, isFile(dir+"/ran"))
 	}
 
-	// One failed installer does not stop the others.
 	s.DryRun = false
 	if err := s.RunInstallers(); !errors.Is(err, ErrFailed) {
 		t.Errorf("RunInstallers = %v, want ErrFailed", err)
@@ -430,7 +412,6 @@ func TestRunInstallers(t *testing.T) {
 	}
 }
 
-// TestRunInstallersPinned runs the real kubectl.sh with a fake kubectl.
 func TestRunInstallersPinned(t *testing.T) {
 	s, u, f := newTestSetup(t, "work", "full")
 	f.set("kubectl", fakeCmd{})
@@ -451,7 +432,6 @@ func TestRunInstallersPinned(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// An installer that is up to date at its pin is skipped before it uses the network.
 	if err := os.WriteFile(record, []byte("kubectl "+pin+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +442,6 @@ func TestRunInstallersPinned(t *testing.T) {
 		t.Errorf("an installer at its pin is listed as an update: %q", u.log)
 	}
 
-	// A record that differs from the pin is an update.
 	if err := os.WriteFile(record, []byte("kubectl 0.0.1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +453,7 @@ func TestRunInstallersPinned(t *testing.T) {
 		t.Errorf("dry run log = %q, want the update", u.log)
 	}
 	s.DryRun = false
-	f.set("curl", fakeCmd{Code: 22}) // the download fails
+	f.set("curl", fakeCmd{Code: 22})
 	if err := s.RunInstallers(); !errors.Is(err, ErrFailed) {
 		t.Errorf("RunInstallers with a failed download = %v, want ErrFailed", err)
 	}
@@ -485,8 +464,7 @@ func TestRunInstallersPinned(t *testing.T) {
 		t.Errorf("calls = %q, want the download", f.calls())
 	}
 
-	// Uninstall deletes the record and keeps the tools.
-	f.set("git", fakeCmd{Code: 1}) // ~/.gitconfig includes nothing
+	f.set("git", fakeCmd{Code: 1})
 	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)

@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// capture returns what fn writes to *f, which is os.Stdout or os.Stderr.
 func capture(t *testing.T, f **os.File, fn func()) string {
 	t.Helper()
 	tmp, err := os.CreateTemp(t.TempDir(), "out")
@@ -28,14 +27,11 @@ func capture(t *testing.T, f **os.File, fn func()) string {
 	return string(data)
 }
 
-// result is what one call gave: the text that $(gum ...) would hold, and whether gum exited 0.
 type result struct {
 	out string
 	ok  bool
 }
 
-// TestScriptMatchesFakeGum runs each call on the scripted UI and on tests/gum.sh.
-// Both must log the same line, give the same text and succeed or fail alike.
 func TestScriptMatchesFakeGum(t *testing.T) {
 	gum, err := filepath.Abs("../../tests/gum.sh")
 	if err != nil {
@@ -46,8 +42,8 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 		name     string
 		choices  string
 		confirms string
-		input    string // unset leaves SMOKE_INPUT out of the environment
-		write    string // unset leaves SMOKE_WRITE out of the environment
+		input    string
+		write    string
 		args     []string
 		call     func(t *testing.T, u UI) result
 	}{
@@ -182,7 +178,7 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 				write(t, os.Getenv("SMOKE_CHOICES"), tc.choices)
 				write(t, os.Getenv("SMOKE_CONFIRMS"), tc.confirms)
 				for k, v := range map[string]string{"SMOKE_INPUT": tc.input, "SMOKE_WRITE": tc.write} {
-					t.Setenv(k, v) // restores the variable after the test
+					t.Setenv(k, v)
 					if v == unset {
 						os.Unsetenv(k)
 					}
@@ -213,8 +209,6 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 
 func pick(text string, ok bool) result { return result{text, ok} }
 
-// confirm checks that the scripted UI cancels only on an "ESC" answer.
-// The fake gum then exits 130, and a "No" exits 1.
 func confirm(t *testing.T, u UI, prompt string, defaultNo, wantCancel bool) result {
 	yes, cancelled := u.Confirm(prompt, defaultNo)
 	if cancelled != wantCancel {
@@ -241,7 +235,6 @@ func read(t *testing.T, path string) string {
 	return string(data)
 }
 
-// TestPickValue checks that an answer finds its option the way the bash version read gum's answer.
 func TestPickValue(t *testing.T) {
 	opts := []Option{
 		{Value: "Select profile", Label: "Select profile (current: home)"},
@@ -254,10 +247,10 @@ func TestPickValue(t *testing.T) {
 		"work  (as gum returns it)":      "work",
 		"Select profile":                 "Select profile",
 		"Select profile (current: home)": "Select profile",
-		"Select profile (current: work)": "Select profile",   // the label changed since the menu drew it
-		"Paste config now":               "Paste config now", // a prefix matches only an item with a label
+		"Select profile (current: work)": "Select profile",
+		"Paste config now":               "Paste config now",
 		"Paste config":                   "Paste config",
-		"Paste":                          "Paste", // bash matched menu items exactly
+		"Paste":                          "Paste",
 		"Quit":                           "Quit",
 	} {
 		if got := pickValue(answer, opts); got != want {
@@ -266,7 +259,6 @@ func TestPickValue(t *testing.T) {
 	}
 }
 
-// TestGumFlagsCoverEveryKind checks that each kind of message logs the flags of a bash gum call.
 func TestGumFlagsCoverEveryKind(t *testing.T) {
 	for k := Plain + 1; k <= Welcome; k++ {
 		if len(gumFlags[k]) == 0 {

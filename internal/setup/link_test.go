@@ -29,7 +29,6 @@ func TestLinkShellConfigDryRun(t *testing.T) {
 	}
 }
 
-// TestLinkShellConfigRuns covers the first run, the second run and Uninstall.
 func TestLinkShellConfigRuns(t *testing.T) {
 	s, u, f := newTestSetup(t, "home", "full")
 	f.realGit()
@@ -81,7 +80,6 @@ func TestLinkShellConfigRuns(t *testing.T) {
 	if got := after[s.Home+"/.bashrc"]; got != mine {
 		t.Errorf(".bashrc after Uninstall = %q, want %q", got, mine)
 	}
-	// Uninstall keeps the empty XDG folders, such as ~/.local/share.
 	for _, d := range diffSnapshots(before, after) {
 		if after[d] != "dir" || strings.HasPrefix(d, s.Data) || strings.HasPrefix(d, s.State) {
 			t.Errorf("Uninstall left %s", d)
@@ -89,11 +87,8 @@ func TestLinkShellConfigRuns(t *testing.T) {
 	}
 }
 
-// TestLinkRCNoFinalNewline checks that a .bashrc without a final newline keeps all of its lines.
-// Today linkRC adds the block to the end of the last line.
-// Uninstall then cannot find the block.
 func TestLinkRCNoFinalNewline(t *testing.T) {
-	t.Skip("bug: linkRC adds the block to a last line without a newline (no issue yet)")
+	t.Skip("bug: linkRC adds the block to a last line without a newline (#218)")
 	s, u, f := newTestSetup(t, "home", "full")
 	f.realGit()
 	writeTestFile(t, s.Home+"/.bashrc", "alias a=b")
@@ -127,11 +122,10 @@ func TestLinkShellConfigZshLoginShell(t *testing.T) {
 	}
 }
 
-// TestLinkShellConfigZsh opts in to zsh with ENVSETUP_SHELL=zsh.
 func TestLinkShellConfigZsh(t *testing.T) {
 	s, u, f := newTestSetup(t, "home", "full")
 	writeTestFile(t, s.UserConfig, "ENVSETUP_SHELL=zsh\n")
-	f.passThrough("git") // the load reads git/gitconfig
+	f.passThrough("git")
 	cfg, err := s.Load("home", "full", s.UserConfig, true)
 	if err != nil || cfg.Shell != "zsh" {
 		t.Fatalf("Load = %+v, %v", cfg, err)
@@ -141,7 +135,6 @@ func TestLinkShellConfigZsh(t *testing.T) {
 	if err != nil || commit == "" {
 		t.Fatalf("Pin(ohmyzsh) = %q, %v", commit, err)
 	}
-	// The installer writes the variables that envsetup passes, so the test can check them.
 	f.set("curl", fakeCmd{Out: `mkdir "$HOME/.oh-my-zsh" && echo "$RUNZSH $CHSH $KEEP_ZSHRC" >"$HOME/.oh-my-zsh/env"`})
 	f.set("chsh", fakeCmd{})
 	u.answer("yes")
@@ -166,7 +159,6 @@ func TestLinkShellConfigZsh(t *testing.T) {
 		t.Errorf(".zshrc = %q", got)
 	}
 
-	// The second run asks again, because SHELL is still bash, but it installs nothing.
 	u.answer("no")
 	n := len(f.calls())
 	if err := s.LinkShellConfig(); err != nil {
@@ -187,7 +179,6 @@ func TestInstallZshInstallsMissing(t *testing.T) {
 	if err := s.SetUpZsh(); err != nil {
 		t.Fatal(err)
 	}
-	// packages/names.txt says that brew needs no package for chsh.
 	if c := f.calls(); !slices.Equal(c, []string{"brew install zsh"}) {
 		t.Errorf("calls = %q, want brew install zsh", c)
 	}
@@ -261,7 +252,6 @@ func TestInstallZshFailures(t *testing.T) {
 	})
 }
 
-// TestCopyShellKeepsOldCopy checks that a failed cp leaves the old copy of shell/ in place.
 func TestCopyShellKeepsOldCopy(t *testing.T) {
 	t.Skip("#160")
 	s, _, f := newTestSetup(t, "home", "full")
@@ -277,7 +267,7 @@ func TestCopyShellKeepsOldCopy(t *testing.T) {
 
 func TestCopyShellErrors(t *testing.T) {
 	s, _, f := newTestSetup(t, "home", "full")
-	writeTestFile(t, filepath.Dir(s.Data), "") // a file where the folder should be
+	writeTestFile(t, filepath.Dir(s.Data), "")
 	if err := s.LinkShellConfig(); err == nil {
 		t.Error("no error when the data folder cannot be created")
 	}
@@ -300,8 +290,6 @@ func TestCopyShellErrors(t *testing.T) {
 	}
 }
 
-// TestLinkShellConfigErrors checks that each step returns its error.
-// A folder where a file should be makes the step fail.
 func TestLinkShellConfigErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -334,7 +322,6 @@ func TestLinkShellConfigErrors(t *testing.T) {
 	}
 }
 
-// mkdirTest creates a folder where the action expects a file.
 func mkdirTest(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -342,7 +329,6 @@ func mkdirTest(t *testing.T, dir string) {
 	}
 }
 
-// oldBlock is a block of an older release that loaded shell/ from a checkout.
 func oldBlock(dir string) string {
 	return RCBegin + "\nexport ENVSETUP_ROOT=" + Quote(dir) + "\nsource \"$ENVSETUP_ROOT/shell/init.sh\"\n" + RCEnd + "\n"
 }
@@ -383,7 +369,6 @@ func TestLinkRCRewritesOldBlock(t *testing.T) {
 			if got := readTestFile(t, s.Home+"/.bashrc"); got != want {
 				t.Errorf(".bashrc = %q, want %q", got, want)
 			}
-			// A second link of the same file asks nothing, because the block is current or was asked about.
 			if !tc.dryRun {
 				if err := s.linkRC(s.Home + "/.bashrc"); err != nil {
 					t.Fatal(err)
@@ -417,7 +402,7 @@ func TestOldRoot(t *testing.T) {
 		{oldBlock("/a b/$c"), "/a b/$c"},
 		{"no block\n", ""},
 		{"export ENVSETUP_ROOT=$(exit 3)x\nexit 3\n", "x"},
-		{"export ENVSETUP_ROOT=\"\n", ""}, // bash fails on the open quote
+		{"export ENVSETUP_ROOT=\"\n", ""},
 	} {
 		if got := s.oldRoot(tc.text); got != tc.want {
 			t.Errorf("oldRoot(%q) = %q, want %q", tc.text, got, tc.want)
@@ -436,7 +421,7 @@ func TestLinkRCErrors(t *testing.T) {
 	if err := os.Chmod(s.Home+"/.bashrc", 0o444); err != nil {
 		t.Fatal(err)
 	}
-	if os.Geteuid() != 0 { // root writes anyway
+	if os.Geteuid() != 0 {
 		if err := s.linkRC(s.Home + "/.bashrc"); err == nil {
 			t.Error("no error for a read-only startup file")
 		}

@@ -8,8 +8,6 @@ on:
 permissions:
   contents: read
 
-# A newer push to a PR cancels the PR's run that is still in progress.
-# Every push to main runs to the end, because the release job runs there.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -21,9 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # This step pins and checks both tools.
-      # So a new release, or the copy on the runner image, cannot change what passes.
-      # To update a tool, change its version and sha256 here and in AGENTS.md.
       - name: Install shellcheck and shfmt (pinned)
         run: |
           mkdir "$RUNNER_TEMP/lint" && cd "$RUNNER_TEMP/lint"
@@ -41,17 +36,11 @@ jobs:
       - name: shellcheck
         run: find . -name '*.sh' -not -path './.git/*' -print0 | xargs -0 shellcheck
 
-      # -i 0 means tabs.
-      # Any explicit flag also makes shfmt ignore .editorconfig.
       - name: shfmt
         run: shfmt -d -i 0 .
 
-      # .github/scripts/release.sh is the only code that pushes to main.
-      # This step runs it the same way as the release job below, against a local test remote.
-      # See tests/release.sh.
       - uses: ./.github/actions/commitizen
 
-      # release.sh publish builds the binaries, so the test needs go.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -65,45 +54,27 @@ jobs:
       - name: tests/release.sh
         run: tests/release.sh
 
-      # This step tests the monthly script that drops distro releases past their security support.
-      # It uses fixed JSON files, not the network.
       - name: tests/eol.sh
         run: tests/eol.sh
 
-      # This step tests the report and the exit status of the distros run.
-      # A fake docker plays the container.
       - name: tests/distros-report.sh
         run: tests/distros-report.sh
 
   smoke:
-    # This job runs the real tool on a bare Ubuntu container: install.sh, then setup.sh, then real bash and zsh.
-    # Only gum's menus, package installs and vendor downloads are fakes.
-    # See tests/smoke.sh.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # a cache miss fetches from Ubuntu's archive; a hit takes seconds
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # every tag: the test updates from the last 0.x release, offline
+          fetch-depth: 0
 
-      # The test runs the binary at /envsetup-bin/envsetup in the container (see ENVSETUP_BIN in tests/smoke.sh).
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
-      # -cover makes the binary write coverage data to GOCOVERDIR (see the coverage job).
-      # The release builds without -cover.
-      # go test -race counts in atomic mode, and the merge needs the same mode in both.
       - name: Build envsetup (linux/amd64, with coverage)
         run: CGO_ENABLED=0 go build -trimpath -cover -covermode=atomic -coverpkg=./... -o "$RUNNER_TEMP/envsetup-bin/envsetup" ./cmd/envsetup
 
-      # Ubuntu's package servers are often slow from CI.
-      # A few packages can take minutes, or the download can stop.
-      # So the smoke test runs offline.
-      # The test installs git (for install.sh), zsh and jq with real apt.
-      # CI downloads those packages and apt's lists once for each ubuntu:24.04 image and caches them.
-      # The test installs git with the command that install.sh shows.
-      # Offline, the cached lists stand in for that command's apt-get update.
       - name: ubuntu:24.04's digest
         id: image
         run: |
@@ -125,7 +96,6 @@ jobs:
           mkdir -p /out/lists /out/archives; cp -a /var/lib/apt/lists/. /out/lists/;
           cp /var/cache/apt/archives/*.deb /out/archives/; chmod -R a+rX /out'
 
-      # Every user in the container writes coverage data to /cover, so the folder is open to all.
       - name: smoke test (ubuntu:24.04, offline)
         run: >-
           mkdir -m 777 "$RUNNER_TEMP/cover-smoke" &&
@@ -140,7 +110,6 @@ jobs:
           if-no-files-found: error
 
   go:
-    # This job checks the Go code and builds the binaries that the release attaches.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -150,7 +119,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # gofmt -l lists each file that it would change, and exits 0 either way.
       - name: gofmt
         run: |
           files=$(gofmt -l .)
@@ -163,9 +131,6 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      # AGENTS.md (Go standards) explains each flag.
-      # The tests write coverage data in the same format as the smoke test's binary.
-      # So the coverage job can merge the two.
       - name: go test
         run: |
           mkdir "$RUNNER_TEMP/cover-go"
@@ -177,7 +142,6 @@ jobs:
           path: ${{ runner.temp }}/cover-go
           if-no-files-found: error
 
-      # The release builds the same way (see .github/scripts/release.sh).
       - name: Build linux/amd64 and linux/arm64
         run: |
           for arch in amd64 arm64; do
@@ -185,9 +149,6 @@ jobs:
           done
 
   coverage:
-    # This job merges the coverage of go test and the smoke test.
-    # It writes the total for each package to the job summary.
-    # It fails when the merged total is below the floor in .github/coverage-floor.
     needs: [smoke, go]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -211,7 +172,6 @@ jobs:
           go tool covdata textfmt -i="$c/merged" -o="$c/merged.txt"
           total=$(go tool cover -func="$c/merged.txt" | awk '$1 == "total:" { sub("%", "", $3); print $3 }')
           floor=$(<.github/coverage-floor)
-          # covdata percent prints "<package> coverage: <n>% of statements".
           table() { go tool covdata percent -i="$1" | awk '{ print "| `" $1 "` | " $3 " |" }'; }
           {
             echo "## Coverage: $total% (floor: $floor%)"
@@ -231,37 +191,23 @@ jobs:
           echo "The merged coverage is $total%. The floor is $floor%."
 
   release:
-    # This job releases each push to main whose commits need a new version (feat, fix, "!", ...).
-    # It runs after the checks above pass.
-    # A "bump:" commit on main adds the CHANGELOG.md entry.
-    # A vX.Y.Z tag marks that commit, and the job publishes a GitHub release.
-    # See .github/scripts/release.sh.
     needs: [shell-checks, smoke, go]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10 # the publish step builds two binaries without a cache
+    timeout-minutes: 10
     permissions:
-      contents: write # push the bump commit and tag, create the release
+      contents: write
     concurrency:
-      # Only one release runs at a time, so two quick merges cannot both take a version.
-      # A newer run replaces a run that is still waiting.
-      # The newer run releases the commits of both merges.
       group: release
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # every commit and tag: the bump is worked out from the commits since the last tag
-          # .git/config keeps no token, because commitizen runs in the next steps.
-          # Only the publish step gets a token, and that step does not run commitizen.
-          # This adds a layer of protection, but the steps share the runner.
-          # The main protection is commitizen's hash lock.
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: ./.github/actions/commitizen
 
-      # The publish step builds the binaries from the tag and attaches them to the release.
-      # No cache, so the release builds only from go.sum-checked modules and never from an earlier run's files.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -272,8 +218,6 @@ jobs:
 
       - name: Push and release
         env:
-          # Rulesets protect main and the v* tags, and only admins can bypass them.
-          # So RELEASE_TOKEN must be an admin's token. GITHUB_TOKEN cannot push.
           PUSH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/release.sh publish

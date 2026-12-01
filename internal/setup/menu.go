@@ -9,9 +9,57 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-var actions = []string{"Paste config", "Edit config", "Link shell config",
-	"Set up zsh + oh-my-zsh", "Configure git", "Set up SSH key", "Install packages", "Run installers",
-	"Move dotfiles to XDG dirs", "Preview everything", "Run everything", "Check status", "Uninstall", "Quit"}
+type menuNode struct {
+	id, name string
+	children []menuNode
+}
+
+var menuTree = []menuNode{
+	{id: "profile", name: "Select profile"},
+	{id: "preview", name: "Preview everything"},
+	{id: "run", name: "Run everything"},
+	{id: "config", name: "Config", children: []menuNode{
+		{id: "config/paste", name: "Paste config"},
+		{id: "config/edit", name: "Edit config"},
+	}},
+	{id: "shell", name: "Shell", children: []menuNode{
+		{id: "shell/link", name: "Link shell config"},
+		{id: "shell/zsh", name: "Set up zsh + oh-my-zsh"},
+		{id: "shell/xdg", name: "Move dotfiles to XDG dirs"},
+	}},
+	{id: "git", name: "Git", children: []menuNode{
+		{id: "git/configure", name: "Configure git"},
+		{id: "git/ssh", name: "Set up SSH key"},
+	}},
+	{id: "software", name: "Software", children: []menuNode{
+		{id: "software/packages", name: "Install packages"},
+		{id: "software/installers", name: "Run installers"},
+	}},
+	{id: "status", name: "Check status"},
+	{id: "uninstall", name: "Uninstall"},
+	{id: "quit", name: "Quit"},
+}
+
+func menuOptions(nodes []menuNode) []ui.Option {
+	opts := make([]ui.Option, len(nodes))
+	for i, n := range nodes {
+		names := make([]string, len(n.children))
+		for j, c := range n.children {
+			names[j] = c.name
+		}
+		opts[i] = ui.Option{Value: n.id, Label: n.name, Desc: strings.Join(names, ", ")}
+	}
+	return opts
+}
+
+func menuGroup(id string) (menuNode, bool) {
+	for _, n := range menuTree {
+		if n.id == id && len(n.children) > 0 {
+			return n, true
+		}
+	}
+	return menuNode{}, false
+}
 
 func (s *Setup) MainMenu() {
 	if s.ReadState("profile", "") == "" {
@@ -20,7 +68,7 @@ func (s *Setup) MainMenu() {
 			"1. Select profile tells envsetup what kind of machine this is. You can change it at any time.",
 			"2. Preview everything shows the changes. It does not make them.",
 			"3. Run everything, or run the steps one at a time.",
-			"Put your own changes in Paste config or Edit config. For more, run ./setup.sh --help")
+			"Put your own changes in Paste config or Edit config, under Config. For more, run ./setup.sh --help")
 	}
 	for {
 		profile := s.ReadState("profile", "")
@@ -32,59 +80,65 @@ func (s *Setup) MainMenu() {
 		if profile == "work" {
 			label += " (" + s.Cfg.Mode + ")"
 		}
-		pick := ui.Option{Value: "Select profile", Label: "Select profile (current: " + label + ")"}
-		choice, ok := s.UI.Choose("", append([]ui.Option{pick}, ui.Options(actions...)...)...)
+		opts := s.withPreviews(menuOptions(menuTree), profile)
+		opts[0].Label += " (current: " + label + ")"
+		choice, ok := s.UI.Choose("", opts...)
 		if !ok {
 			return
 		}
+		if group, isGroup := menuGroup(choice); isGroup {
+			if choice, ok = s.UI.Choose(group.name, s.withPreviews(menuOptions(group.children), profile)...); !ok {
+				continue
+			}
+		}
 		switch choice {
-		case "Install packages", "Run installers", "Preview everything", "Run everything":
+		case "software/packages", "software/installers", "preview", "run":
 			if profile == "" {
 				s.Fail("Select a profile first.")
 				continue
 			}
 		}
-		switch {
-		case choice == "Select profile":
+		switch choice {
+		case "profile":
 			s.RunStep(s.PickProfile)
-		case choice == "Paste config":
+		case "config/paste":
 			if s.DryRun {
 				s.Note("Dry run: Paste config checks only the syntax of the text. It saves the text nowhere.")
 			}
 			s.RunStep(s.PasteConfig)
-		case choice == "Edit config":
+		case "config/edit":
 			if s.DryRun {
 				s.Note("Dry run: you are editing a copy of your config. Your changes last until you quit.")
 			}
 			s.RunStep(s.EditConfig)
-		case choice == "Link shell config":
+		case "shell/link":
 			s.RunStep(s.LinkShellConfig)
-		case choice == "Set up zsh + oh-my-zsh":
+		case "shell/zsh":
 			s.RunStep(s.SetUpZsh)
-		case choice == "Configure git":
-			s.RunStep(s.ConfigureGit)
-		case choice == "Set up SSH key":
-			s.RunStep(s.SetUpSSHKey)
-		case choice == "Install packages":
-			s.RunStep(s.InstallPackages)
-		case choice == "Run installers":
-			s.RunStep(s.RunInstallers)
-		case choice == "Move dotfiles to XDG dirs":
+		case "shell/xdg":
 			s.RunStep(s.XDGTidy)
-		case choice == "Preview everything":
+		case "git/configure":
+			s.RunStep(s.ConfigureGit)
+		case "git/ssh":
+			s.RunStep(s.SetUpSSHKey)
+		case "software/packages":
+			s.RunStep(s.InstallPackages)
+		case "software/installers":
+			s.RunStep(s.RunInstallers)
+		case "preview":
 			s.UI.Print(ui.Heading, "What Run everything would do for "+label+". Nothing changes:")
 			dry := s.DryRun
 			s.DryRun = true
 			s.RunEverything()
 			s.DryRun = dry
-		case choice == "Run everything":
+		case "run":
 			if s.DryRun {
 				s.UI.Print(ui.Heading, "Dry run: what Run everything would do for "+label+":")
 			}
 			s.RunEverything()
-		case choice == "Check status":
+		case "status":
 			s.RunStep(func() error { _, err := s.Status(); return err })
-		case choice == "Uninstall":
+		case "uninstall":
 			if s.Uninstall() == nil && !s.DryRun {
 				return
 			}
@@ -92,6 +146,116 @@ func (s *Setup) MainMenu() {
 			return
 		}
 	}
+}
+
+func (s *Setup) withPreviews(opts []ui.Option, profile string) []ui.Option {
+	for i := range opts {
+		opts[i].Preview = s.menuPreview(opts[i].Value, profile)
+	}
+	return opts
+}
+
+func (s *Setup) menuPreview(id, profile string) string {
+	text := s.actionPreview(id, profile)
+	if s.DryRun {
+		text = "Dry run: nothing changes. " + text
+	}
+	return text
+}
+
+func (s *Setup) actionPreview(id, profile string) string {
+	pkgs := len(s.Cfg.ResolvedPackages)
+	scripts := len(s.Cfg.ResolvedInstallers)
+	needsProfile := "Select a profile first. "
+	if profile != "" {
+		needsProfile = ""
+	}
+	switch id {
+	case "profile":
+		return "Tells envsetup what kind of machine this is: home or work. " +
+			"It saves your choice in " + s.tilde(s.StateDir) + ". You can change it at any time. " +
+			"No sudo, no network. Uninstall deletes the choice."
+	case "preview":
+		return needsProfile + "Shows what Run everything would do on this machine. It changes nothing."
+	case "run":
+		steps := fmt.Sprintf("Runs Link shell config, Configure git, Install packages (%d), Run installers (%d) and Set up SSH key.", pkgs, scripts)
+		if s.Cfg.XDGNinja == "1" {
+			steps += " Then it runs Move dotfiles to XDG dirs."
+		}
+		return needsProfile + steps + " " + s.sudoNote() +
+			" It asks before it changes what may be yours. Uninstall undoes it, but keeps packages and tools."
+	case "config":
+		return "Opens Paste config and Edit config. They change your own config.sh, never this repo."
+	case "config/paste":
+		return "Adds the text that you paste to the end of config.sh, or saves it as a file in shell.d. " +
+			"It saves nothing when bash -n finds an error. No sudo, no network. Uninstall asks before it deletes config.sh."
+	case "config/edit":
+		return "Opens config.sh in $EDITOR, and creates it from config.example.sh if it is missing. " +
+			"It shows each setting that changed. No sudo, no network. Uninstall asks before it deletes config.sh."
+	case "shell":
+		return "Opens Link shell config, Set up zsh + oh-my-zsh and Move dotfiles to XDG dirs."
+	case "shell/link":
+		changes := "No sudo, no network."
+		if s.Cfg.Shell == "zsh" {
+			changes = "ENVSETUP_SHELL is zsh, so it also runs Set up zsh + oh-my-zsh (sudo, network)."
+		}
+		return "Copies shell/ to " + s.tilde(s.Data) + " and adds a block to your shell startup file, ~/.bashrc, that loads it. " +
+			changes + " Uninstall removes the block and the copy."
+	case "shell/zsh":
+		install := "Installs zsh if it is missing (sudo), and oh-my-zsh from github.com (network). "
+		if s.Lite() {
+			install = "Work lite installs nothing, so zsh must already be installed. "
+		}
+		return install + "It links the shell config into ~/.zshrc, and asks before it changes your login shell. " +
+			"Uninstall removes the block, and asks before it sets your login shell back to bash."
+	case "shell/xdg":
+		return "Downloads xdg-ninja's notes (network) and moves dotfiles out of $HOME into ~/.config, ~/.local and ~/.cache. " +
+			"It lists the moves and asks first. No sudo. Uninstall moves the dotfiles back."
+	case "git":
+		return "Opens Configure git and Set up SSH key."
+	case "git/configure":
+		return "Writes envsetup's git settings to " + s.tilde(s.GitFile) + " and includes it from ~/.gitconfig. " +
+			"It asks for your name and email. No sudo, no network. Uninstall removes the include."
+	case "git/ssh":
+		return "Creates ~/.ssh/id_ed25519 if it is missing. No sudo. " +
+			"It asks before it adds the key to GitHub with gh (network), and before it signs your commits. " +
+			"Uninstall removes the signing settings and asks before it deletes the key."
+	case "software":
+		return needsProfile + fmt.Sprintf("Opens Install packages (%d) and Run installers (%d). ", pkgs, scripts) + s.sudoNote()
+	case "software/packages":
+		if s.Lite() {
+			return "Work lite installs no packages, so it needs no sudo."
+		}
+		return needsProfile + "Installs " + plural(pkgs, "package") + " with the package manager (sudo, network). " +
+			"It skips installed packages. On RHEL and similar systems, it may ask to turn on EPEL. Uninstall keeps the packages."
+	case "software/installers":
+		if s.Lite() {
+			return "Work lite runs no installers, so it needs no sudo."
+		}
+		return needsProfile + "Runs " + plural(scripts, "installer") + ". Each one downloads a pinned tool and checks it (sudo, network). " +
+			"It skips installed tools. It asks nothing first, and Uninstall keeps the tools."
+	case "status":
+		return "Checks what envsetup set up on this machine, and shows ok or missing for each part. It changes nothing."
+	case "uninstall":
+		return "Removes the block in your shell startup files, the copy of shell/, the git include and the SSH signing settings. " +
+			"It moves back the dotfiles that envsetup moved. It asks first, and asks before it deletes what may be yours. " +
+			"It asks before it sets your login shell back to bash. It keeps packages and tools."
+	}
+	return "Closes the menu. It changes nothing."
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+func (s *Setup) sudoNote() string {
+	if s.Lite() {
+		return "Work lite skips packages and installers, so it needs no sudo."
+	}
+	return "It uses sudo and the network."
 }
 
 func (s *Setup) RunEverything() {

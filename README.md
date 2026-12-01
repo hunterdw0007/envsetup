@@ -72,6 +72,23 @@ This README calls the `work` profile in `lite` mode "work lite".
 Each profile and mode in the menu shows what it does on this machine.
 For example, `work` shows how many packages it installs and which installers it runs.
 
+The menu groups the other actions by area.
+Select a group to see its actions.
+Press esc to go back from a group.
+
+| Item | Actions |
+| --- | --- |
+| **Select profile** | |
+| **Preview everything** | |
+| **Run everything** | |
+| **Config** | **Paste config**, **Edit config** |
+| **Shell** | **Link shell config**, **Set up zsh + oh-my-zsh**, **Move dotfiles to XDG dirs** |
+| **Git** | **Configure git**, **Set up SSH key** |
+| **Software** | **Install packages**, **Run installers** |
+| **Check status** | |
+| **Uninstall** | |
+| **Quit** | |
+
 **Run everything** runs these actions in order:
 
 1. **Link shell config** loads envsetup from your shell startup file, for example `~/.bashrc`.
@@ -154,6 +171,9 @@ The packages, installers, aliases and git settings in this repo are defaults.
 To change a default, edit `~/.config/envsetup/config.sh`.
 An update replaces the copy of `shell/`.
 `config.sh` is outside that copy, so updates do not change it.
+The menu saves its choices to `~/.config/envsetup/menu.sh`.
+envsetup rewrites that file, so do not edit it.
+`config.sh` loads after `menu.sh`, so a setting in `config.sh` wins.
 
 The fastest way is **Paste config** in the menu.
 Paste your settings or shell code into the text box.

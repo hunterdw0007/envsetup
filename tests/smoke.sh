@@ -221,7 +221,7 @@ PATH="$W/apt:$PATH" DEBIAN_FRONTEND=noninteractive bash -c "$hint" < <(yes) >$W/
 }
 check "the command from the hint installed git" has git
 printf '[safe]\n\tdirectory = *\n' >/etc/gitconfig
-printf 'Quit\n' >"$SMOKE_CHOICES"
+printf 'quit\n' >"$SMOKE_CHOICES"
 : >"$SMOKE_LOG"
 if PATH="$STUBS:$PATH" curl_bash >$W/install.out 2>&1; then
 	pass "install.sh exited 0"
@@ -249,7 +249,7 @@ h=$(new_home)
 data=$h/.local/share/envsetup
 mkdir -p "$h/.config/envsetup"
 echo 'ENVSETUP_SHELL=zsh' >"$h/.config/envsetup/config.sh"
-SETUP=curl_bash check "exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
+SETUP=curl_bash check "exited 0" run_menu "$h" profile home run quit
 check "deleted its download" left_nothing
 check "  ...and left no other copy of envsetup" [ -z "$(find "$h" -name setup.sh)" ]
 check "copied shell/ for new shells" [ -f "$data/shell/init.sh" ]
@@ -273,7 +273,7 @@ echo "ENVSETUP_REPO_URL=$SRC" >>"$h/.config/envsetup/config.sh"
 before=$(snapshot "$h")
 for sh in bash zsh; do
 	SETUP_ARGS=(--dry-run)
-	SETUP=envsetup_$sh check "$sh: envsetup --dry-run in a new shell: exited 0" run_menu "$h" "Run everything" Quit
+	SETUP=envsetup_$sh check "$sh: envsetup --dry-run in a new shell: exited 0" run_menu "$h" run quit
 	SETUP_ARGS=()
 	check "  ...ran install.sh from the README's URL" grep -qF 'curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.sh' "$SMOKE_LOG"
 	check "  ...said it would copy shell/" grep -qF "would copy shell/" "$SMOKE_LOG"
@@ -320,10 +320,10 @@ check "  ...and created it from config.example.sh" cmp -s "$CLONE/config.example
 cp $W/config.sh "$cfg"
 SETUP_ARGS=()
 check "  ...deleted its download" left_nothing
-SETUP=curl_bash check "the same release again: exited 0" run_menu "$h" "Run everything" Quit
+SETUP=curl_bash check "the same release again: exited 0" run_menu "$h" run quit
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 SETUP_ARGS=(--dry-run)
-SETUP=curl_bash check "--dry-run: exited 0" run_menu "$h" "Run everything" Quit
+SETUP=curl_bash check "--dry-run: exited 0" run_menu "$h" run quit
 SETUP_ARGS=()
 check "  ...said it would copy shell/" grep -qF "would copy shell/" "$SMOKE_LOG"
 check "  ...changed nothing" [ "$(snapshot "$h")" = "$before" ]
@@ -354,7 +354,7 @@ check "  ...and deleted its download" left_nothing
 
 echo "== work/full: Run everything"
 h=$(new_home)
-check "exited 0" run_menu "$h" "Select profile" work full "Run everything" Quit
+check "exited 0" run_menu "$h" profile work full run quit
 check "linked ~/.bashrc once" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 check "installed common + work packages" same_list "$(expected work)" "$(installed)"
 for s in "$CLONE"/installers/work/*.sh; do
@@ -418,8 +418,8 @@ check "  ...printed 7 lines, each one ok" all_ok
 mv "$OFFLINE/aws" $W/aws
 check "--status without aws: exited 1" not status
 mv $W/aws "$OFFLINE/aws"
-check "  ...and named aws, which awscli.sh checks" grep -qx 'missing  aws is not on PATH. Select Run installers' $W/status.out
-check "re-run exited 0" run_menu "$h" "Run everything" Quit
+check "  ...and named aws, which awscli.sh checks" grep -qx 'missing  aws is not on PATH. Select Software, then Run installers' $W/status.out
+check "re-run exited 0" run_menu "$h" run quit
 check "re-run didn't link twice" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 ((failures)) && show "$h/setup.out"
 
@@ -453,7 +453,7 @@ check "  ...and kept main and the 2 newest" [ "$(branches)" = 3 ]
 
 echo "== work/lite: Run everything (no sudo: no packages, no installers)"
 h=$(new_home)
-check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
+check "exited 0" run_menu "$h" profile work lite run quit
 check "linked ~/.bashrc" grep -qF '# >>> envsetup >>>' "$h/.bashrc"
 check "no package installs" [ "$(count 'apt-get' "$SMOKE_LOG")" = 0 ]
 check "no installers run" [ "$(count 'Running ' "$SMOKE_LOG")" = 0 ]
@@ -466,12 +466,12 @@ check "bash still gets the prompt" has_prompt "$h"
 echo "== Configure git: an empty or cancelled answer saves no identity (#49)"
 h=$(new_home)
 identity() { git config --file "$1/.gitconfig" --get-regexp '^user\.' || echo none; }
-SMOKE_INPUT=ESC check "cancelled: exited 0" run_menu "$h" "Select profile" work lite "Configure git" Quit
+SMOKE_INPUT=ESC check "cancelled: exited 0" run_menu "$h" profile work lite git git/configure quit
 check "  ...saved no user.name or user.email" [ "$(identity "$h")" = none ]
 check "  ...and said how to set them" grep -qF 'Skipped user.name. git needs it before your first commit' "$h/setup.out"
-SMOKE_INPUT='  ' check "only spaces: exited 0" run_menu "$h" "Configure git" Quit
+SMOKE_INPUT='  ' check "only spaces: exited 0" run_menu "$h" git git/configure quit
 check "  ...saved none" [ "$(identity "$h")" = none ]
-SMOKE_INPUT=not-an-email check "an email without @: exited 0" run_menu "$h" "Configure git" Quit
+SMOKE_INPUT=not-an-email check "an email without @: exited 0" run_menu "$h" git git/configure quit
 check "  ...saved the name, not the email" [ "$(identity "$h")" = "user.name not-an-email" ]
 check "  ...and said why" grep -qF 'Skipped user.email: "not-an-email" is not an email address' "$h/setup.out"
 ((failures)) && show "$h/setup.out"
@@ -482,7 +482,7 @@ key=$h/.ssh/id_ed25519
 signing() { git config --file "$1/.gitconfig" --get-regexp '^(gpg\.format|user\.signingkey|commit\.gpgsign)$' || echo none; }
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-check "--dry-run: exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "--dry-run: exited 0" run_menu "$h" profile work lite git git/ssh quit
 SETUP_ARGS=()
 check "  ...said it would create the key" grep -qF "would create the SSH key $key ($(id -un)@$HOSTNAME)" "$SMOKE_LOG"
 check "  ...and offer it to gh" grep -qF 'would ask to add it to your GitHub account with gh' "$SMOKE_LOG"
@@ -490,14 +490,14 @@ check "  ...and add it as a signing key on yes" grep -qF 'would add it to your G
 check "  ...ran no ssh-keygen or gh" not_grep '^\(ssh-keygen\|gh\) ' "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 CONFIRMS=(yes yes)
-check "exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "exited 0" run_menu "$h" profile work lite git git/ssh quit
 CONFIRMS=()
 check "created the key, named for this machine" grep -qxF "ssh-ed25519 AAAAsmoke $(id -un)@$HOSTNAME" "$key.pub"
 check "added it with gh" grep -qxF "gh ssh-key add $key.pub --title $(id -un)@$HOSTNAME" "$SMOKE_LOG"
 check "  ...and as a signing key, once you said yes to signing" grep -qxF "gh ssh-key add $key.pub --type signing --title $(id -un)@$HOSTNAME signing" "$SMOKE_LOG"
 check "set git to sign commits with it" [ "$(signing "$h" | tr '\n' ' ')" = "gpg.format ssh user.signingkey $key.pub commit.gpgsign true " ]
 before=$(snapshot "$h")
-check "a second run exited 0" run_menu "$h" "Set up SSH key" Quit
+check "a second run exited 0" run_menu "$h" git git/ssh quit
 check "  ...ran no ssh-keygen" not_grep '^ssh-keygen ' "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes)
@@ -512,7 +512,7 @@ echo "== Set up SSH key: no to gh, yes to signing"
 h=$(new_home)
 key=$h/.ssh/id_ed25519
 CONFIRMS=(no yes)
-check "exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "exited 0" run_menu "$h" profile work lite git git/ssh quit
 CONFIRMS=()
 check "  ...set git to sign commits with the key" [ "$(git config --file "$h/.gitconfig" user.signingkey)" = "$key.pub" ]
 check "  ...added no signing key" not_grep '--type signing' "$SMOKE_LOG"
@@ -524,7 +524,7 @@ echo "== Set up SSH key: no gh, then uninstall deletes it when told to"
 h=$(new_home)
 key=$h/.ssh/id_ed25519
 mv "$OFFLINE/gh" $W/gh
-check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
+check "exited 0" run_menu "$h" profile work lite run quit
 mv $W/gh "$OFFLINE/gh"
 check "created the key in Run everything" [ -f "$key" ]
 check "  ...and showed it, with where to add it" grep -qF 'Add this public key at https://github.com/settings/keys' "$SMOKE_LOG"
@@ -541,7 +541,7 @@ h=$(new_home)
 git config --file "$h/.gitconfig" user.signingkey SMOKEGPGKEY
 git config --file "$h/.gitconfig" commit.gpgsign true
 mine="user.signingkey SMOKEGPGKEY commit.gpgsign true "
-check "exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "exited 0" run_menu "$h" profile work lite git git/ssh quit
 check "  ...created the key" [ -f "$h/.ssh/id_ed25519" ]
 check "  ...didn't offer to sign with it" not_grep 'gum confirm Sign your git commits' "$SMOKE_LOG"
 check "  ...or add it to GitHub as a signing key" not_grep '--type signing' "$SMOKE_LOG"
@@ -557,7 +557,7 @@ echo "== Set up SSH key: a key of your own is left alone"
 h=$(new_home)
 mkdir -m 700 "$h/.ssh"
 echo mine >"$h/.ssh/id_ed25519"
-check "exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "exited 0" run_menu "$h" profile work lite git git/ssh quit
 check "  ...ran no ssh-keygen" not_grep '^ssh-keygen ' "$SMOKE_LOG"
 check "  ...and kept the key as it was" [ "$(cat "$h/.ssh/id_ed25519")" = mine ]
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes)
@@ -571,20 +571,20 @@ echo "== config.sh with a failed command, then with a syntax error (#51)"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 printf 'ENVSETUP_EXTRAS=(lazygit)\nfalse\n' >"$h/.config/envsetup/config.sh"
-check "a failed command: exited 0" run_menu "$h" "Select profile" work lite "Configure git" Quit
+check "a failed command: exited 0" run_menu "$h" profile work lite git git/configure quit
 check "  ...warned once (the menu loads config.sh each time it shows)" [ "$(count 'the command on line 2 failed' "$h/setup.out")" = 1 ]
 printf 'ENVSETUP_EXTRAS=(lazygit\n' >"$h/.config/envsetup/config.sh"
-check "a syntax error: exited 0" run_menu "$h" "Configure git" Quit
+check "a syntax error: exited 0" run_menu "$h" git git/configure quit
 check "  ...warned once, with the line" [ "$(count 'did not load completely (line 1: unexpected EOF' "$h/setup.out")" = 1 ]
 printf 'ENVSETUP_EXTRAS=(lazygit)\n[[ $ENVSETUP_PROFILE == home ]] && ENVSETUP_EXTRAS+=(k9s)\n' >"$h/.config/envsetup/config.sh"
-check "a last line of [[ false ]] && ...: exited 0" run_menu "$h" "Configure git" Quit
+check "a last line of [[ false ]] && ...: exited 0" run_menu "$h" git git/configure quit
 check "  ...and no warning" not_grep 'failed. envsetup continues' "$h/setup.out"
 ((failures)) && show "$h/setup.out"
 
 echo "== an ENVSETUP_STATE for another \$HOME (as a test with a throwaway \$HOME gets it) is not used"
 h=$(new_home)
 f=$W/foreign-state
-ENVSETUP_STATE=$f ENVSETUP_STATE_HOME=$W/foreign-home check "exited 0" run_menu "$h" "Select profile" work lite Quit
+ENVSETUP_STATE=$f ENVSETUP_STATE_HOME=$W/foreign-home check "exited 0" run_menu "$h" profile work lite quit
 check "saved the profile in this \$HOME's state dir" [ "$(cat "$h/.config/envsetup/profile" 2>/dev/null)" = work ]
 check "  ...and nothing in the other one" [ ! -e "$f" ]
 ((failures)) && show "$h/setup.out"
@@ -593,7 +593,7 @@ echo "== work/lite with XDG_CONFIG_HOME set, and odd paths: envsetup keeps its s
 h=$(new_home)
 x="$h/xdg config \"q\" \$(touch $h/ran) \`touch $h/ran\`"
 odd="$W/env setup \"q\" \$(exit 1) \`false\`"
-XDG_CONFIG_HOME=$x XDG_DATA_HOME=$odd check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
+XDG_CONFIG_HOME=$x XDG_DATA_HOME=$odd check "exited 0" run_menu "$h" profile work lite run quit
 check "saved the profile in \$XDG_CONFIG_HOME/envsetup" [ "$(cat "$x/envsetup/profile" 2>/dev/null)" = work ]
 check "  ...and nothing in ~/.config/envsetup" [ ! -e "$h/.config/envsetup" ]
 check "a shell with the same XDG_CONFIG_HOME finds it (lite: no EDITOR)" [ "$(XDG_CONFIG_HOME=$x PATH=$HOOKS:$PATH in_shell "$h" bash 'printf %s "${EDITOR:-none}"')" = none ]
@@ -610,7 +610,7 @@ check "  ...and removed both" none_exist "$x/envsetup" "$odd/envsetup"
 
 echo "== home: Run everything (bash; zsh is opt-in)"
 h=$(new_home)
-check "exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
+check "exited 0" run_menu "$h" profile home run quit
 check "linked ~/.bashrc once" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 check "installed common + home packages" same_list "$(expected home)" "$(installed)"
 check "ran installer docker.sh" grep -qF "Running docker.sh" "$SMOKE_LOG"
@@ -632,19 +632,19 @@ sed -i '/^# >>> envsetup >>>$/,/^# <<< envsetup <<<$/d' "$h/.bashrc"
 check "without the ~/.bashrc block: exited 1" not status
 check "  ...and said the block is missing" grep -qx "missing  $h/.bashrc has no envsetup block. Select Link shell config" $W/status.out
 check "  ...on the only missing line" [ "$(grep -c '^missing ' $W/status.out)" = 1 ]
-check "Check status in the menu: exited 0" run_menu "$h" "Check status" Quit
+check "Check status in the menu: exited 0" run_menu "$h" status quit
 check "  ...and said the block is missing" grep -qF "missing  $h/.bashrc has no envsetup block" "$h/setup.out"
 
 echo "== home: Run everything, docker missing: its installer reuses the session's package lists"
 h=$(new_home)
 mv "$OFFLINE/docker" $W/docker
-check "exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
+check "exited 0" run_menu "$h" profile home run quit
 mv $W/docker "$OFFLINE/docker"
 check "docker.sh installed docker.io" grep -qx 'apt-get install -y docker.io' "$SMOKE_LOG"
 check "refreshed package lists once" [ "$(count 'apt-get update' "$SMOKE_LOG")" = 1 ]
 
 echo "== home: Set up zsh + oh-my-zsh (menu)"
-check "exited 0" run_menu "$h" "Set up zsh + oh-my-zsh" Quit
+check "exited 0" run_menu "$h" shell shell/zsh quit
 check "installed oh-my-zsh" [ -d "$h/.oh-my-zsh" ]
 check "asked about the login shell" grep -q '^gum confirm Set zsh as your default login shell' "$SMOKE_LOG"
 check "kept the oh-my-zsh .zshrc" grep -qF 'stand-in for the oh-my-zsh theme' "$h/.zshrc"
@@ -653,7 +653,7 @@ check "zsh loads the aliases" [ "$(in_shell "$h" zsh 'alias ll')" = "ll='ls -alh
 check "zsh keeps the theme prompt" [ "$(in_shell "$h" zsh 'print -r -- $PS1')" = '%n@%m %# ' ]
 check "zsh starts without errors" [ ! -s "$h/shell.err" ]
 [ -s "$h/shell.err" ] && show "$h/shell.err"
-check "re-run exited 0" run_menu "$h" "Set up zsh + oh-my-zsh" Quit
+check "re-run exited 0" run_menu "$h" shell shell/zsh quit
 check "re-run didn't link twice" [ "$(count '# >>> envsetup >>>' "$h/.zshrc")" = 1 ]
 check "zsh hooks zoxide when it's installed" [ "$(PATH=$HOOKS:$PATH in_shell "$h" zsh 'typeset -f __zoxide_z >/dev/null && echo hooked')" = hooked ]
 check "  ...without errors" [ ! -s "$h/shell.err" ]
@@ -662,7 +662,7 @@ echo "== ENVSETUP_EXTRAS and tool hooks"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'ENVSETUP_EXTRAS=(lazygit nope)' >"$h/.config/envsetup/config.sh"
-check "exited 0" run_menu "$h" "Select profile" work full "Run everything" Quit
+check "exited 0" run_menu "$h" profile work full run quit
 check "the mode picker counts the extra" described "$(n_installers work)" "runs $(($(n_installers work) + 1)) installers"
 check "ran the extra's installer" grep -qF "Running lazygit.sh" "$SMOKE_LOG"
 check "  ...a no-op with lazygit already there" not_grep '^curl .*lazygit' "$SMOKE_LOG"
@@ -677,7 +677,7 @@ echo "== work/lite: ENVSETUP_SHELL=zsh makes Run everything set up zsh too"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'ENVSETUP_SHELL=zsh' >"$h/.config/envsetup/config.sh"
-check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
+check "exited 0" run_menu "$h" profile work lite run quit
 check "linked ~/.bashrc" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 check "  ...and ~/.zshrc" [ "$(count '# >>> envsetup >>>' "$h/.zshrc")" = 1 ]
 check "installed oh-my-zsh" [ -d "$h/.oh-my-zsh" ]
@@ -686,7 +686,7 @@ check "  ...without installing packages (zsh was already there)" [ "$(count 'apt
 
 echo "== a zsh login shell gets ~/.zshrc linked, without oh-my-zsh"
 h=$(new_home)
-SHELL=/usr/bin/zsh check "exited 0" run_menu "$h" "Select profile" work lite "Run everything" Quit
+SHELL=/usr/bin/zsh check "exited 0" run_menu "$h" profile work lite run quit
 check "linked ~/.bashrc" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 check "  ...and ~/.zshrc" [ "$(count '# >>> envsetup >>>' "$h/.zshrc")" = 1 ]
 check "  ...without installing oh-my-zsh" [ ! -e "$h/.oh-my-zsh" ]
@@ -703,11 +703,11 @@ echo "== shell.d: your own shell files (#105)"
 h=$(new_home)
 d=$h/.config/envsetup/shell.d
 SETUP_ARGS=(--dry-run)
-check "--dry-run Link shell config: exited 0" run_menu "$h" "Select profile" work lite "Link shell config" Quit
+check "--dry-run Link shell config: exited 0" run_menu "$h" profile work lite shell shell/link quit
 SETUP_ARGS=()
 check "  ...said it would create shell.d" grep -qF "would create $d" "$SMOKE_LOG"
 check "  ...and didn't" [ ! -e "$d" ]
-SHELL=/usr/bin/zsh check "Link shell config: exited 0" run_menu "$h" "Select profile" work lite "Link shell config" Quit
+SHELL=/usr/bin/zsh check "Link shell config: exited 0" run_menu "$h" profile work lite shell shell/link quit
 check "  ...created shell.d" [ -d "$d" ]
 check "bash starts with the empty folder" [ "$(in_shell "$h" bash 'echo started')" = started ]
 check "  ...without errors" [ ! -s "$h/shell.err" ]
@@ -721,42 +721,42 @@ check "  ...and names the broken file" grep -qF 40-broken.sh "$h/shell.err"
 check "zsh loads .sh and .zsh files in name order, after config.sh" [ "$(in_shell "$h" zsh 'printf %s "$mine"')" = cfgazc ]
 check "  ...and names the broken file" grep -qF 40-broken.sh "$h/shell.err"
 check "a non-interactive bash loads no file from shell.d" [ "$(not_interactive "$h" 'printf %s "$mine"')" = cfg ]
-SMOKE_WRITE='mine+=p' SMOKE_INPUT=60-pasted check "Paste config, shell file: exited 0" run_menu "$h" "Paste config" shell Quit
+SMOKE_WRITE='mine+=p' SMOKE_INPUT=60-pasted check "Paste config, shell file: exited 0" run_menu "$h" config config/paste shell quit
 check "  ...saved the text as 60-pasted.sh" [ "$(cat "$d/60-pasted.sh" 2>/dev/null)" = 'mine+=p' ]
 check "  ...and the next new shell loads it" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = cfgabcp ]
-SMOKE_WRITE='mine+=q' SMOKE_INPUT=60-pasted.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE='mine+=q' SMOKE_INPUT=60-pasted.sh run_menu "$h" config config/paste shell quit || true
 check "a name that exists asks to replace it" grep -qF "gum confirm --default=false Replace 60-pasted.sh?" "$SMOKE_LOG"
 check "  ...and the default answer keeps the old file" [ "$(cat "$d/60-pasted.sh")" = 'mine+=p' ]
 CONFIRMS=(yes)
-SMOKE_WRITE='mine+=q' SMOKE_INPUT=60-pasted.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE='mine+=q' SMOKE_INPUT=60-pasted.sh run_menu "$h" config config/paste shell quit || true
 CONFIRMS=()
 check "  ...and yes replaces it" [ "$(cat "$d/60-pasted.sh")" = 'mine+=q' ]
 echo 'mine+=t' >"$h/target.sh"
 ln -s "$h/target.sh" "$d/65-link.sh"
 CONFIRMS=(yes)
-SMOKE_WRITE='mine+=l' SMOKE_INPUT=65-link.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE='mine+=l' SMOKE_INPUT=65-link.sh run_menu "$h" config config/paste shell quit || true
 CONFIRMS=()
 check "yes to replace a link saves a plain file" [ ! -L "$d/65-link.sh" ]
 check "  ...with the new text" [ "$(cat "$d/65-link.sh")" = 'mine+=l' ]
 check "  ...and leaves the file that the link pointed to" [ "$(cat "$h/target.sh")" = 'mine+=t' ]
 rm -f "$d/65-link.sh" "$h/target.sh"
-SMOKE_WRITE=$'alias x=y\nexit 0' SMOKE_INPUT=70-exit.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE=$'alias x=y\nexit 0' SMOKE_INPUT=70-exit.sh run_menu "$h" config config/paste shell quit || true
 check "a shell file that runs exit is not saved" none_exist "$d/70-exit.sh"
 check "  ...and says why" grep -qF 'stops before its end in bash' "$SMOKE_LOG"
-SMOKE_WRITE=$'if true\nfi' SMOKE_INPUT=70-bad.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE=$'if true\nfi' SMOKE_INPUT=70-bad.sh run_menu "$h" config config/paste shell quit || true
 check "a shell file with an error is not saved" none_exist "$d/70-bad.sh"
 check "  ...and the error shows the line number" grep -qF 'line 2: syntax error' "$SMOKE_LOG"
-SMOKE_WRITE='mine+=x' SMOKE_INPUT=../x.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE='mine+=x' SMOKE_INPUT=../x.sh run_menu "$h" config config/paste shell quit || true
 check "a name with a / is rejected" grep -qF '"../x.sh" is not a file name' "$SMOKE_LOG"
 check "  ...and nothing is saved outside shell.d" none_exist "$h/.config/envsetup/x.sh"
 SETUP_ARGS=(--dry-run)
-SMOKE_WRITE=$'mine+=x\ntouch ~/dry-run-was-here' SMOKE_INPUT=80-dry.sh run_menu "$h" "Paste config" shell Quit || true
+SMOKE_WRITE=$'mine+=x\ntouch ~/dry-run-was-here' SMOKE_INPUT=80-dry.sh run_menu "$h" config config/paste shell quit || true
 SETUP_ARGS=()
 check "a dry-run paste says it would save the shell file" grep -qF "would save the text as $d/80-dry.sh" "$SMOKE_LOG"
 check "  ...and saves nothing" none_exist "$d/80-dry.sh"
 check "  ...and does not run the text" none_exist "$h/dry-run-was-here"
 before=$(snapshot "$d")
-SHELL=/usr/bin/zsh check "Link shell config again: exited 0" run_menu "$h" "Link shell config" Quit
+SHELL=/usr/bin/zsh check "Link shell config again: exited 0" run_menu "$h" shell shell/link quit
 check "  ...and left shell.d unchanged" [ "$(snapshot "$d")" = "$before" ]
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes yes)
 check "--uninstall exits 0" run_menu "$h"
@@ -775,27 +775,27 @@ h=$(new_home)
 check "--help works with only /usr/bin and /bin on PATH" help_ok "$h"
 check "an unknown option is rejected, not ignored" rejects_unknown "$h"
 check "  ...without writing anything" [ ! -e "$h/.config" ]
-run_menu "$h" Quit
+run_menu "$h" quit
 check "a first run shows a welcome" grep -qF 'Welcome to envsetup' "$SMOKE_LOG"
 w=$(n_expected work) wi=$(n_installers work) hm=$(n_expected home)
-run_menu "$h" "Select profile" "work  bash · (as gum returns it)" "lite  no sudo: (as gum returns it)" Quit
+run_menu "$h" profile "work  bash · (as gum returns it)" "lite  no sudo: (as gum returns it)" quit
 check "work is described from its config" described "$w" "work  bash · $w packages · $wi installers ("
 check "home is described from its config" described "$hm" "home  bash · $hm packages · $(n_installers home) installer (docker)"
 check "modes say what needs sudo" described "$w" "full  uses sudo: installs $w packages and runs $wi installers"
 check "a picked line is saved as just its name" [ "$(cat "$h/.config/envsetup/profile")/$(cat "$h/.config/envsetup/mode")" = work/lite ]
-run_menu "$h" Quit
+run_menu "$h" quit
 check "no welcome once a profile is saved" not_grep 'Welcome to envsetup' "$SMOKE_LOG"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 printf 'ENVSETUP_SHELL=zsh\nENVSETUP_SKIP=(%s)\n' "$(expected home | head -1)" >"$h/.config/envsetup/config.sh"
-run_menu "$h" "Select profile" ESC
+run_menu "$h" profile ESC
 check "descriptions follow the user's config.sh" described "$hm" "home  zsh + oh-my-zsh · $((hm - 1)) packages"
 
 echo "== --dry-run: home, Run everything"
 h=$(new_home)
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-check "exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
+check "exited 0" run_menu "$h" profile home run quit
 SETUP_ARGS=()
 check "said it would link ~/.bashrc" grep -qF "would add a 5-line block to $h/.bashrc" "$SMOKE_LOG"
 check "  ...and nothing about zsh" not_grep 'would .*\(oh-my-zsh\|zshrc\)' "$SMOKE_LOG"
@@ -816,7 +816,7 @@ printf '#!/bin/sh\necho ENVSETUP_SHELL=zsh >>"$1"\n' >$W/editor
 chmod +x $W/editor
 export EDITOR=$W/editor
 SETUP_ARGS=(--dry-run)
-run_menu "$h" "Edit config" "Select profile" ESC Quit || true
+run_menu "$h" config config/edit profile ESC quit || true
 SETUP_ARGS=()
 unset EDITOR
 check "the edit applied within the session" described "$hm" "home  zsh + oh-my-zsh · $hm packages"
@@ -825,29 +825,29 @@ check "  ...and nothing was saved" [ "$(snapshot "$h")" = "$before" ]
 echo "== Paste config, Edit config and --config: check the text, then show the changes"
 h=$(new_home)
 c=$h/.config/envsetup/config.sh
-SMOKE_WRITE='ENVSETUP_EXTRAS+=(lazygit k9s)' check "Paste config: exited 0" run_menu "$h" "Paste config" settings Quit
+SMOKE_WRITE='ENVSETUP_EXTRAS+=(lazygit k9s)' check "Paste config: exited 0" run_menu "$h" config config/paste settings quit
 check "  ...added the text to the end of config.sh" [ "$(cat "$c" 2>/dev/null)" = 'ENVSETUP_EXTRAS+=(lazygit k9s)' ]
 check "  ...and showed the changed setting" grep -qxF 'gum style Extras: +lazygit +k9s' "$SMOKE_LOG"
-SMOKE_WRITE=$'ENVSETUP_SKIP+=(tig)\r' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE=$'ENVSETUP_SKIP+=(tig)\r' run_menu "$h" config config/paste settings quit || true
 want=$'ENVSETUP_EXTRAS+=(lazygit k9s)\nENVSETUP_SKIP+=(tig)'
 check "a paste from Windows loses its \\r" [ "$(cat "$c")" = "$want" ]
-SMOKE_WRITE=$'ENVSETUP_SHELL=zsh\nfi' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE=$'ENVSETUP_SHELL=zsh\nfi' run_menu "$h" config config/paste settings quit || true
 check "a paste with an error leaves config.sh as it was" [ "$(cat "$c")" = "$want" ]
 check "  ...and shows the line number" grep -qF 'line 2: syntax error' "$SMOKE_LOG"
-SMOKE_WRITE=$' \n\t' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE=$' \n\t' run_menu "$h" config config/paste settings quit || true
 check "an empty paste saves nothing" [ "$(cat "$c")" = "$want" ]
 check "  ...and says so" grep -qF 'The text is empty' "$SMOKE_LOG"
-SMOKE_WRITE='exit 0' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE='exit 0' run_menu "$h" config config/paste settings quit || true
 check "a paste that runs exit saves nothing" [ "$(cat "$c")" = "$want" ]
 check "  ...and says why" grep -qF 'would stop before its end' "$SMOKE_LOG"
 printf 'if true; then\n' >>"$c"
-SMOKE_WRITE='ENVSETUP_SHELL=zsh' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE='ENVSETUP_SHELL=zsh' run_menu "$h" config config/paste settings quit || true
 check "a paste onto a config.sh with an error saves nothing" [ "$(cat "$c")" = "$want"$'\nif true; then' ]
-check "  ...and names the line in config.sh" grep -qF 'config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config, to fix it: line 4: syntax error' "$SMOKE_LOG"
+check "  ...and names the line in config.sh" grep -qF 'config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config under Config, to fix it: line 4: syntax error' "$SMOKE_LOG"
 printf '%s\n' "$want" >"$c"
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-SMOKE_WRITE=$'ENVSETUP_SKIP+=(btop)\ntouch ~/dry-run-was-here' run_menu "$h" "Paste config" settings Quit || true
+SMOKE_WRITE=$'ENVSETUP_SKIP+=(btop)\ntouch ~/dry-run-was-here' run_menu "$h" config config/paste settings quit || true
 SETUP_ARGS=()
 check "a dry-run paste says it would add the text" grep -qF 'would add the text to the end of config.sh' "$SMOKE_LOG"
 check "  ...and that a real run checks the rest" grep -qF 'A real run also checks that config.sh runs to its end.' "$SMOKE_LOG"
@@ -855,25 +855,25 @@ check "  ...and neither runs the text nor saves it" [ "$(snapshot "$h")" = "$bef
 mkdir -p $W/nano
 printf '#!/bin/sh\necho "nano $*" >>"$SMOKE_LOG"\necho ENVSETUP_XDG_NINJA=1 >>"$1"\n' >$W/nano/nano
 chmod +x $W/nano/nano
-EDITOR='' PATH=$W/nano:$PATH run_menu "$h" "Edit config" Quit || true
+EDITOR='' PATH=$W/nano:$PATH run_menu "$h" config config/edit quit || true
 check "Edit config without \$EDITOR opens nano" grep -qxF "nano $c" "$SMOKE_LOG"
 check "  ...and shows the changed setting" grep -qxF 'gum style XDG ninja: +1 -0' "$SMOKE_LOG"
 printf '#!/bin/sh\necho fi >>"$1"\n' >$W/editor
-EDITOR=$W/editor run_menu "$h" "Edit config" Quit || true
-check "an edit with an error shows the line number" grep -qF "$c has an error. Run envsetup config, or select Edit config, to fix it: line $(wc -l <"$c"): syntax error" "$SMOKE_LOG"
+EDITOR=$W/editor run_menu "$h" config config/edit quit || true
+check "an edit with an error shows the line number" grep -qF "$c has an error. Run envsetup config, or select Edit config under Config, to fix it: line $(wc -l <"$c"): syntax error" "$SMOKE_LOG"
 h=$(new_home)
 c=$h/.config/envsetup/config.sh
 printf 'ENVSETUP_SHELL=zsh\nfi\n' >$W/bad.sh
 SETUP_ARGS=(--config "$W/bad.sh")
-check "--config with an error: exits non-zero" not run_menu "$h" Quit
+check "--config with an error: exits non-zero" not run_menu "$h" quit
 check "  ...adds nothing" none_exist "$c"
 check "  ...and shows the line number" grep -qF 'line 2: syntax error' "$SMOKE_LOG"
 SETUP_ARGS=(--config "$W/bad.sh" --uninstall)
-check "--config with --uninstall: exits non-zero" not run_menu "$h" Quit
+check "--config with --uninstall: exits non-zero" not run_menu "$h" quit
 check "  ...and says why" grep -qF 'do not work together' "$h/setup.out"
 printf 'ENVSETUP_SHELL=zsh\n' >$W/mine.sh
 SETUP_ARGS=(--config "$W/mine.sh")
-check "--config: exited 0" run_menu "$h" Quit
+check "--config: exited 0" run_menu "$h" quit
 SETUP_ARGS=()
 check "  ...added the file's text to config.sh" [ "$(cat "$c" 2>/dev/null)" = ENVSETUP_SHELL=zsh ]
 check "  ...and showed the changed setting" grep -qxF 'gum style Shell: +zsh -bash' "$SMOKE_LOG"
@@ -888,31 +888,31 @@ c=$h/.config/envsetup/config.sh
 mkdir -p "${c%/*}"
 old=$'# caf\xe9\nENVSETUP_OLD_SHELL=zsh\n# ENVSETUP_OLD_SHELLS stays'
 printf '%s\n' "$old" >"$c"
-check "the shipped list is empty, so it asks nothing" run_menu "$h" Quit
+check "the shipped list is empty, so it asks nothing" run_menu "$h" quit
 check "  ...and leaves config.sh as it was" [ "$(cat "$c")" = "$old" ]
 check "  ...and never asks" not grep -qF 'gum confirm' "$SMOKE_LOG"
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-SETUP=$M/setup.sh check "--dry-run: exited 0" run_menu "$h" Quit
+SETUP=$M/setup.sh check "--dry-run: exited 0" run_menu "$h" quit
 SETUP_ARGS=()
 check "  ...said it would ask" grep -qF "would ask to rename these settings in $c: ENVSETUP_OLD_SHELL → ENVSETUP_SHELL" "$SMOKE_LOG"
 check "  ...did not ask" not grep -qF 'gum confirm' "$SMOKE_LOG"
 check "  ...and saved nothing" [ "$(snapshot "$h")" = "$before" ]
 CONFIRMS=(no)
-SETUP=$M/setup.sh check "no: exited 0" run_menu "$h" "Select profile" home Quit
+SETUP=$M/setup.sh check "no: exited 0" run_menu "$h" profile home quit
 check "  ...asked first" grep -qF 'gum confirm --default=false Some settings in '"$c"' have a new name: ENVSETUP_OLD_SHELL → ENVSETUP_SHELL.' "$SMOKE_LOG"
 check "  ...left config.sh as it was" [ "$(cat "$c")" = "$old" ]
 check "  ...and still read the old name" described "$hm" "home  zsh + oh-my-zsh · $hm packages"
 CONFIRMS=(yes)
-SETUP=$M/setup.sh check "yes: exited 0" run_menu "$h" Quit
+SETUP=$M/setup.sh check "yes: exited 0" run_menu "$h" quit
 check "  ...renamed only that name" [ "$(cat "$c")" = $'# caf\xe9\nENVSETUP_SHELL=zsh\n# ENVSETUP_OLD_SHELLS stays' ]
-SETUP=$M/setup.sh check "a second run: exited 0" run_menu "$h" Quit
+SETUP=$M/setup.sh check "a second run: exited 0" run_menu "$h" quit
 check "  ...and asked nothing" not grep -qF 'gum confirm' "$SMOKE_LOG"
 CONFIRMS=()
 
 echo "== Preview everything (normal session): work/full"
 h=$(new_home)
-check "exited 0" run_menu "$h" "Select profile" work full "Preview everything" Quit
+check "exited 0" run_menu "$h" profile work full preview quit
 check "said it would install common + work packages" described "$w" "would install $w packages"
 check "said it would run the work installers" described "$wi" "would run $wi installer scripts"
 check "ran nothing that changes the machine" not_grep '^\(apt-get\|curl\|chsh\|ssh-keygen\) ' "$SMOKE_LOG"
@@ -997,11 +997,11 @@ check "  ...and deletes its download" left_nothing
 ((failures)) && show $W/version.out
 from_releases() { ENVSETUP_REPO_URL=$R TMPDIR=$TMP bash "$SRC/install.sh" "$@"; }
 h=$(new_home)
-ENVSETUP_VERSION=1.1.0 SETUP=from_releases check "Link shell config from v1.1.0: exits 0" run_menu "$h" "Link shell config" Quit
+ENVSETUP_VERSION=1.1.0 SETUP=from_releases check "Link shell config from v1.1.0: exits 0" run_menu "$h" shell shell/link quit
 check "  ...records v1.1.0" [ "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)" = v1.1.0 ]
 echo "alias smoke-release='v1.2.0'" >>"$R/shell/shared/aliases.sh"
 release "fix: fourth" v1.2.0
-SETUP=from_releases check "a new release upstream: exits 0" run_menu "$h" "Link shell config" Quit
+SETUP=from_releases check "a new release upstream: exits 0" run_menu "$h" shell shell/link quit
 check "  ...records it" [ "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)" = v1.2.0 ]
 check "  ...and new shells get its shell config" [ "$(in_shell "$h" bash 'alias smoke-release')" = "alias smoke-release='v1.2.0'" ]
 check "  ...and deletes its download" left_nothing
@@ -1019,12 +1019,12 @@ h=$(new_home)
 old_install "$h"
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-check "--dry-run: exited 0" run_menu "$h" "Link shell config" Quit
+check "--dry-run: exited 0" run_menu "$h" shell shell/link quit
 SETUP_ARGS=()
 check "  ...said it would rewrite the block" grep -qF "would rewrite the envsetup block in $h/.bashrc" "$SMOKE_LOG"
 check "  ...and delete ~/envsetup, as answered" grep -qF "would delete $h/envsetup" "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
-check "exited 0" run_menu "$h" "Link shell config" Quit
+check "exited 0" run_menu "$h" shell shell/link quit
 check "rewrote the block to load the copy" grep -qxF "export ENVSETUP_ROOT=$h/.local/share/envsetup" "$h/.bashrc"
 check "  ...once, in place" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")/$(tail -n 1 "$h/.bashrc")" = "1/# a line of my own" ]
 check "asked \"Keep ~/envsetup?\"" grep -qF "gum confirm Keep $h/envsetup?" "$SMOKE_LOG"
@@ -1034,7 +1034,7 @@ check "  ...without errors" [ ! -s "$h/shell.err" ]
 h=$(new_home)
 old_install "$h"
 CONFIRMS=(yes)
-check "answering keep: exited 0" run_menu "$h" "Link shell config" Quit
+check "answering keep: exited 0" run_menu "$h" shell shell/link quit
 CONFIRMS=()
 check "  ...kept ~/envsetup" [ -f "$h/envsetup/setup.sh" ]
 check "  ...and still rewrote the block" grep -qxF "export ENVSETUP_ROOT=$h/.local/share/envsetup" "$h/.bashrc"
@@ -1056,7 +1056,7 @@ if [ -n "$old" ]; then
 	SETUP=old_release check "install $old, Run everything: exited 0" run_menu "$h" "Select profile" home "Run everything" Quit
 	check "  ...recorded $old" same_list "$old" "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)"
 	SETUP_ARGS=(update)
-	SETUP=envsetup_bash check "envsetup update to the commit under test, Run everything: exited 0" run_menu "$h" "Run everything" Quit
+	SETUP=envsetup_bash check "envsetup update to the commit under test, Run everything: exited 0" run_menu "$h" run quit
 	SETUP_ARGS=()
 	check "  ...recorded the new release" same_list "$(PATH=/usr/bin:/bin "$CLONE/setup.sh" --version)" "$(cat "$h/.local/share/envsetup/version" 2>/dev/null)"
 	check "  ...kept config.sh the same" cmp -s $W/config.before "$h/.config/envsetup/config.sh"
@@ -1073,7 +1073,7 @@ if [ -n "$old" ]; then
 	done
 	before=$(snapshot "$h")
 	SETUP_ARGS=(update)
-	SETUP=envsetup_bash check "envsetup update again, Run everything: exited 0" run_menu "$h" "Run everything" Quit
+	SETUP=envsetup_bash check "envsetup update again, Run everything: exited 0" run_menu "$h" run quit
 	SETUP_ARGS=()
 	check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 	((failures)) && show "$h/setup.out"
@@ -1081,7 +1081,7 @@ fi
 
 echo "== --uninstall: work/full, declined and dry-run first"
 h=$(new_home)
-run_menu "$h" "Select profile" work full "Run everything" Quit
+run_menu "$h" profile work full run quit
 before=$(snapshot "$h")
 SETUP_ARGS=(--uninstall)
 check "declining exits 0" run_menu "$h"
@@ -1123,11 +1123,11 @@ h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'alias smoke=true' >"$h/.config/envsetup/config.sh"
 CONFIRMS=(no no yes)
-run_menu "$h" "Select profile" home "Run everything" "Set up zsh + oh-my-zsh" Quit
+run_menu "$h" profile home run shell shell/zsh quit
 check "(before: ~/.zshrc is linked)" grep -qF '# >>> envsetup >>>' "$h/.zshrc"
 check "(before: noted that it switched the login shell)" [ -f "$h/.config/envsetup/chsh" ]
 CONFIRMS=(yes no no no)
-SHELL=/usr/bin/zsh check "exited 0" run_menu "$h" Uninstall
+SHELL=/usr/bin/zsh check "exited 0" run_menu "$h" uninstall
 CONFIRMS=()
 check "unlinked ~/.zshrc" not_grep '# >>> envsetup >>>' "$h/.zshrc"
 check "  ...keeping the rest of it" grep -qF 'stand-in for the oh-my-zsh theme' "$h/.zshrc"
@@ -1138,7 +1138,7 @@ check "closed the menu afterwards" [ "$(count 'gum choose' "$SMOKE_LOG")" = 1 ]
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'alias smoke=true' >"$h/.config/envsetup/config.sh"
-run_menu "$h" "Select profile" work lite Quit
+run_menu "$h" profile work lite quit
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes yes)
 run_menu "$h" || true
 SETUP_ARGS=() CONFIRMS=()
@@ -1156,12 +1156,12 @@ h=$(new_home)
 st=$h/.config/envsetup
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-ENVSETUP_CONFIG_REPO=$cfg check "--dry-run: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$cfg check "--dry-run: exited 0" run_menu "$h" quit
 SETUP_ARGS=()
 check "  ...said it would clone the repo" grep -qF "would clone $cfg into $st/repo" "$SMOKE_LOG"
 check "  ...and link config.sh to it" grep -qF "would link $st/config.sh to $st/repo/config.sh" "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
-ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_menu "$h" "Select profile" home "Install packages" Quit
+ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_menu "$h" profile home software software/packages quit
 check "  ...cloned the repo" same_commit "$cfg" "$st/repo"
 check "  ...linked config.sh to it" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
 check "  ...and used its settings on the first run" same_list smoke-from-repo "$(installed)"
@@ -1174,20 +1174,20 @@ but_git() {
 }
 before=$(but_git)
 CONFIRMS=(yes)
-check "a second run, with nothing new in the repo: exited 0" run_menu "$h" Quit
+check "a second run, with nothing new in the repo: exited 0" run_menu "$h" quit
 CONFIRMS=()
 check "  ...asked to pull first" grep -qF "gum confirm Pull your config repo ($st/repo)" "$SMOKE_LOG"
 check "  ...and changed nothing outside the clone's .git" [ "$(but_git)" = "$before" ]
 echo 'ENVSETUP_PACKAGES=(smoke-pulled)' >"$cfg/config.sh"
 cgit commit -q -am update
-check "a second run, after a new commit, no to the pull: exited 0" run_menu "$h" Quit
+check "a second run, after a new commit, no to the pull: exited 0" run_menu "$h" quit
 check "  ...did not pull" not same_commit "$cfg" "$st/repo"
 CONFIRMS=(yes)
-check "  ...yes to the pull: exited 0" run_menu "$h" "Install packages" Quit
+check "  ...yes to the pull: exited 0" run_menu "$h" software software/packages quit
 CONFIRMS=()
 check "  ...pulled the repo, without ENVSETUP_CONFIG_REPO" same_commit "$cfg" "$st/repo"
 check "  ...and used the new settings" same_list smoke-pulled "$(installed)"
-ENVSETUP_CONFIG_REPO=$W/other check "another ENVSETUP_CONFIG_REPO than the clone's: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$W/other check "another ENVSETUP_CONFIG_REPO than the clone's: exited 0" run_menu "$h" quit
 check "  ...warned" grep -qF "ENVSETUP_CONFIG_REPO is $W/other, but $st/repo comes from $cfg" "$SMOKE_LOG"
 dirty() { [ -n "$(git -C "$st/repo" status --porcelain)" ]; }
 printf '#!/bin/sh\necho "# smoke edit" >>"$1"\n' >$W/edit-append
@@ -1197,10 +1197,10 @@ check "(an edit through the link shows in git status)" dirty
 git -C "$st/repo" checkout -q -- config.sh
 check "(and the clone is clean again)" not dirty
 SETUP_ARGS=(--dry-run)
-EDITOR=$W/edit-append check "--dry-run Edit config with a linked config.sh: exited 0" run_menu "$h" "Edit config" Quit
+EDITOR=$W/edit-append check "--dry-run Edit config with a linked config.sh: exited 0" run_menu "$h" config config/edit quit
 SETUP_ARGS=()
 check "  ...left the clone clean" not dirty
-SMOKE_WRITE='# smoke paste' check "Paste config with a linked config.sh: exited 0" run_menu "$h" "Paste config" settings Quit
+SMOKE_WRITE='# smoke paste' check "Paste config with a linked config.sh: exited 0" run_menu "$h" config config/paste settings quit
 check "  ...added the text to the clone's config.sh" [ "$(tail -n 1 "$st/repo/config.sh")" = '# smoke paste' ]
 check "  ...and said to commit and push it" grep -qF 'Commit and push your edits there' "$SMOKE_LOG"
 git -C "$st/repo" checkout -q -- config.sh
@@ -1218,13 +1218,13 @@ st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
 CONFIRMS=(yes)
-ENVSETUP_CONFIG_REPO=$cfg check "keep it: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$cfg check "keep it: exited 0" run_menu "$h" quit
 CONFIRMS=()
 check "  ...asked first" grep -qF "gum confirm Keep your own $st/config.sh?" "$SMOKE_LOG"
 check "  ...still cloned the repo" same_commit "$cfg" "$st/repo"
 kept_mine() { [ ! -L "$st/config.sh" ] && grep -qxF "alias mine=true" "$st/config.sh"; }
 check "  ...and kept config.sh" kept_mine
-check "a second run: exited 0" run_menu "$h" Quit
+check "a second run: exited 0" run_menu "$h" quit
 check "  ...did not ask again" [ "$(count 'Keep your own' "$SMOKE_LOG")" = 0 ]
 check "  ...nor ask to pull" [ "$(count 'Pull your config repo' "$SMOKE_LOG")" = 0 ]
 check "  ...and kept config.sh" kept_mine
@@ -1233,7 +1233,7 @@ st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
 CONFIRMS=(ESC)
-ENVSETUP_CONFIG_REPO=$cfg check "esc on the question: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$cfg check "esc on the question: exited 0" run_menu "$h" quit
 CONFIRMS=()
 check "  ...asked first" grep -qF "gum confirm Keep your own $st/config.sh?" "$SMOKE_LOG"
 check "  ...kept config.sh" kept_mine
@@ -1243,7 +1243,7 @@ st=$h/.config/envsetup
 mkdir -p "$st"
 echo 'alias mine=true' >"$st/config.sh"
 CONFIRMS=(no)
-ENVSETUP_CONFIG_REPO=$cfg check "replace it: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$cfg check "replace it: exited 0" run_menu "$h" quit
 check "  ...linked config.sh to the repo" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
 check "  ...and moved the old text to config.sh.bak" grep -qxF 'alias mine=true' "$st/config.sh.bak"
 check "  ...and said so" grep -qF "Moved your old config.sh to $st/config.sh.bak" "$SMOKE_LOG"
@@ -1257,13 +1257,13 @@ check "  ...kept config.sh.bak" grep -qxF 'alias mine=true' "$st/config.sh.bak"
 check "  ...and listed it" grep -qF "your old config: $st/config.sh.bak" "$SMOKE_LOG"
 h=$(new_home)
 st=$h/.config/envsetup
-ENVSETUP_CONFIG_REPO=$cfg run_menu "$h" Quit || true
+ENVSETUP_CONFIG_REPO=$cfg run_menu "$h" quit || true
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes no no)
 check "--uninstall, delete both: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()
 check "  ...deleted the repo and config.sh, as answered" [ ! -e "$st" ]
 h=$(new_home)
-ENVSETUP_CONFIG_REPO=$W/no-such-repo check "a repo that can't be cloned: exited 0" run_menu "$h" Quit
+ENVSETUP_CONFIG_REPO=$W/no-such-repo check "a repo that can't be cloned: exited 0" run_menu "$h" quit
 check "  ...warned" grep -qF "Couldn't clone $W/no-such-repo" "$SMOKE_LOG"
 check "  ...and still reached the menu" grep -q '^gum choose Select profile' "$SMOKE_LOG"
 ((failures)) && show "$h/setup.out"
@@ -1272,7 +1272,7 @@ echo "== a package that can't be installed doesn't stop the rest"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"
 echo 'ENVSETUP_PACKAGES+=(smoke-conflict)' >"$h/.config/envsetup/config.sh"
-check "exited 0: back to the menu, then Quit" run_menu "$h" "Select profile" work full "Run everything" Quit
+check "exited 0: back to the menu, then Quit" run_menu "$h" profile work full run quit
 check "tried them all at once first" grep -q '^apt-get install -y .* smoke-conflict$' "$SMOKE_LOG"
 check "  ...then one at a time" [ "$(grep -c '^apt-get install -y [^ ]*$' "$SMOKE_LOG")" = "$(($(n_expected work) + 1))" ]
 check "  ...and named the one that failed" grep -qF "Couldn't install: smoke-conflict" "$h/setup.out"
@@ -1290,10 +1290,10 @@ printf '#!/usr/bin/env bash\nexit 1\n' >"$mine/a-fails.sh"
 printf '#!/usr/bin/env bash\ntouch "$HOME/b-ran"\n' >"$mine/b-runs.sh"
 printf '#!/usr/bin/env bash\nsource "$ENVSETUP_ROOT/lib/common.sh"\nenvsetup::record_installed kubectl\n' >"$mine/kubectl.sh"
 k_pin=$(awk '$1 == "kubectl" { print $2 }' "$CLONE/installers/versions.txt")
-XDG_STATE_HOME=$st check "Install packages: exited 0" run_menu "$h" "Select profile" home "Install packages" Quit
+XDG_STATE_HOME=$st check "Install packages: exited 0" run_menu "$h" profile home software software/packages quit
 check "  ...installed ENVSETUP_PACKAGES without ENVSETUP_SKIP" same_list $'smoke-a\nsmoke-c' "$(installed)"
 check "  ...and ran no installer" [ "$(count 'Running ' "$SMOKE_LOG")" = 0 ]
-XDG_STATE_HOME=$st check "Run installers: exited 0, back to the menu after a failed installer" run_menu "$h" "Run installers" Quit
+XDG_STATE_HOME=$st check "Run installers: exited 0, back to the menu after a failed installer" run_menu "$h" software software/installers quit
 check "  ...ran only the scripts in ENVSETUP_INSTALLER_DIRS" [ "$(count 'Running ' "$SMOKE_LOG")" = 3 ]
 check "  ...named the one that failed" grep -qF 'Installers failed: a-fails.sh' "$SMOKE_LOG"
 check "  ...still ran the ones after it" [ -e "$h/b-ran" ]
@@ -1339,11 +1339,11 @@ echo 'alias wget="wget --config ~/.wgetrc"' >>"$h/.bashrc"
 echo 'ENVSETUP_XDG_NINJA=1' >"$h/.config/envsetup/config.sh"
 before=$(snapshot "$h")
 SETUP_ARGS=(--dry-run)
-check "--dry-run exits 0" run_menu "$h" "Move dotfiles to XDG dirs" Quit
+check "--dry-run exits 0" run_menu "$h" shell shell/xdg quit
 check "  ...says it would fetch the notes" grep -qF "would download xdg-ninja's notes" "$SMOKE_LOG"
 check "  ...and changes nothing" [ "$(snapshot "$h")" = "$before" ]
 SETUP_ARGS=() CONFIRMS=(no no yes)
-check "Run everything exited 0" run_menu "$h" "Select profile" work full "Run everything" Quit
+check "Run everything exited 0" run_menu "$h" profile work full run quit
 check "moved ~/.htoprc (program reads the XDG path)" cmp -s <(echo 'color_scheme=1') "$h/.config/htop/htoprc"
 check "moved ~/.docker" [ -f "$h/.config/docker/config.json" ]
 check "  ...out of \$HOME" [ ! -e "$h/.docker" ]
@@ -1382,12 +1382,12 @@ h=$(new_home)
 rec=$h/.local/state/envsetup/installed
 mkdir -p "${rec%/*}"
 printf 'kubectl 1.0.0\nhelm %s\n' "$helm_pin" >"$rec"
-SETUP=$c/setup.sh check "Preview everything: exited 0" run_menu "$h" "Select profile" work full "Preview everything" Quit
+SETUP=$c/setup.sh check "Preview everything: exited 0" run_menu "$h" profile work full preview quit
 check "  ...listed the update" grep -qF "would update kubectl 1.0.0 → $k_pin" "$SMOKE_LOG"
 check "  ...and only that one" [ "$(count 'would update ' "$SMOKE_LOG")" = 1 ]
 check "  ...downloaded nothing" not_grep '^curl ' "$SMOKE_LOG"
 check "  ...and left the record as it was" [ "$(cat "$rec")" = "$(printf 'kubectl 1.0.0\nhelm %s' "$helm_pin")" ]
-SETUP=$c/setup.sh check "Run installers: exited 0" run_menu "$h" "Run installers" Quit
+SETUP=$c/setup.sh check "Run installers: exited 0" run_menu "$h" software software/installers quit
 line_of() { grep -nF -- "$1" "$SMOKE_LOG" | head -n 1 | cut -d: -f1; }
 listed_first() {
 	local u r
@@ -1401,7 +1401,7 @@ check "  ...installed the pinned kubectl" [ "$(/usr/local/bin/kubectl)" = smoke-
 check "  ...recorded its version" grep -qxF "kubectl $k_pin" "$rec"
 check "  ...kept helm's line" grep -qxF "helm $helm_pin" "$rec"
 check "  ...and recorded no terraform, which you installed" not_grep '^terraform ' "$rec"
-SETUP=$c/setup.sh check "Run installers again: exited 0" run_menu "$h" "Run installers" Quit
+SETUP=$c/setup.sh check "Run installers again: exited 0" run_menu "$h" software software/installers quit
 check "  ...listed no update and downloaded nothing" not_grep '→\|^curl ' "$SMOKE_LOG"
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes no)
 SETUP=$c/setup.sh check "--uninstall: exited 0" run_menu "$h"
@@ -1487,7 +1487,7 @@ for run in "sudo home" "sudo work full" "doas home"; do
 	chown -R smoke: "$h"
 	CONFIRMS=(yes)
 	# shellcheck disable=SC2086 # "work full" is two answers
-	check "$tool, $profile: exited 0" as_smoke "$tool" "$h" "Select profile" $profile "Run everything" Quit
+	check "$tool, $profile: exited 0" as_smoke "$tool" "$h" profile $profile run quit
 	CONFIRMS=()
 	check "  ...installed the profile's packages" same_list "$(expected "${profile% *}")" "$(installed)"
 	check "  ...each through $tool" same_list "$(grep -c "^$tool .*apt-get install " "$SMOKE_LOG" | grep -vx 0)" "$(grep -c '^apt-get install ' "$SMOKE_LOG")"
@@ -1501,12 +1501,12 @@ done
 echo "== cancelling"
 h=$(new_home)
 check "esc on the main menu quits cleanly" run_menu "$h" ESC
-check "esc on the profile picker saves nothing" run_menu "$h" "Select profile" ESC Quit
+check "esc on the profile picker saves nothing" run_menu "$h" profile ESC quit
 check "  ...and returns to the menu" [ "$(count 'gum choose Select profile' "$SMOKE_LOG")" = 2 ]
 check "  ...with no profile saved" [ ! -e "$h/.config/envsetup/profile" ]
 h=$(new_home)
 CONFIRMS=(no no)
-check "a key that envsetup created: exited 0" run_menu "$h" "Select profile" work lite "Set up SSH key" Quit
+check "a key that envsetup created: exited 0" run_menu "$h" profile work lite git git/ssh quit
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes ESC)
 check "esc on Keep ~/.ssh/id_ed25519? in uninstall: exited 0" run_menu "$h"
 SETUP_ARGS=() CONFIRMS=()

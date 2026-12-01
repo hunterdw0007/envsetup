@@ -26,6 +26,7 @@ ADRs 0003 to 0014 hold the decisions that code comments recorded before ADR 0002
 | [0012](0012-xdg-moves.md) | Moving dotfiles to XDG folders | accepted |
 | [0013](0013-terminal-ui.md) | The terminal UI | accepted |
 | [0014](0014-test-strategy.md) | The test strategy | accepted |
+| [0015](0015-unstable-menu-path-ids.md) | Menu path IDs stay unstable until user testing ends | proposed |
 
 ## Write a new ADR
 

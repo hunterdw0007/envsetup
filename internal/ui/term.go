@@ -57,15 +57,17 @@ func keyMap() *huh.KeyMap {
 	return km
 }
 
+func form(field huh.Field) *huh.Form {
+	return huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMap()).WithShowHelp(true)
+}
+
 func (t term) run(field huh.Field) (ok bool) {
 	defer func() {
 		if recover() != nil {
 			ok = false
 		}
 	}()
-	f := huh.NewForm(huh.NewGroup(field)).
-		WithProgramOptions(tea.WithWindowSize(80, 24)).
-		WithKeyMap(keyMap()).WithShowHelp(true).WithOutput(t.out)
+	f := form(field).WithProgramOptions(tea.WithWindowSize(80, 24)).WithOutput(t.out)
 	if t.in != nil {
 		f = f.WithInput(t.in)
 	}
@@ -76,22 +78,38 @@ func (t term) run(field huh.Field) (ok bool) {
 	return err == nil
 }
 
-var desc = lipgloss.NewStyle().Foreground(grey)
+var (
+	desc         = lipgloss.NewStyle().Foreground(grey)
+	previewStyle = desc.PaddingLeft(2).MarginTop(1)
+)
 
-func (t term) Choose(header string, options ...Option) (string, bool) {
-	var choice string
+func newChooser(header string, options []Option) *filterSelect {
 	opts := make([]huh.Option[string], len(options))
+	labels := make([]string, len(options))
+	var previews map[string]string
 	for i, o := range options {
-		key := o.label()
+		if o.Preview != "" {
+			if previews == nil {
+				previews = map[string]string{}
+			}
+			previews[o.Value] = o.Preview
+		}
+		labels[i] = o.label()
+		key := labels[i]
 		if o.Desc != "" {
 			key += "  " + desc.Render(o.Desc)
 		}
 		opts[i] = huh.NewOption(key, o.Value)
 	}
-	sel := huh.NewSelect[string]().Options(opts...).Value(&choice)
-	if header != "" {
-		sel = sel.Title(header)
-	}
+	sel := newFilterSelect(header, opts, labels)
+	sel.previews = previews
+	return sel
+}
+
+func (t term) Choose(header string, options ...Option) (string, bool) {
+	var choice string
+	sel := newChooser(header, options)
+	sel.Value(&choice)
 	if !t.run(sel) {
 		return "", false
 	}

@@ -21,7 +21,7 @@ const (
 )
 
 type Option struct {
-	Value, Label, Desc string
+	Value, Label, Desc, Preview string
 }
 
 func Options(values ...string) []Option {

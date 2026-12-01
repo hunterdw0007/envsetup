@@ -2,6 +2,7 @@
 # shellcheck disable=SC2034 # internal/setup/config.go and the user's config read the ENVSETUP_* variables
 
 ENVSETUP_USER_CONFIG="$ENVSETUP_STATE/config.sh"
+ENVSETUP_MENU_CONFIG="${ENVSETUP_MENU_CONFIG:-$ENVSETUP_STATE/menu.sh}"
 ENVSETUP_CONFIG_CLONE="$ENVSETUP_STATE/repo"
 ENVSETUP_RENAMED=()
 
@@ -18,6 +19,10 @@ envsetup::load_config() {
 	ENVSETUP_SHELL=bash
 	ENVSETUP_XDG_NINJA=0
 
+	if [[ -f "$ENVSETUP_MENU_CONFIG" ]]; then
+		# shellcheck source=/dev/null # envsetup writes this file
+		source "$ENVSETUP_MENU_CONFIG"
+	fi
 	[[ -f "$ENVSETUP_USER_CONFIG" ]] || return 0
 	local _envsetup_opts=$- _envsetup_err='' _envsetup_line='' _envsetup_trap
 	if ! _envsetup_err=$("$BASH" -n "$ENVSETUP_USER_CONFIG" 2>&1); then

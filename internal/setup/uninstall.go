@@ -120,6 +120,15 @@ func (s *Setup) Uninstall() error {
 			_ = os.Remove(cfg)
 		}
 	}
+	if menu := state + "/menu.sh"; isFile(menu) || isLink(menu) {
+		if yes, cancelled := s.UI.Confirm("Keep menu.sh ("+menu+")? It holds the choices that you made in the menu.", false); yes || cancelled {
+			kept = append(kept, "your menu choices: "+menu)
+		} else if s.DryRun {
+			s.Would("delete " + menu)
+		} else {
+			_ = os.Remove(menu)
+		}
+	}
 	if isDir(s.ShellD) {
 		if entries, _ := os.ReadDir(s.ShellD); len(entries) > 0 {
 			if yes, cancelled := s.UI.Confirm("Keep "+s.ShellD+"? It holds your own shell files.", false); yes || cancelled {

@@ -15,7 +15,13 @@ From 1.0.0 on, a release never breaks a setup that an older release with the sam
 ## Settings in `config.sh`
 
 `envsetup::load_config` in `lib/config.sh` sets each default.
-Then it runs the user's `config.sh`.
+Then it runs `menu.sh`, and then the user's `config.sh`.
+Each later file wins.
+New shells load the two files in the same order.
+The menu writes its choices to `menu.sh`.
+envsetup owns `menu.sh` and rewrites the whole file.
+`menu.sh` sets only settings from the table below.
+It never sets `ENVSETUP_PROFILE`, `ENVSETUP_MODE` or `ENVSETUP_INSTALLER_DIRS`.
 The name, the meaning and the default of each setting are part of the API.
 
 | Setting | Default | What it means |
@@ -151,7 +157,7 @@ These paths are part of the API:
 
 | Path | What it holds |
 | --- | --- |
-| `~/.config/envsetup`, or `$XDG_CONFIG_HOME/envsetup` | The user's files, such as `config.sh` and `shell.d`. Its path is `$ENVSETUP_STATE`. |
+| `~/.config/envsetup`, or `$XDG_CONFIG_HOME/envsetup` | The user's files, such as `config.sh`, `menu.sh` and `shell.d`. Its path is `$ENVSETUP_STATE`. |
 | `~/.local/share/envsetup`, or `$XDG_DATA_HOME/envsetup` | The copy of `shell/` that new shells load, and its `version` file. |
 | `~/.local/state/envsetup/installed`, or `$XDG_STATE_HOME/envsetup/installed` | The tools that envsetup installed. |
 

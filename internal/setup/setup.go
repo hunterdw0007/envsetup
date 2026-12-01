@@ -134,7 +134,7 @@ func (s *Setup) Quiet(name string, args ...string) error {
 func (s *Setup) Environ() []string { return s.environ(os.Environ()) }
 
 func (s *Setup) environ(base []string) []string {
-	return append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp)
+	return append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp, "ENVSETUP_MENU_CONFIG="+s.MenuFile())
 }
 
 var geteuid = os.Geteuid

@@ -26,6 +26,8 @@ if [[ $- == *i* ]]; then
 		done
 	fi
 fi
+# shellcheck source=/dev/null # envsetup writes this file
+[[ -f "$ENVSETUP_STATE/menu.sh" ]] && source "$ENVSETUP_STATE/menu.sh"
 # shellcheck source=/dev/null # the user's own file
 [[ -f "$ENVSETUP_STATE/config.sh" ]] && source "$ENVSETUP_STATE/config.sh"
 

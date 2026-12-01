@@ -171,6 +171,9 @@ The packages, installers, aliases and git settings in this repo are defaults.
 To change a default, edit `~/.config/envsetup/config.sh`.
 An update replaces the copy of `shell/`.
 `config.sh` is outside that copy, so updates do not change it.
+The menu saves its choices to `~/.config/envsetup/menu.sh`.
+envsetup rewrites that file, so do not edit it.
+`config.sh` loads after `menu.sh`, so a setting in `config.sh` wins.
 
 The fastest way is **Paste config** in the menu.
 Paste your settings or shell code into the text box.

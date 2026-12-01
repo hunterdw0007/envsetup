@@ -1,0 +1,1008 @@
+file	lines	category	action	comment
+.github/dependabot.yml	1-2	Decision Record	ADR-0004	# Weekly PRs that bump the GitHub Actions the workflows use (checkout, upload-artifact, ⏎ # setup-python, ...), so they stay on supported releases.
+.github/scripts/bump-pr.sh	2-5	Decision Record	ADR-0004	# This script opens or updates the one PR that bumps installers/versions.txt. ⏎ # It runs after bump-versions.sh writes that file in this checkout of main. ⏎ # Then it starts the distros workflow on the PR's branch. ⏎ # That workflow installs the work profile's tools from the new pins.
+.github/scripts/bump-pr.sh	7-7	Tautology	-	#   bump-pr.sh <changes.md>   the list that bump-versions.sh printed
+.github/scripts/bump-pr.sh	9-18	Decision Record	ADR-0004	# .github/workflows/bump-versions.yml runs this script every week. ⏎ # .github/workflows/drop-eol-distros.yml runs it every month for tests/distros/run.sh. ⏎ # That workflow sets these variables: ⏎ #   BUMP_BRANCH  the PR's branch (default: bump-versions) ⏎ #   BUMP_FILE    the file that the PR changes (default: installers/versions.txt) ⏎ #   BUMP_TITLE   the PR's title and the commit's first line ⏎ #   BUMP_BODY    a file with the PR's description, instead of the text below ⏎ #   BUMP_COMPARE "list" to compare the list of changes, not the file (see below) ⏎ # PUSH_TOKEN and GH_TOKEN must not be GITHUB_TOKEN. ⏎ # A push or PR made with GITHUB_TOKEN starts no workflows, so the PR would get no CI.
+.github/scripts/bump-pr.sh	33-34	Decision Record	ADR-0004	# The git config goes through the environment, so the token is in no file and no argument. ⏎ # Hooks are off.
+.github/scripts/bump-pr.sh	41-45	Decision Record	ADR-0004	# The PR may already have this change. ⏎ # Then a push of the same change would only run CI again. ⏎ # With BUMP_COMPARE=list, the script compares the top-level items of <changes.md>, not the file. ⏎ # The bot's last commit on the branch holds the old list. ⏎ # So a change to the file on main does not erase fixes that people pushed to the branch.
+.github/scripts/bump-pr.sh	68-69	Decision Record	ADR-0004	# Each week the branch gets a new commit on top of main, so it never falls behind main. ⏎ # This push replaces anything that someone pushed to the branch by hand.
+.github/scripts/bump-versions.sh	2-6	Decision Record	ADR-0004	# This script writes installers/versions.txt again with the newest release of every pinned tool. ⏎ # It also writes the sha256 that the project publishes for each platform's download. ⏎ # Review the diff and open a PR. ⏎ # After the merge, every install checks against those versions and hashes. ⏎ # .github/workflows/bump-versions.yml runs this script every week and opens that PR (bump-pr.sh).
+.github/scripts/bump-versions.sh	8-8	Tautology	-	#   .github/scripts/bump-versions.sh
+.github/scripts/bump-versions.sh	10-12	Decision Record	ADR-0004	# The script prints the changes as a Markdown list. ⏎ # A failed lookup stops the script before the file changes. ⏎ # The script needs curl and git.
+.github/scripts/bump-versions.sh	21-25	Decision Record	ADR-0004	# These lookups live only here, never in lib/. ⏎ # Installs use the pins, not the newest version on that day. ⏎ # latest prints the version of a GitHub project's newest release, without the "v". ⏎ # github.com redirects releases/latest to the tag. ⏎ # So the script does not need the GitHub API and its rate limit.
+.github/scripts/bump-versions.sh	33-33	Tautology	-	# sha <key> <checksums url> <file> prints " <key>=<sha256>", with the hash of <file> from the list.
+.github/scripts/bump-versions.sh	40-42	Decision Record	ADR-0004	# Each name in the file has one pin_<name> function. ⏎ # The function prints "<version> <key>=<sha256>...". ⏎ # Each key is the platform that the installer asks envsetup::pin for.
+.github/scripts/bump-versions.sh	51-53	Decision Record	ADR-0004	# AWS tags releases on GitHub, but it publishes no GitHub releases. ⏎ # The install checks the download against AWS's signing key. ⏎ # So only the version is pinned.
+.github/scripts/bump-versions.sh	133-133	Decision Record	ADR-0004	# uv's tags have no "v"
+.github/scripts/bump-versions.sh	146-147	Decision Record	ADR-0004	# Its checksums file lists many hashes for each file. ⏎ # checksums_hashes_order gives their order.
+.github/scripts/bump-versions.sh	178-181	Decision Record	ADR-0004	# Print the changes as Markdown on stdout. ⏎ # bump-pr.sh puts this list in the commit and the PR. ⏎ # The same version with new hashes means that the project replaced a release's files. ⏎ # Find out why before you merge.
+.github/scripts/drop-eol-distros.sh	2-5	Decision Record	ADR-0004	# This script removes each distro release whose security support has ended from tests/distros/run.sh. ⏎ # It reads each date from endoflife.date. ⏎ # README.md ("Supported systems") states the rule. ⏎ # .github/workflows/drop-eol-distros.yml runs this script every month and opens a PR (bump-pr.sh).
+.github/scripts/drop-eol-distros.sh	7-7	Tautology	-	#   .github/scripts/drop-eol-distros.sh
+.github/scripts/drop-eol-distros.sh	9-15	Decision Record	ADR-0004	# The script prints the removed releases as a Markdown list. ⏎ # A human then fixes each doc that the list names. ⏎ # Every image in the default list needs a row in the table below. ⏎ # A missing row or a failed lookup stops the script before the file changes. ⏎ #   EOL_TODAY  the date to compare with, as YYYY-MM-DD (default: today, in UTC) ⏎ #   EOL_API    the endoflife.date API (default: https://endoflife.date/api) ⏎ # The script needs curl, jq and git.
+.github/scripts/drop-eol-distros.sh	23-26	Decision Record	ADR-0004	# Each row is: image, endoflife.date product, cycle, field, the name that docs use. ⏎ # The field is the JSON field that holds the end of security support. ⏎ # Its meaning differs for each product, so each row names the column title on the product's page. ⏎ # A rolling distro has no end date, so its product is "-".
+.github/scripts/drop-eol-distros.sh	54-56	Excuse	#236	# The default list sits between "	images=(" and "	)" in run.sh. ⏎ # The script writes the new run.sh to a temporary file first. ⏎ # So a failure leaves run.sh unchanged.
+.github/scripts/drop-eol-distros.sh	66-66	Excuse	#236	# The images come before any "#". A comment after them stays.
+.github/scripts/drop-eol-distros.sh	69-69	Excuse	#236	# A blank line or a whole comment line stays as it is.
+.github/scripts/drop-eol-distros.sh	97-97	Excuse	#236	# A line with no images left goes away.
+.github/scripts/drop-eol-distros.sh	118-119	Decision Record	ADR-0004	# CHANGELOG.md keeps its history. ⏎ # The table above and the test's fixed data name releases on purpose.
+.github/scripts/release.sh	2-7	Decision Record	ADR-0003	# This script releases the HEAD of main when the commits since the last release need a new version. ⏎ # See .cz.toml and "Releases" in AGENTS.md. ⏎ # It has two steps, so the push token is never in the checkout or in commitizen's process. ⏎ # This adds a layer of protection, but it does not isolate the steps. ⏎ # Later steps of a job get what earlier steps leave ($GITHUB_PATH, $GITHUB_ENV, the workspace). ⏎ # The main protection is commitizen's hash lock (.github/actions/commitizen).
+.github/scripts/release.sh	9-17	Tautology	-	#   release.sh bump     runs cz bump: a local "bump:" commit adds the version's ⏎ #                       CHANGELOG.md entry, and a local vX.Y.Z tag marks it. ⏎ #                       Needs commitizen and no token. ⏎ #   release.sh publish  pushes the commit and the tag to main together. Then it ⏎ #                       publishes a GitHub release with the entry as its notes. ⏎ #                       Needs PUSH_TOKEN, unless the remote needs no token. ⏎ #                       Needs gh with GH_TOKEN. Never runs cz. ⏎ #                       It builds the binaries from the tag with go before the push. ⏎ #                       It attaches them and SHA256SUMS to the release.
+.github/scripts/release.sh	19-24	Decision Record	ADR-0003	# CI (.github/workflows/ci.yml) runs this script after the checks on main pass. ⏎ # It runs from a checkout of the pushed commit ($GITHUB_SHA), with the full history and tags. ⏎ # tests/release.sh runs it the same way. ⏎ # You can run it again safely. ⏎ # If the commit already has a release, publish only creates the missing GitHub release. ⏎ # It also uploads any of the release's missing files.
+.github/scripts/release.sh	27-27	Tautology	-	# cz reads .cz.toml and the template from here
+.github/scripts/release.sh	32-35	Decision Record	ADR-0003	# This function prints the oldest release that includes HEAD. ⏎ # That can be the bump of this run, or of an earlier run for the same commit. ⏎ # In that case the tag is on the bump commit, right after HEAD. ⏎ # It can also be the release of a newer commit.
+.github/scripts/release.sh	42-43	Tautology	-	# envsetup::notes <tag> prints the tag's CHANGELOG.md entry. ⏎ # It leaves out the "## vX.Y.Z (date)" heading and the blank lines around it.
+.github/scripts/release.sh	59-60	Decision Record	ADR-0003	# The GitHub release has these files, in this order. ⏎ # SHA256SUMS goes last, so it appears only after both binaries.
+.github/scripts/release.sh	63-66	Decision Record	ADR-0003	# envsetup::build <tag> <dir> builds the binaries from the tag's files into <dir>. ⏎ # It also writes their checksums to <dir>/SHA256SUMS, in sha256sum format. ⏎ # The tag's files may differ from HEAD, when a newer commit's release includes HEAD. ⏎ # The build needs no token, so it runs without them.
+.github/scripts/release.sh	89-89	Decision Record	ADR-0003	# commitizen's NO_INCREMENT
+.github/scripts/release.sh	105-106	Decision Record	ADR-0003	# bump made a commit, so push it ⏎ # The build runs first, so a failed build pushes nothing.
+.github/scripts/release.sh	108-110	Decision Record	ADR-0003	# The git config goes through the environment, so the token is in no file and no argument. ⏎ # Hooks are off, so a hook left in .git/hooks does not run with the token. ⏎ # This adds a layer of protection, as above.
+.github/scripts/release.sh	117-117	Decision Record	ADR-0003	# The push is atomic: main gets the bump commit and its tag together, or gets neither.
+.github/scripts/release.sh	137-138	Decision Record	ADR-0003	# This step uploads only the missing files. ⏎ # So a file that users already downloaded never changes.
+.github/workflows/bump-versions.yml	3-7	Decision Record	ADR-0004	# This workflow runs every week. ⏎ # It looks up the newest release of every tool in installers/versions.txt. ⏎ # It opens one PR with the new versions and checksums, or updates that PR. ⏎ # See "Installer scripts" in AGENTS.md. ⏎ # To run it now, open Actions > bump-versions > Run workflow.
+.github/workflows/bump-versions.yml	10-10	Decision Record	ADR-0004	# Mondays 06:00 UTC
+.github/workflows/bump-versions.yml	14-14	Decision Record	ADR-0004	# the push and the PR use RELEASE_TOKEN, below
+.github/workflows/bump-versions.yml	28-29	Decision Record	ADR-0004	# .git/config holds no token while the lookups run. ⏎ # Only the last step gets a token.
+.github/workflows/bump-versions.yml	39-41	Decision Record	ADR-0004	# This step does not use GITHUB_TOKEN. ⏎ # A push or PR made with GITHUB_TOKEN starts no workflows, so the PR would get no CI. ⏎ # The token needs write access to Contents, Pull requests and Actions.
+.github/workflows/ci.yml	11-12	Decision Record	ADR-0003	# A newer push to a PR cancels the PR's run that is still in progress. ⏎ # Every push to main runs to the end, because the release job runs there.
+.github/workflows/ci.yml	24-26	Decision Record	ADR-0014	# This step pins and checks both tools. ⏎ # So a new release, or the copy on the runner image, cannot change what passes. ⏎ # To update a tool, change its version and sha256 here and in AGENTS.md.
+.github/workflows/ci.yml	44-45	Decision Record	ADR-0014	# -i 0 means tabs. ⏎ # Any explicit flag also makes shfmt ignore .editorconfig.
+.github/workflows/ci.yml	49-51	Decision Record	ADR-0014	# .github/scripts/release.sh is the only code that pushes to main. ⏎ # This step runs it the same way as the release job below, against a local test remote. ⏎ # See tests/release.sh.
+.github/workflows/ci.yml	54-54	Decision Record	ADR-0014	# release.sh publish builds the binaries, so the test needs go.
+.github/workflows/ci.yml	62-63	Tautology	-	# This step tests the monthly script that drops distro releases past their security support. ⏎ # It uses fixed JSON files, not the network.
+.github/workflows/ci.yml	67-68	Tautology	-	# This step tests the report and the exit status of the distros run. ⏎ # A fake docker plays the container.
+.github/workflows/ci.yml	73-75	Tautology	-	# This job runs the real tool on a bare Ubuntu container: install.sh, then setup.sh, then real bash and zsh. ⏎ # Only gum's menus, package installs and vendor downloads are fakes. ⏎ # See tests/smoke.sh.
+.github/workflows/ci.yml	77-77	Decision Record	ADR-0014	# a cache miss fetches from Ubuntu's archive; a hit takes seconds
+.github/workflows/ci.yml	81-81	Decision Record	ADR-0014	# every tag: the test updates from the last 0.x release, offline
+.github/workflows/ci.yml	83-83	Tautology	-	# The test runs the binary at /envsetup-bin/envsetup in the container (see ENVSETUP_BIN in tests/smoke.sh).
+.github/workflows/ci.yml	88-90	Decision Record	ADR-0014	# -cover makes the binary write coverage data to GOCOVERDIR (see the coverage job). ⏎ # The release builds without -cover. ⏎ # go test -race counts in atomic mode, and the merge needs the same mode in both.
+.github/workflows/ci.yml	94-100	Decision Record	ADR-0014	# Ubuntu's package servers are often slow from CI. ⏎ # A few packages can take minutes, or the download can stop. ⏎ # So the smoke test runs offline. ⏎ # The test installs git (for install.sh), zsh and jq with real apt. ⏎ # CI downloads those packages and apt's lists once for each ubuntu:24.04 image and caches them. ⏎ # The test installs git with the command that install.sh shows. ⏎ # Offline, the cached lists stand in for that command's apt-get update.
+.github/workflows/ci.yml	122-122	Decision Record	ADR-0014	# Every user in the container writes coverage data to /cover, so the folder is open to all.
+.github/workflows/ci.yml	137-137	Tautology	-	# This job checks the Go code and builds the binaries that the release attaches.
+.github/workflows/ci.yml	147-147	Tautology	-	# gofmt -l lists each file that it would change, and exits 0 either way.
+.github/workflows/ci.yml	160-162	Decision Record	ADR-0014	# AGENTS.md (Go standards) explains each flag. ⏎ # The tests write coverage data in the same format as the smoke test's binary. ⏎ # So the coverage job can merge the two.
+.github/workflows/ci.yml	174-174	Tautology	-	# The release builds the same way (see .github/scripts/release.sh).
+.github/workflows/ci.yml	182-184	Tautology	-	# This job merges the coverage of go test and the smoke test. ⏎ # It writes the total for each package to the job summary. ⏎ # It fails when the merged total is below the floor in .github/coverage-floor.
+.github/workflows/ci.yml	208-208	Tautology	-	# covdata percent prints "<package> coverage: <n>% of statements".
+.github/workflows/ci.yml	228-232	Decision Record	ADR-0003	# This job releases each push to main whose commits need a new version (feat, fix, "!", ...). ⏎ # It runs after the checks above pass. ⏎ # A "bump:" commit on main adds the CHANGELOG.md entry. ⏎ # A vX.Y.Z tag marks that commit, and the job publishes a GitHub release. ⏎ # See .github/scripts/release.sh.
+.github/workflows/ci.yml	236-236	Decision Record	ADR-0003	# the publish step builds two binaries without a cache
+.github/workflows/ci.yml	238-238	Decision Record	ADR-0003	# push the bump commit and tag, create the release
+.github/workflows/ci.yml	240-242	Decision Record	ADR-0003	# Only one release runs at a time, so two quick merges cannot both take a version. ⏎ # A newer run replaces a run that is still waiting. ⏎ # The newer run releases the commits of both merges.
+.github/workflows/ci.yml	248-252	Decision Record	ADR-0003	# every commit and tag: the bump is worked out from the commits since the last tag ⏎ # .git/config keeps no token, because commitizen runs in the next steps. ⏎ # Only the publish step gets a token, and that step does not run commitizen. ⏎ # This adds a layer of protection, but the steps share the runner. ⏎ # The main protection is commitizen's hash lock.
+.github/workflows/ci.yml	257-258	Decision Record	ADR-0003	# The publish step builds the binaries from the tag and attaches them to the release. ⏎ # No cache, so the release builds only from go.sum-checked modules and never from an earlier run's files.
+.github/workflows/ci.yml	269-270	Decision Record	ADR-0003	# Rulesets protect main and the v* tags, and only admins can bypass them. ⏎ # So RELEASE_TOKEN must be an admin's token. GITHUB_TOKEN cannot push.
+.github/workflows/commits.yml	3-6	Decision Record	ADR-0003	# The release job picks versions and writes release notes from commit messages. ⏎ # See "Releases" in AGENTS.md. ⏎ # So every commit in a PR must be a Conventional Commit. ⏎ # The PR title must be one too, because it becomes the commit message after a squash merge.
+.github/workflows/commits.yml	21-21	Decision Record	ADR-0003	# the PR's commits and its base
+.github/workflows/distros.yml	3-8	Decision Record	ADR-0014	# This workflow runs every week, and on demand (Actions tab > distros > Run workflow). ⏎ # It tests envsetup on many distros with real package installs. ⏎ # That takes too long for every push. ⏎ # See tests/distros/run.sh. ⏎ # The report goes to the run summary and to an artifact. ⏎ # A failed weekly run opens an issue, or comments on the open issue.
+.github/workflows/distros.yml	11-11	Decision Record	ADR-0014	# It runs on Thursdays, apart from Monday's bump-versions run and the distros run that it starts.
+.github/workflows/distros.yml	34-36	Decision Record	ADR-0014	# The containers mount this checkout and run vendor installers. ⏎ # So keep the token out of the checkout. ⏎ # Every clone in the tests is local.
+.github/workflows/distros.yml	39-40	Tautology	-	# The containers run this binary at /envsetup-bin/envsetup. ⏎ # run.sh mounts it from the path in ENVSETUP_BIN.
+.github/workflows/distros.yml	56-56	Decision Record	ADR-0014	# Allow only the characters of image names, because $IMAGES is split into words below.
+.github/workflows/distros.yml	78-78	Decision Record	ADR-0014	# this job only, and it runs no repo code
+.github/workflows/drop-eol-distros.yml	3-8	Decision Record	ADR-0004	# This workflow runs every month. ⏎ # It looks up when each distro release in tests/distros/run.sh loses security support. ⏎ # It opens one PR that drops each release past that date, or updates that PR. ⏎ # It does nothing while every release still has security support. ⏎ # README.md ("Supported systems") states the rule, and AGENTS.md describes the PR. ⏎ # To run it now, open Actions > drop-eol-distros > Run workflow.
+.github/workflows/drop-eol-distros.yml	11-11	Decision Record	ADR-0004	# the 2nd of each month, 04:23 UTC
+.github/workflows/drop-eol-distros.yml	15-15	Decision Record	ADR-0004	# the push and the PR use RELEASE_TOKEN, below
+.github/workflows/drop-eol-distros.yml	29-30	Decision Record	ADR-0004	# .git/config holds no token while the lookups run. ⏎ # Only the last step gets a token.
+.github/workflows/drop-eol-distros.yml	61-62	Decision Record	ADR-0004	# People push doc fixes to this PR's branch. ⏎ # So the script rewrites the branch only when the list of dropped releases changes.
+.github/workflows/drop-eol-distros.yml	64-66	Decision Record	ADR-0004	# This step does not use GITHUB_TOKEN. ⏎ # A push or PR made with GITHUB_TOKEN starts no workflows, so the PR would get no CI. ⏎ # The token needs write access to Contents, Pull requests and Actions.
+.github/workflows/drop-eol-distros.yml	71-72	Decision Record	ADR-0004	# A missing row, a changed API or a changed run.sh stops the script on purpose. ⏎ # This job makes sure that someone sees it.
+.github/workflows/drop-eol-distros.yml	79-79	Decision Record	ADR-0004	# this job only, and it runs no repo code
+cmd/envsetup/main.go	1-2	Tautology	-	// Command envsetup sets up this machine's shell, git, packages and tools. ⏎ // install.sh downloads it, and setup.sh runs it from a clone.
+cmd/envsetup/main.go	11-11	Tautology	-	// version is set at build time with -ldflags "-X main.version=...".
+install.sh	2-2	Decision Record	ADR-0005	# install.sh starts envsetup on a new machine:
+install.sh	4-4	Tautology	-	#   curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.sh | bash
+install.sh	6-18	Decision Record	ADR-0005	# It clones the newest release to a temporary folder. ⏎ # It downloads that release's envsetup binary and checks its sha256. ⏎ # It runs the setup.sh menu from that folder. ⏎ # When the menu ends, in any way, it deletes the folder. ⏎ # Before that, "Link shell config" copies what new shells need out of the folder. ⏎ # Arguments go to setup.sh. ⏎ # For example, `... | bash -s -- --dry-run` opens the menu without changing anything. ⏎ # ENVSETUP_VERSION selects another release (v1.2.0 or 1.2.0), or a branch or commit. ⏎ # A branch or a commit has no binary to download. ⏎ # So setup.sh builds envsetup with Go, or says how to get a release. ⏎ # Releases before Go (v1.0.1 and older) run their own setup.sh, as before. ⏎ # ENVSETUP_DOWNLOAD_URL names where the binaries are, for a clone that is not on GitHub. ⏎ # ENVSETUP_BIN names a binary to run instead, and install.sh then downloads none.
+install.sh	21-22	Decision Record	ADR-0005	# This check runs first, so the old bash 3.2 on a Mac can parse it. ⏎ # On a Mac, nothing changes.
+install.sh	41-42	Decision Record	ADR-0005	# require_git stops with a hint when the machine has no git. ⏎ # It installs nothing, because the user has not chosen anything yet.
+install.sh	51-52	Decision Record	ADR-0005	# The system's package managers need root. ⏎ # brew and nix-env do not.
+install.sh	64-64	Decision Record	ADR-0005	# A new machine may have no package lists yet.
+install.sh	67-68	Decision Record	ADR-0005	# -y syncs the package lists first. ⏎ # Arch needs -u together with -y.
+install.sh	84-86	Decision Record	ADR-0005	# git_local runs git in the download without the user's global config. ⏎ # An older envsetup wrote zdiff3 there, and git 2.34 then fails on checkout. ⏎ # clone keeps the global config, because it can hold a proxy or a URL rewrite.
+install.sh	91-92	Decision Record	ADR-0005	# releases prints the release tags (vX.Y.Z), newest first. ⏎ # It leaves out test releases such as v1.2.0-rc.1.
+install.sh	100-103	Decision Record	ADR-0005	# use_version <version> checks out a version, detached from any branch. ⏎ # The version can be a release (v1.2.0 or 1.2.0), a branch or a commit. ⏎ # "latest" means the newest release. ⏎ # Before the first release, "latest" means the default branch.
+install.sh	136-137	Decision Record	ADR-0005	# fetch <url> <file> downloads a file with curl, or with wget when there is no curl. ⏎ # Ubuntu's desktop install has only wget.
+install.sh	154-155	Decision Record	ADR-0005	# download_release <tag> downloads the release's envsetup binary for this machine to bin/envsetup. ⏎ # It checks the sha256 against the release's SHA256SUMS before anything runs the binary.
+install.sh	162-162	Decision Record	ADR-0005	# setup.sh then builds envsetup with Go, or says how to get Go.
+install.sh	181-181	Decision Record	ADR-0005	# sha256sum marks a binary file with a * before its name.
+install.sh	200-200	Decision Record	ADR-0005	# A signal (Ctrl-C, a closed terminal, kill) would otherwise skip the EXIT trap.
+install.sh	206-207	Decision Record	ADR-0005	# Only a release has a binary to download. ⏎ # A release before Go has no cmd/envsetup, and its setup.sh needs no binary.
+install.sh	217-220	Decision Record	ADR-0005	# setup.sh reads from the terminal. ⏎ # Under `curl ... | bash`, stdin is the pipe from curl. ⏎ # The questions in setup.sh would then get no input. ⏎ # This line does not use exec, so the traps above still run.
+installers/extras/k9s.sh	2-3	Tautology	-	# This script installs k9s, a terminal app for Kubernetes. ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64.
+installers/extras/lazygit.sh	2-3	Tautology	-	# This script installs lazygit, a terminal app for git. ⏎ # installers/versions.txt pins the version, for linux x86_64 or arm64.
+installers/extras/mise.sh	2-4	Decision Record	ADR-0006	# This script installs mise, which sets the tool and runtime versions for each project. ⏎ # installers/versions.txt pins the version, for linux x64 or arm64. ⏎ # The build is static.
+installers/extras/mise.sh	11-11	Decision Record	ADR-0006	# shell/shared/tools.sh turns it on in new shells.
+installers/extras/starship.sh	2-4	Decision Record	ADR-0006	# This script installs starship, a prompt for any shell. ⏎ # installers/versions.txt pins the version, for linux x86_64 or aarch64. ⏎ # The build is static.
+installers/extras/starship.sh	11-13	Decision Record	ADR-0006	# The install does not change your prompt. ⏎ # To use starship, add `eval "$(starship init bash)"` (or zsh) to config.sh. ⏎ # config.sh loads after envsetup's own prompt.
+installers/extras/uv.sh	2-4	Decision Record	ADR-0006	# This script installs uv and uvx, Astral's Python package and project manager. ⏎ # installers/versions.txt pins the version, for linux x86_64 or aarch64. ⏎ # The build is static.
+installers/extras/uv.sh	14-14	Decision Record	ADR-0006	# uv's release tags do not start with "v".
+installers/extras/yq.sh	2-3	Tautology	-	# This script installs yq, mikefarah's YAML and JSON processor. ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64.
+installers/extras/yq.sh	10-12	Decision Record	ADR-0006	# This script does not use the package manager. ⏎ # The "yq" package of Debian and Ubuntu is a different tool with a different syntax. ⏎ # That tool is a Python program around jq.
+installers/home/docker.sh	2-5	Decision Record	ADR-0006	# This script installs Docker if it is not already on PATH. ⏎ # Docker needs an installer, not a line in a package list. ⏎ # The package differs for each distro, and RHEL-like systems do not ship one at all. ⏎ # The script must also leave an installed Docker CE or Docker Desktop alone.
+installers/home/docker.sh	21-28	Excuse	#237	# RHEL-like systems ship podman, not docker. ⏎ # So this uses Docker CE's own repo. ⏎ # This script writes the repo file, so nothing unchecked runs as root. ⏎ # dnf checks each package against Docker's key in docker.asc. ⏎ # Docker publishes the key's fingerprint at https://docs.docker.com/engine/install/rhel/: ⏎ # 060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35 ⏎ # If Docker changes its key, replace docker.asc with https://download.docker.com/linux/centos/gpg. ⏎ # Then copy the new fingerprint from that page into this comment.
+installers/work/awscli.sh	2-6	Decision Record	ADR-0006	# This script installs or updates AWS CLI v2 (see envsetup::up_to_date). ⏎ # installers/versions.txt pins the version, for Linux x86_64 or aarch64. ⏎ # AWS publishes a signature, not a checksum. ⏎ # So the script checks the download against AWS's signing key in awscli.asc. ⏎ # The check comes before the AWS installer runs as root.
+installers/work/awscli.sh	13-14	Decision Record	ADR-0006	# AWS's build needs glibc. ⏎ # Alpine uses musl, so it packages its own build.
+installers/work/awscli.sh	27-28	Decision Record	ADR-0006	# AWS publishes the key and its fingerprint here: ⏎ # https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
+installers/work/awscli.sh	32-32	Decision Record	ADR-0006	# --update replaces an older AWS CLI. A first install accepts it too.
+installers/work/gh.sh	2-4	Decision Record	ADR-0006	# This script installs or updates gh, the GitHub CLI (see envsetup::up_to_date). ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64. ⏎ # The script checks the checksum of the download.
+installers/work/helm.sh	2-6	Decision Record	ADR-0006	# This script installs or updates Helm (see envsetup::up_to_date). ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64. ⏎ # The script checks the checksum of the download. ⏎ # It does not use get-helm-3, because that script needs sudo and openssl. ⏎ # Minimal images do not have openssl.
+installers/work/kubectl.sh	2-4	Decision Record	ADR-0006	# This script installs or updates kubectl (see envsetup::up_to_date). ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64. ⏎ # The script checks the checksum of the download.
+installers/work/terraform.sh	2-4	Decision Record	ADR-0006	# This script installs or updates Terraform (see envsetup::up_to_date). ⏎ # installers/versions.txt pins the version, for linux amd64 or arm64. ⏎ # The script checks the checksum of the download.
+internal/setup/config.go	12-14	Decision Record	ADR-0008	// Config holds the settings after config.sh ran. ⏎ // config.sh is bash and can run any bash code. ⏎ // So bash loads it with envsetup::load_config from lib/config.sh, and Go reads the result.
+internal/setup/config.go	18-26	Excuse	#238	// ENVSETUP_PACKAGES ⏎ // ENVSETUP_GIT_CONFIG, as key=value ⏎ // ENVSETUP_INSTALLER_DIRS ⏎ // ENVSETUP_EXTRAS ⏎ // ENVSETUP_SKIP ⏎ // ENVSETUP_SHELL ⏎ // ENVSETUP_XDG_NINJA ⏎ // ENVSETUP_RENAMED, as old=new ⏎ // RepoURL is ENVSETUP_REPO_URL, also when config.sh sets it without export.
+internal/setup/config.go	29-29	Tautology	-	// Packages is what envsetup::resolved_packages prints.
+internal/setup/config.go	31-31	Tautology	-	// ResolvedInstallers is what envsetup::resolved_installers prints: script paths.
+internal/setup/config.go	33-34	Excuse	#231	// InstallersErr is what envsetup::resolved_installers wrote to stderr. ⏎ // The bash version showed it each time an action listed the installers.
+internal/setup/config.go	36-36	Tautology	-	// Warning is the warning of load_config, such as a syntax error in config.sh.
+internal/setup/config.go	39-39	Tautology	-	// env lists the environment variables that config.sh changed: "NAME=value", or "NAME" when unset.
+internal/setup/config.go	43-46	Decision Record	ADR-0008	// loadScript loads the config and writes each value to the file in $4. ⏎ // A file, not a pipe: a background job of config.sh would hold a pipe open, and Go would wait for that job. ⏎ // config.sh's own output still goes to stdout and stderr. ⏎ // Each value is "<name>\0<count>\0<item>\0...".
+internal/setup/config.go	68-69	Excuse	#167	// ExitError means that config.sh ran exit. ⏎ // The bash version sourced config.sh, so that exit ended setup.sh with the same code.
+internal/setup/config.go	74-75	Tautology	-	// Load runs envsetup::load_config with that file as config.sh. ⏎ // quiet drops config.sh's own output, like `load_config >/dev/null 2>&1`.
+internal/setup/config.go	94-94	Excuse	#167	// config.sh ran exit, also `exit 0`, which ended setup.sh with that code.
+internal/setup/config.go	115-118	Excuse	#167	// LoadConfig loads the config for the menu and the actions (envsetup::load_config). ⏎ // It shows a new warning once, and keeps the environment that config.sh exported, as sourcing it did. ⏎ // Unlike sourcing, a later load drops what an earlier load exported. ⏎ // A config.sh that runs exit ends envsetup with that code, as it ended setup.sh.
+internal/setup/config.go	129-129	Decision Record	ADR-0008	// ShowWarning shows a config warning only once, until the text changes (envsetup::config_warning).
+internal/setup/config.go	144-145	Tautology	-	// SettingsOf prints the settings with that file as config.sh (envsetup::settings_of). ⏎ // It prints one "<label>|<value>" line for each value, and nothing when config.sh runs exit.
+internal/setup/config.go	174-174	Decision Record	ADR-0008	// A count below 0 would panic in make, and i+2+n can overflow.
+internal/setup/config.go	188-188	Excuse	#231	// nonEmpty drops the one empty item that readarray makes from empty output.
+internal/setup/configedit.go	14-14	Stale	-	// This file holds the actions that change config.sh, from lib/config.sh of the bash version.
+internal/setup/configedit.go	16-24	Decision Record	ADR-0008	// SyncConfigRepo gets config.sh from the user's own git repo (envsetup::sync_config_repo). ⏎ // The first run clones ENVSETUP_CONFIG_REPO into the clone folder. ⏎ // Setting ENVSETUP_CONFIG_REPO is the user's choice to clone. ⏎ // Later runs ask before they pull the clone. ⏎ // They do not need ENVSETUP_CONFIG_REPO. ⏎ // Then config.sh becomes a symlink to the config.sh in the clone. ⏎ // It asks before it replaces a config.sh of the user's own, and moves that file to config.sh.bak first. ⏎ // If the user keeps their own config.sh, later runs neither ask nor pull. ⏎ // A failed clone or pull shows a warning, and the menu still opens.
+internal/setup/configedit.go	38-38	Decision Record	ADR-0008	// The user kept their own config.sh, so the clone does not matter to this run.
+internal/setup/configedit.go	71-71	Decision Record	ADR-0008	// Only a run that just cloned gets here with a config.sh of the user's own, so this is never a dry run.
+internal/setup/configedit.go	73-73	Decision Record	ADR-0008	// Only a clear no replaces the file. Ctrl-C keeps it.
+internal/setup/configedit.go	91-91	Decision Record	ADR-0008	// Like ln -sfn: replace the link itself.
+internal/setup/configedit.go	104-104	Tautology	-	// configRepoURL expands the short forms of ENVSETUP_CONFIG_REPO.
+internal/setup/configedit.go	109-109	Decision Record	ADR-0008	// The short form "me" means github.com/me/envsetup-config.
+internal/setup/configedit.go	113-113	Decision Record	ADR-0008	// The short form "me/dotfiles" means github.com/me/dotfiles.
+internal/setup/configedit.go	117-117	Decision Record	ADR-0008	// A URL without a scheme, such as github.com/me/dotfiles, uses https.
+internal/setup/configedit.go	124-124	Tautology	-	// readlink returns a link's target, or "" like $(readlink f) for a file that is no link.
+internal/setup/configedit.go	130-132	Decision Record	ADR-0008	// renamed returns ENVSETUP_RENAMED from lib/config.sh, as old=new items. ⏎ // It reads the list from bash, because lib/config.sh owns it. ⏎ // It does not run config.sh.
+internal/setup/configedit.go	150-153	Decision Record	ADR-0008	// MigrateConfig asks to rename the old names from ENVSETUP_RENAMED in config.sh (envsetup::migrate_config). ⏎ // It changes only whole words that match an old name. ⏎ // A dry run only describes the change. ⏎ // After a "no", load_config still reads the old names, and the next run asks again.
+internal/setup/configedit.go	180-180	Decision Record	ADR-0008	// A dry run's file is a temporary copy, so name the real file.
+internal/setup/configedit.go	184-184	Decision Record	ADR-0008	// The old names still work after a "no", so "no" is the safe default.
+internal/setup/configedit.go	197-197	Excuse	#231	// words splits text into words and the text between words, byte by byte like the C locale.
+internal/setup/configedit.go	200-200	Tautology	-	// hasWord reports whether the name appears in the text as a whole word, like grep -qw.
+internal/setup/configedit.go	210-212	Excuse	#231	// renameWords renames each whole word that matches an old name of the old=new items. ⏎ // It applies the items in order, so A=B and then B=C turn A into C, as the bash version did. ⏎ // A last line without a newline stays without one.
+internal/setup/configedit.go	224-225	Tautology	-	// writeThrough writes the file like `printf ... >file`. ⏎ // It keeps the mode of a file that exists, and writes through a link.
+internal/setup/configedit.go	238-239	Decision Record	ADR-0008	// warnConfigRepo warns when config.sh links into the clone of the user's config repo (envsetup::warn_config_repo). ⏎ // A dry run edits a plain copy, so it gets no warning.
+internal/setup/configedit.go	246-246	Tautology	-	// isLink is like [[ -L f ]].
+internal/setup/configedit.go	252-253	Decision Record	ADR-0008	// EditConfig opens config.sh in $EDITOR (envsetup::edit_config). ⏎ // Without $EDITOR, it uses nano if the machine has it, and vi otherwise.
+internal/setup/configedit.go	256-256	Decision Record	ADR-0008	// A link to a file that is gone would make the copy below write into the clone.
+internal/setup/configedit.go	285-286	Decision Record	ADR-0008	// editorArgs splits $EDITOR into words, like `read -ra editor <<<"$EDITOR"`. ⏎ // read takes only the first line.
+internal/setup/configedit.go	298-298	Tautology	-	// copyFile copies a file to a new file like cp: the new file gets the mode of the source.
+internal/setup/configedit.go	311-312	Tautology	-	// PasteConfig saves the text that the user pastes (envsetup::paste_config). ⏎ // It asks where the text goes: the end of config.sh, or a new file in shell.d.
+internal/setup/configedit.go	314-314	Decision Record	ADR-0008	// The box shows its own keys to save and to cancel.
+internal/setup/configedit.go	331-332	Decision Record	ADR-0008	// cleanText drops the trailing newlines and then each \r, like ${text//$'\r'/} after text=$(<file). ⏎ // A paste from Windows (WSL) has \r at the end of each line, and bash reads it as part of the command.
+internal/setup/configedit.go	337-337	Decision Record	ADR-0008	// blank reports whether the text holds only spaces, like [[ -z "${text//[[:space:]]/}" ]].
+internal/setup/configedit.go	342-346	Decision Record	ADR-0008	// addShellFile saves the text as a new file in shell.d (envsetup::add_shell_file). ⏎ // It asks for the name. ⏎ // It saves nothing if a shell that loads the file finds a syntax error, or if the file stops before its end. ⏎ // It asks before it replaces a file, and the default answer keeps the old file. ⏎ // A dry run checks only the syntax, because the other check runs the text.
+internal/setup/configedit.go	358-358	Tautology	-	// an empty name is a cancel
+internal/setup/configedit.go	361-361	Decision Record	ADR-0008	// The action shows its own message, so a bad name is not a failed step.
+internal/setup/configedit.go	366-366	Decision Record	ADR-0008	// shell/init.sh skips a file without one of these endings.
+internal/setup/configedit.go	370-370	Decision Record	ADR-0008	// Each shell that loads the file checks it.
+internal/setup/configedit.go	385-385	Decision Record	ADR-0008	// The check below runs the text, so a dry run skips it.
+internal/setup/configedit.go	389-391	Decision Record	ADR-0008	// A file that runs exit would close every new shell. ⏎ // zsh -f skips the user's own zsh startup files. ⏎ // bash -f means something else (no globs), so bash gets only -c.
+internal/setup/configedit.go	426-426	Decision Record	ADR-0008	// Replace a link itself, not the file that it points to.
+internal/setup/configedit.go	437-438	Tautology	-	// AddConfig adds the file's text to the end of config.sh (envsetup::add_config). ⏎ // Paste config and setup.sh --config use it.
+internal/setup/configedit.go	447-450	Decision Record	ADR-0008	// addConfig adds the text to the end of config.sh. ⏎ // It saves nothing if the text is empty, or if bash -n finds an error in the text or in config.sh. ⏎ // It also saves nothing if config.sh would stop before its end, for example at an exit. ⏎ // A dry run checks only the syntax and adds nothing, because the other checks run the text.
+internal/setup/configedit.go	475-475	Decision Record	ADR-0008	// A last line without a newline would join the first new line.
+internal/setup/configedit.go	486-486	Decision Record	ADR-0008	// settings_of runs config.sh and the text, so a dry run stops here.
+internal/setup/configedit.go	503-503	Decision Record	ADR-0008	// Like `cat new >file`: keep the mode and write through a link.
+internal/setup/configedit.go	513-514	Tautology	-	// checkConfig checks the file with `<shell> -n` (envsetup::check_config). ⏎ // On a syntax error, it shows the message and the error with its line number, and returns false.
+internal/setup/configedit.go	526-527	Decision Record	ADR-0008	// syntaxError rewrites the error of `<shell> -n <file>` to name only the line. ⏎ // bash writes "<file>: line 2: …", and zsh writes "<file>:2: …".
+internal/setup/configedit.go	533-533	Tautology	-	// settingLabels are the labels of settings_of, in the order that show_changes reports them.
+internal/setup/configedit.go	536-537	Tautology	-	// showChanges compares two outputs of SettingsOf (envsetup::show_changes). ⏎ // It shows each setting that changed, for example "Packages: +neovim +zoxide".
+internal/setup/configedit.go	552-552	Tautology	-	// changes returns one "<label>: +added -removed" line for each setting that changed.
+internal/setup/configedit_actions_test.go	3-5	Tautology	-	// This file tests the actions that change config.sh: EditConfig, PasteConfig, AddConfig, ⏎ // MigrateConfig and SyncConfigRepo (issue #191). ⏎ // Each action gets the four cases: dry run, first run, second run and uninstall.
+internal/setup/configedit_actions_test.go	17-19	Decision Record	ADR-0014	// cfgSetup returns a home Setup whose git runs for real. ⏎ // load_config reads git/gitconfig with git, so SettingsOf and Load need it. ⏎ // Every git call in these tests stays in a temporary folder.
+internal/setup/configedit_actions_test.go	24-24	Tautology	-	// only bash checks a pasted .sh file, unless a test sets zsh
+internal/setup/configedit_actions_test.go	28-28	Tautology	-	// cfgWrite writes a file and its folder.
+internal/setup/configedit_actions_test.go	39-39	Tautology	-	// cfgRead returns a file's text, or "<missing>".
+internal/setup/configedit_actions_test.go	51-51	Tautology	-	// cfgScript writes an executable shell script and returns its path.
+internal/setup/configedit_actions_test.go	61-61	Tautology	-	// cfgLogged reports whether the fake UI logged this exact line.
+internal/setup/configedit_actions_test.go	64-64	Tautology	-	// cfgLoggedPrefix reports whether the fake UI logged a line that starts with prefix.
+internal/setup/configedit_actions_test.go	69-69	Tautology	-	// cfgClearCalls forgets the calls so far, such as the git calls that build a test repo.
+internal/setup/configedit_actions_test.go	77-77	Tautology	-	// cfgGit runs git through the pass-through fake, so it must be set.
+internal/setup/configedit_actions_test.go	86-86	Tautology	-	// cfgUninstall runs Uninstall with yes to "Remove envsetup?" and the given answer to "Keep your own config?".
+internal/setup/configedit_actions_test.go	101-101	Tautology	-	// The editor logs its arguments and adds a package, as a user would.
+internal/setup/configedit_actions_test.go	104-104	Tautology	-	// First run: no config.sh, so the action copies config.example.sh and opens the copy.
+internal/setup/configedit_actions_test.go	119-119	Tautology	-	// Second run: an editor that changes nothing changes nothing.
+internal/setup/configedit_actions_test.go	130-130	Tautology	-	// Uninstall: yes keeps config.sh.
+internal/setup/configedit_actions_test.go	143-143	Tautology	-	// no include in ~/.gitconfig
+internal/setup/configedit_actions_test.go	150-151	Tautology	-	// main.go points UserConfig at a copy of the state folder in a dry run. ⏎ // EditConfig then edits only that copy.
+internal/setup/configedit_actions_test.go	203-203	Tautology	-	// the call above was expected, so the cleanup passes
+internal/setup/configedit_actions_test.go	219-220	Tautology	-	// A config.sh that links into a config repo gets a warning, and the edit goes into the repo. ⏎ // A link to a file that is gone becomes a new config.sh, so the edit never writes into the clone.
+internal/setup/configedit_actions_test.go	274-274	Tautology	-	// no newline at the end
+internal/setup/configedit_actions_test.go	278-278	Tautology	-	// Dry run: checks the syntax, describes the change and writes nothing.
+internal/setup/configedit_actions_test.go	291-291	Tautology	-	// First run: adds the text on a new line, without the \r.
+internal/setup/configedit_actions_test.go	305-305	Tautology	-	// Second run: empty text saves nothing more.
+internal/setup/configedit_actions_test.go	315-315	Tautology	-	// Uninstall: no deletes config.sh.
+internal/setup/configedit_actions_test.go	326-326	Tautology	-	// Each bad text saves nothing and shows why.
+internal/setup/configedit_actions_test.go	331-331	Tautology	-	// Each part is fine alone, but the line continuation joins them.
+internal/setup/configedit_actions_test.go	353-353	Tautology	-	// The text goes through a link into the config repo and keeps the file's mode.
+internal/setup/configedit_actions_test.go	389-389	Tautology	-	// Linux's /dev/full opens, but every write fails, as on a full disk.
+internal/setup/configedit_actions_test.go	404-404	Tautology	-	// A cancel at either question saves nothing.
+internal/setup/configedit_actions_test.go	420-420	Tautology	-	// Dry run: checks the syntax only, describes the save and writes nothing.
+internal/setup/configedit_actions_test.go	434-434	Tautology	-	// First run: saves the file, with .sh added to the name.
+internal/setup/configedit_actions_test.go	444-444	Tautology	-	// Second run: the same name asks to replace, and no keeps the old file.
+internal/setup/configedit_actions_test.go	452-452	Tautology	-	// A dry run only says that it would ask.
+internal/setup/configedit_actions_test.go	462-462	Tautology	-	// Yes replaces a link with a file, and the link's target stays.
+internal/setup/configedit_actions_test.go	479-480	Tautology	-	// Uninstall: yes keeps shell.d. ⏎ // remove; keep config.sh; keep shell.d
+internal/setup/configedit_actions_test.go	490-490	Tautology	-	// Each bad paste saves nothing in shell.d.
+internal/setup/configedit_actions_test.go	521-521	Tautology	-	// zsh checks each file that it loads: .sh and .zsh, not .bash.
+internal/setup/configedit_actions_test.go	544-544	Tautology	-	// Without zsh, a .zsh file cannot be checked, but it is saved.
+internal/setup/configedit_actions_test.go	546-546	Tautology	-	// the calls above were expected, so the cleanup passes
+internal/setup/configedit_actions_test.go	556-556	Tautology	-	// cfgRenamedRoot returns a copy of the repo's root whose lib/config.sh has these ENVSETUP_RENAMED items.
+internal/setup/configedit_actions_test.go	589-589	Tautology	-	// No config.sh: nothing to ask.
+internal/setup/configedit_actions_test.go	596-596	Tautology	-	// Dry run: describes the question with the real file and changes nothing.
+internal/setup/configedit_actions_test.go	611-611	Tautology	-	// No keeps the old names.
+internal/setup/configedit_actions_test.go	620-620	Tautology	-	// First run: yes renames each item.
+internal/setup/configedit_actions_test.go	633-633	Tautology	-	// Second run: no old name is left, so it asks nothing.
+internal/setup/configedit_actions_test.go	639-639	Tautology	-	// Uninstall: yes keeps config.sh.
+internal/setup/configedit_actions_test.go	646-646	Tautology	-	// The rename goes through a link into the config repo, with a warning.
+internal/setup/configedit_actions_test.go	667-667	Tautology	-	// no lib/config.sh
+internal/setup/configedit_actions_test.go	673-673	Tautology	-	// cfgRepo creates a git repo with these files and returns its path.
+internal/setup/configedit_actions_test.go	691-691	Tautology	-	// Without ENVSETUP_CONFIG_REPO and without a clone, it does nothing.
+internal/setup/configedit_actions_test.go	699-699	Tautology	-	// Dry run: describes the clone and the link, and runs nothing.
+internal/setup/configedit_actions_test.go	716-716	Tautology	-	// First run: clones and links.
+internal/setup/configedit_actions_test.go	727-727	Tautology	-	// Second run: asks to pull, and pulls on yes.
+internal/setup/configedit_actions_test.go	737-737	Tautology	-	// No pulls nothing.
+internal/setup/configedit_actions_test.go	746-746	Tautology	-	// A dry run only says that it would ask.
+internal/setup/configedit_actions_test.go	756-757	Tautology	-	// A failed pull shows a warning. ⏎ // an edit in the clone blocks the pull
+internal/setup/configedit_actions_test.go	769-769	Tautology	-	// Another ENVSETUP_CONFIG_REPO gets a warning, and the clone stays in use.
+internal/setup/configedit_actions_test.go	788-788	Tautology	-	// A missing link is linked again.
+internal/setup/configedit_actions_test.go	800-800	Tautology	-	// Uninstall: no to the clone copies config.sh out of it, then yes keeps the copy.
+internal/setup/configedit_actions_test.go	810-811	Tautology	-	// A config.sh of the user's own: yes keeps it, no moves it to config.sh.bak, unless that exists. ⏎ // A kept config.sh also stops later runs from asking to pull.
+internal/setup/configedit_actions_test.go	851-852	Tautology	-	// The next run neither asks nor pulls: it only reads the clone's origin. ⏎ // A question would fail the test, because no answer is left.
+internal/setup/configedit_actions_test.go	874-874	Tautology	-	// A repo without config.sh links nothing.
+internal/setup/configedit_test.go	68-68	Tautology	-	// $(<file) drops the trailing newlines before the \r removal, so "\r\n\r" keeps one newline.
+internal/setup/fuzz_test.go	11-14	Decision Record	ADR-0014	// The fuzz tests feed random input to the functions that edit user files or read text from bash. ⏎ // Their seed inputs are in testdata/fuzz/<FuzzX>/. ⏎ // go test runs each target with its seeds only. ⏎ // go test -fuzz=FuzzX -fuzztime=60s runs one target with random input.
+internal/setup/fuzz_test.go	16-16	Tautology	-	// FuzzRemoveRCBlock builds a file of text a, one envsetup block with text b, and text c.
+internal/setup/fuzz_test.go	41-41	Tautology	-	// With markers only around b, every line of a and c stays, in the same order.
+internal/setup/fuzz_test.go	66-66	Tautology	-	// Only a whole word that is an old name changes, so a longer word stays.
+internal/setup/git.go	10-11	Decision Record	ADR-0011	// gitKeySet reports whether entries (key=value) set key. ⏎ // git keys are case-insensitive, so it compares them in lower case, like ${key,,}.
+internal/setup/git.go	22-22	Tautology	-	// gitGlobal prints a key of ~/.gitconfig with its includes, or "" (git config --global --includes <key>).
+internal/setup/git.go	28-30	Decision Record	ADR-0011	// gitUnset is for the dry run (envsetup::git_unset). ⏎ // It is true if key would still have no value after a real run. ⏎ // That means neither ENVSETUP_GIT_CONFIG nor ~/.gitconfig with its includes sets key.
+internal/setup/git.go	35-38	Decision Record	ADR-0011	// ConfigureGit writes ENVSETUP_GIT_CONFIG to the generated file (envsetup::configure_git). ⏎ // ~/.gitconfig includes that file. ⏎ // Then it asks for any missing name or email. ⏎ // It never needs sudo, so work lite gets it too.
+internal/setup/git.go	57-61	Decision Record	ADR-0011	// The step writes the file again from the start. ⏎ // So entries that the user removes from config.sh also go away. ⏎ // It writes to a temporary file first. ⏎ // So a bad entry leaves the last good file in place. ⏎ // --add keeps git's rules: the last value wins, and keys with more than one value collect them all.
+internal/setup/git.go	72-72	Decision Record	ADR-0011	// ${kv#*=} keeps the whole entry when it has no "="
+internal/setup/git.go	90-93	Decision Record	ADR-0011	// --includes is needed, because the name and email may come from config.sh through the generated file. ⏎ // An empty answer skips the key. ⏎ // Esc or Ctrl-C also skips it. ⏎ // So ~/.gitconfig never gets an empty user.name or user.email.
+internal/setup/git_ssh_test.go	12-12	Tautology	-	// gitTest returns a Setup whose git runs for real on the sandbox's ~/.gitconfig.
+internal/setup/git_ssh_test.go	21-21	Tautology	-	// gitConfig runs the real git without the call log and returns its output lines.
+internal/setup/git_ssh_test.go	50-50	Tautology	-	// TestConfigureGitRuns covers the first run, the second run, a dry run after them and Uninstall.
+internal/setup/git_ssh_test.go	102-102	Tautology	-	// The identity and the user's own settings stay.
+internal/setup/git_ssh_test.go	110-110	Tautology	-	// TestConfigureGitSkipsIdentity checks that no answer saves an empty name or a bad email (#49).
+internal/setup/git_ssh_test.go	142-143	Tautology	-	// TestConfigureGitMergesConfig checks that ENVSETUP_GIT_CONFIG adds to git/gitconfig. ⏎ // A name from config.sh also means that envsetup does not ask for it.
+internal/setup/git_ssh_test.go	180-180	Tautology	-	// TestConfigureGitLite checks that lite mode writes only ~/.gitconfig and envsetup's own files.
+internal/setup/git_ssh_test.go	199-199	Tautology	-	// TestConfigureGitBadEntry checks that a bad entry keeps the last good file.
+internal/setup/git_ssh_test.go	250-250	Tautology	-	// Like ${kv#*=}, the value is the whole entry.
+internal/setup/git_ssh_test.go	332-332	Tautology	-	// TestSetUpSSHKeyRuns covers the first run with gh, the second run and Uninstall.
+internal/setup/git_ssh_test.go	376-376	Tautology	-	// Uninstall removes the signing settings and, after a no, the key.
+internal/setup/git_ssh_test.go	413-414	Tautology	-	// A cancel keeps the key. ⏎ // Uninstall still removes the signing settings.
+internal/setup/git_ssh_test.go	427-427	Tautology	-	// TestSetUpSSHKeyGHFails checks that a failed gh shows the key instead.
+internal/setup/git_ssh_test.go	444-444	Tautology	-	// TestSetUpSSHKeyUserOwned checks that a key and signing settings of the user's own stay in place.
+internal/setup/git_ssh_test.go	461-463	Tautology	-	// TestSetUpSSHKeyUserKey checks that a key the user made has no marker. ⏎ // So Uninstall asks nothing about it and keeps it. ⏎ // newTestSetup runs once in each test, so this is its own test.
+internal/setup/harness_test.go	3-5	Tautology	-	// This file holds shared helpers that run actions in go test. ⏎ // newTestSetup builds a Setup with a fake UI and fake commands. ⏎ // snapshotHome lists everything under HOME, so a test can prove that a dry run wrote nothing.
+internal/setup/harness_test.go	23-24	Tautology	-	// TestMain runs the test binary as a fake command when a fake's link starts it. ⏎ // Otherwise it runs the tests.
+internal/setup/harness_test.go	35-35	Tautology	-	// runFake logs the call and answers with the output and exit code that the test set.
+internal/setup/harness_test.go	42-42	Decision Record	ADR-0014	// One JSON array for each call keeps an argument with a newline in one call.
+internal/setup/harness_test.go	63-65	Decision Record	ADR-0014	// guarded lists the commands that reach the network, root or the system. ⏎ // Each one is a fake on PATH, and the real one is never on PATH. ⏎ // A call to a guarded command that the test did not set fails the test.
+internal/setup/harness_test.go	73-74	Tautology	-	// fakeCmd is what a fake command prints to stdout and the exit code it returns. ⏎ // With Real set, the fake logs the call and then runs that program instead.
+internal/setup/harness_test.go	81-81	Tautology	-	// fakes holds the fake commands of one test.
+internal/setup/harness_test.go	84-87	Excuse	#238	// holds calls and fakes.json ⏎ // the fakes, first on PATH ⏎ // links to the real commands, except the guarded ones ⏎ // PATH before the fakes
+internal/setup/harness_test.go	91-92	Tautology	-	// fakeCommands sets PATH to the fakes, then the real commands without the guarded ones. ⏎ // The test ends with an error if anything called a guarded command that the test did not set.
+internal/setup/harness_test.go	105-105	Decision Record	ADR-0014	// a race-built fake otherwise sleeps 1s when it exits
+internal/setup/harness_test.go	115-119	Decision Record	ADR-0014	// realDirs maps a PATH to a folder of links to its commands, except the guarded ones. ⏎ // The folder takes thousands of links, so all test runs share one for each PATH. ⏎ // Its name comes from PATH, the guarded list and the change time of each PATH folder. ⏎ // So a new tool on PATH gives a new folder, and a test that panics leaks nothing. ⏎ // Tests never run in parallel here, because they use t.Setenv.
+internal/setup/harness_test.go	135-135	Decision Record	ADR-0014	// Build the folder under another name, then rename it, so no run sees half a folder.
+internal/setup/harness_test.go	143-143	Decision Record	ADR-0014	// Like a PATH lookup, this skips a file that is not executable, such as uv's ~/.local/bin/env.
+internal/setup/harness_test.go	145-145	Tautology	-	// The first folder on PATH wins, so a later link of the same name fails, as it should.
+internal/setup/harness_test.go	151-151	Tautology	-	// another run made the folder first
+internal/setup/harness_test.go	183-184	Tautology	-	// set makes name a fake that the test expects, with this output and exit code. ⏎ // name may be any command, also one that is not guarded.
+internal/setup/harness_test.go	192-193	Tautology	-	// passThrough makes name a fake that logs each call and runs the real command. ⏎ // Use it only for a call that stays on this machine, such as git config.
+internal/setup/harness_test.go	206-206	Tautology	-	// remove takes name off PATH, so HasCmd(name) is false.
+internal/setup/harness_test.go	217-217	Tautology	-	// The shared folder stays the same, so the test first gets its own copy of it.
+internal/setup/harness_test.go	236-236	Tautology	-	// rawCalls returns each call to a fake, in order, as its name and arguments.
+internal/setup/harness_test.go	254-254	Tautology	-	// calls returns each call to a fake, in order, as "<name> <args...>".
+internal/setup/harness_test.go	263-263	Tautology	-	// unexpected returns the calls to fakes that the test did not set, as calls does.
+internal/setup/harness_test.go	274-274	Tautology	-	// cancel is an answer that cancels a question, like Esc.
+internal/setup/harness_test.go	277-277	Tautology	-	// kindNames names each Kind in fakeUI.log, such as "note" in "note:   would ...".
+internal/setup/harness_test.go	283-285	Decision Record	ADR-0014	// fakeUI answers each question from a list and logs every call. ⏎ // A question with no answer left fails the test. ⏎ // Answers that are left at the end of the test fail it too.
+internal/setup/harness_test.go	289-289	Tautology	-	// log holds one line for each message line and each question, such as "note:   would ...".
+internal/setup/harness_test.go	303-305	Tautology	-	// answer adds answers. ⏎ // Choose takes an option's Value, Confirm takes "yes" or "no", and Input and Write take the text. ⏎ // cancel cancels any question.
+internal/setup/harness_test.go	366-367	Tautology	-	// newTestSetup returns a Setup for the profile and mode, in a sandbox, with a fake UI and fake commands. ⏎ // Root is this repo, and Tmp is a new temporary folder.
+internal/setup/harness_test.go	376-377	Decision Record	ADR-0014	// lib/config.sh reads git/gitconfig with git, so the load runs the real git. ⏎ // Then git is a fake that the test did not set again, because git can reach the network.
+internal/setup/harness_test.go	392-393	Tautology	-	// snapshotHome maps each path under HOME to its content. ⏎ // A folder maps to "dir", and a link maps to "-> <target>".
+internal/setup/harness_test.go	422-422	Tautology	-	// diffSnapshots returns the paths that two snapshots of HOME do not share or that changed, in order.
+internal/setup/harness_test.go	439-440	Decision Record	ADR-0014	// realGit makes git a fake that runs the real git, for a test of git settings. ⏎ // git then reads and writes only the sandbox's ~/.gitconfig, and no system config.
+internal/setup/harness_test.go	448-448	Tautology	-	// writeTestFile writes a file and its folders.
+internal/setup/harness_test.go	459-459	Tautology	-	// readTestFile returns the text of a file that must exist.
+internal/setup/harness_test.go	469-469	Tautology	-	// checkUILog compares the fake UI's log with want, line for line.
+internal/setup/harness_test.go	477-477	Tautology	-	// fakeScript makes name a fake that logs each call and then runs the shell script text.
+internal/setup/harness_test.go	488-489	Tautology	-	// fakeKeygen makes ssh-keygen a fake that writes a key, like the real one. ⏎ // envsetup calls it with -t ed25519 -C <comment> -f <key>.
+internal/setup/harness_test.go	495-496	Tautology	-	// failingGit makes git exit with code when its arguments contain part. ⏎ // Every other call runs the real git, so call it after realGit.
+internal/setup/harness_test.go	511-511	Tautology	-	// a command that is not guarded
+internal/setup/harness_test.go	525-525	Stale	-	// An argument with a newline or only spaces stays in its call (review finding).
+internal/setup/harness_test.go	533-533	Tautology	-	// the call above was on purpose, so the cleanup passes
+internal/setup/harness_test.go	590-590	Tautology	-	// TestSetUpZshDryRun shows how to use the helpers: a dry run of an action.
+internal/setup/installers.go	12-14	Decision Record	ADR-0006	// RunInstallers runs the installer scripts in ENVSETUP_INSTALLER_DIRS (envsetup::run_installers). ⏎ // Installers handle anything that a package manager cannot install. ⏎ // Each installer is a separate bash script that is safe to run more than once.
+internal/setup/installers.go	29-30	Decision Record	ADR-0006	// An update replaces a tool that envsetup installed at another version than the pin. ⏎ // Your own installers have no pin, so they have no updates.
+internal/setup/link.go	9-13	Decision Record	ADR-0009	// LinkShellConfig links the shell config (envsetup::link_shell_config). ⏎ // It always links ~/.bashrc, so every bash gets the config. ⏎ // It also links the login shell's startup file, so new terminals get the config. ⏎ // It sets up zsh + oh-my-zsh only when ENVSETUP_SHELL=zsh opts in. ⏎ // It also creates shell.d for the user's own shell files.
+internal/setup/link.go	45-47	Decision Record	ADR-0009	// copyShell copies shell/ to ENVSETUP_DATA and records the release (envsetup::copy_shell). ⏎ // New shells load that copy, not the clone, because install.sh deletes its download. ⏎ // Each run replaces the copy.
+internal/setup/link.go	59-59	Excuse	#231	// cp -R gives the same modes, links and errors as the bash version.
+internal/setup/link.go	70-73	Decision Record	ADR-0009	// rcBlock returns the block that loads the copy of shell/init.sh, and its export line for ENVSETUP_ROOT. ⏎ // The block sets ENVSETUP_STATE, so every shell uses the folder that setup used (see shell/state.sh). ⏎ // Quote keeps a space, ", $ or ` in a path from breaking the startup file. ⏎ // bash and zsh both read the output of printf %q.
+internal/setup/link.go	83-83	Tautology	-	// rootLine returns the first line that starts with "export ENVSETUP_ROOT=", like grep -m 1.
+internal/setup/link.go	93-93	Tautology	-	// hasLine reports whether text has a line equal to line, like grep -qxF.
+internal/setup/link.go	103-105	Decision Record	ADR-0009	// linkRC adds the block to a startup file, only once (envsetup::link_rc). ⏎ // Older releases loaded shell/ from a checkout (~/envsetup). ⏎ // linkRC rewrites such an old block in place.
+internal/setup/link.go	144-145	Decision Record	ADR-0009	// oldRoot finds the checkout that an old block loaded, or "". ⏎ // Running the block's own export line in bash undoes the quotes of printf %q.
+internal/setup/link.go	160-163	Decision Record	ADR-0009	// dropCheckout offers to delete the checkout that an old block loaded shell/ from (envsetup::drop_checkout). ⏎ // Nothing needs that checkout any more. ⏎ // It asks only once in each step. ⏎ // The default answer keeps the checkout.
+internal/setup/link.go	173-173	Decision Record	ADR-0009	// A cancel (Esc or Ctrl-C) keeps the checkout, like the default answer.
+internal/setup/link_test.go	32-32	Tautology	-	// TestLinkShellConfigRuns covers the first run, the second run and Uninstall.
+internal/setup/link_test.go	84-84	Tautology	-	// Uninstall keeps the empty XDG folders, such as ~/.local/share.
+internal/setup/link_test.go	92-94	Excuse	#218	// TestLinkRCNoFinalNewline checks that a .bashrc without a final newline keeps all of its lines. ⏎ // Today linkRC adds the block to the end of the last line. ⏎ // Uninstall then cannot find the block.
+internal/setup/link_test.go	130-130	Tautology	-	// TestLinkShellConfigZsh opts in to zsh with ENVSETUP_SHELL=zsh.
+internal/setup/link_test.go	134-134	Tautology	-	// the load reads git/gitconfig
+internal/setup/link_test.go	144-144	Tautology	-	// The installer writes the variables that envsetup passes, so the test can check them.
+internal/setup/link_test.go	169-169	Tautology	-	// The second run asks again, because SHELL is still bash, but it installs nothing.
+internal/setup/link_test.go	190-190	Tautology	-	// packages/names.txt says that brew needs no package for chsh.
+internal/setup/link_test.go	264-264	Tautology	-	// TestCopyShellKeepsOldCopy checks that a failed cp leaves the old copy of shell/ in place.
+internal/setup/link_test.go	280-280	Tautology	-	// a file where the folder should be
+internal/setup/link_test.go	303-304	Tautology	-	// TestLinkShellConfigErrors checks that each step returns its error. ⏎ // A folder where a file should be makes the step fail.
+internal/setup/link_test.go	337-337	Tautology	-	// mkdirTest creates a folder where the action expects a file.
+internal/setup/link_test.go	345-345	Tautology	-	// oldBlock is a block of an older release that loaded shell/ from a checkout.
+internal/setup/link_test.go	386-386	Tautology	-	// A second link of the same file asks nothing, because the block is current or was asked about.
+internal/setup/link_test.go	420-420	Tautology	-	// bash fails on the open quote
+internal/setup/link_test.go	439-439	Tautology	-	// root writes anyway
+internal/setup/main.go	21-22	Decision Record	ADR-0010	// cleanup holds the folders that every exit deletes, like setup.sh's EXIT trap. ⏎ // The signal handler reads it from another goroutine, so cleanupMu guards it.
+internal/setup/main.go	34-34	Decision Record	ADR-0010	// osExit and executable are os.Exit and os.Executable, so a test can replace them.
+internal/setup/main.go	40-40	Tautology	-	// Exit deletes the temporary folders and ends envsetup with the code.
+internal/setup/main.go	54-54	Tautology	-	// Main runs envsetup with its options and returns the exit code (setup.sh).
+internal/setup/main.go	56-57	Decision Record	ADR-0010	// A signal (Ctrl-C, a closed terminal, kill) deletes the temporary folders too. ⏎ // Then envsetup ends by the same signal, so its parent sees 128+n, as with setup.sh.
+internal/setup/main.go	70-70	Decision Record	ADR-0010	// The handler stops when Main returns, so each call in a test leaks nothing.
+internal/setup/main.go	142-143	Decision Record	ADR-0010	// This run's temporary folder. ⏎ // Installers run in their own processes and share it.
+internal/setup/main.go	151-153	Decision Record	ADR-0010	// Profile choices and config edits go to a temporary copy. ⏎ // So the menu works as usual, and ~/.config/envsetup does not change. ⏎ // The copy follows links, so a dry-run edit never reaches the config repo.
+internal/setup/main.go	168-168	Tautology	-	// Uninstall needs the config to know which shell envsetup set up for your profile.
+internal/setup/main.go	170-170	Decision Record	ADR-0010	// A cancelled uninstall is not an error.
+internal/setup/main.go	178-178	Excuse	#231	// Under set -e, a failed editor ended setup.sh with the editor's own code.
+internal/setup/main.go	184-184	Stale	-	// run_step keeps a failure here from stopping setup before the menu.
+internal/setup/main.go	187-187	Decision Record	ADR-0010	// --config runs after the sync, so the text goes to the end of the repo's config.sh.
+internal/setup/main.go	198-201	Decision Record	ADR-0010	// root returns the folder with the files of this release: shell/, lib/, installers/ and so on. ⏎ // setup.sh sets ENVSETUP_FILES to its clone. ⏎ // Without it, the folder is the parent of the binary's folder, as in <clone>/bin/envsetup. ⏎ // It never reads ENVSETUP_ROOT, because each shell exports that variable as the copy of shell/.
+internal/setup/main.go	214-217	Decision Record	ADR-0010	// version prints the release, like envsetup::version. ⏎ // A clone prints `git describe`, such as v1.2.0-3-gabc1234. ⏎ // A built binary prints the release that it was built from. ⏎ // Otherwise it prints the release that copy_shell recorded.
+internal/setup/main.go	243-243	Excuse	#231	// copyTree copies a folder like `cp -rL src/. dst/`, and ignores errors like `2>/dev/null || true`.
+internal/setup/main.go	251-251	Excuse	#231	// follows links
+internal/setup/main.go	267-268	Tautology	-	// RunStep runs a menu action (envsetup::run_step). ⏎ // A failure returns to the menu and does not end envsetup.
+internal/setup/main.go	270-270	Excuse	#231	// bash ran each step in a subshell, so each step started without the state of the last one.
+internal/setup/main.go	279-279	Excuse	#231	// bash showed the error of a failed command itself, such as mkdir's.
+internal/setup/main.go	285-286	Excuse	#231	// stepCode is the exit code that a failed top-level step gave setup.sh under set -e. ⏎ // A failed command gave its own code, and every other failure gave 1.
+internal/setup/main_test.go	15-15	Tautology	-	// This file tests Main and the code around it: exit codes, root and version.
+internal/setup/main_test.go	35-35	Tautology	-	// stepCode only gets a failure
+internal/setup/main_test.go	68-68	Tautology	-	// The test binary is in a folder without lib/common.sh.
+internal/setup/main_test.go	107-107	Tautology	-	// not a clone
+internal/setup/main_test.go	125-126	Tautology	-	// scriptUI makes Main answer from these lists, like the smoke test (internal/ui/script.go). ⏎ // It returns the path of the log of each question.
+internal/setup/main_test.go	154-155	Tautology	-	// mainTest gives Main a sandbox, fake commands and a TMPDIR of its own. ⏎ // The returned check fails the test if Main left a temporary folder.
+internal/setup/main_test.go	161-161	Tautology	-	// Main reads its version from the clone, and lib/config.sh reads git/gitconfig.
+internal/setup/main_test.go	163-164	Decision Record	ADR-0014	// --status looks up the newest release with git ls-remote. ⏎ // A folder that is not there keeps that call on this machine.
+internal/setup/main_test.go	199-200	Tautology	-	// GitHub is out of reach ⏎ // Nothing is set up, so --status reports missing parts.
+internal/setup/main_test.go	213-213	Excuse	#234	// Remove envsetup? yes. Every later question about what you own: keep.
+internal/setup/main_test.go	223-223	Tautology	-	// A cancelled uninstall is not an error.
+internal/setup/main_test.go	240-240	Tautology	-	// A failed editor ends envsetup with the editor's own code.
+internal/setup/main_test.go	267-267	Tautology	-	// A config.sh with a syntax error fails the step, and Main ends with 1.
+internal/setup/main_test.go	277-277	Tautology	-	// TestMainLeaksNoHandler checks that Main stops its signal handler when it returns (#194).
+internal/setup/main_test.go	280-280	Tautology	-	// The first call starts os/signal's own goroutine, which stays.
+internal/setup/main_test.go	286-286	Tautology	-	// A stopped handler's goroutine ends soon after Main returns.
+internal/setup/main_test.go	296-297	Decision Record	ADR-0014	// TestMainSIGINT runs Main in a child process, so the signal does not stop go test. ⏎ // The scripted menu sends SIGINT to its process group, as Ctrl-C does.
+internal/setup/main_test.go	313-313	Excuse	#238	// its own process group
+internal/setup/menu.go	12-13	Tautology	-	// Actions lists the menu, in order, after "Select profile (current: ...)". ⏎ // The names are part of the API (docs/interface.md).
+internal/setup/menu.go	18-18	Tautology	-	// MainMenu shows the menu until the user quits (envsetup::main_menu).
+internal/setup/menu.go	40-40	Tautology	-	// Esc or Ctrl-C
+internal/setup/menu.go	91-91	Decision Record	ADR-0010	// After a real uninstall, the menu has nothing left to work on.
+internal/setup/menu.go	101-103	Decision Record	ADR-0010	// RunEverything runs each step on its own (envsetup::run_everything). ⏎ // So a failed step does not stop the other steps. ⏎ // The steps and their order are part of the API.
+internal/setup/menu.go	113-114	Decision Record	ADR-0010	// PickProfile asks for the profile, and for work also the mode (envsetup::pick_profile). ⏎ // It saves nothing until both choices are made, so a cancel changes nothing.
+internal/setup/menu.go	134-134	Tautology	-	// profileLabel describes a profile from its resolved config (envsetup::profile_label).
+internal/setup/menu.go	160-160	Tautology	-	// modeLabels describes the modes of work (envsetup::mode_labels).
+internal/setup/menu.go	175-175	Tautology	-	// installerNames turns script paths into installer names: /x/kubectl.sh -> kubectl.
+internal/setup/menu_status_test.go	3-3	Tautology	-	// This file tests the menu, RunStep and Status (issue #192).
+internal/setup/menu_status_test.go	17-19	Decision Record	ADR-0014	// menuSetup returns a Setup whose git runs for real, on a home with no envsetup yet. ⏎ // ENVSETUP_REPO_URL names a folder that is not there, so newestRelease stays on this machine. ⏎ // apt is the only package manager, and dpkg-query reports each package as installed.
+internal/setup/menu_status_test.go	24-25	Decision Record	ADR-0014	// Under -race, each fake waits 1 s when it exits, and Status runs one fake for each package. ⏎ // atexit_sleep_ms=0 drops that wait.
+internal/setup/menu_status_test.go	37-37	Tautology	-	// menuCapture returns what fn writes to the file that *std points to, such as os.Stdout.
+internal/setup/menu_status_test.go	57-57	Tautology	-	// menuLogged reports whether the fake UI logged a line that starts with prefix.
+internal/setup/menu_status_test.go	62-62	Tautology	-	// menuCount counts the fake UI's lines that start with prefix.
+internal/setup/menu_status_test.go	87-87	Tautology	-	// Each menu item calls its action, and the menu opens again until Quit.
+internal/setup/menu_status_test.go	91-92	Excuse	#234	// answers to the action's own questions ⏎ // a line that only this action logs
+internal/setup/menu_status_test.go	132-132	Tautology	-	// Without a profile, the menu shows the welcome, and the actions that need a profile fail.
+internal/setup/menu_status_test.go	150-150	Tautology	-	// Esc ends the menu, and so does a real uninstall.
+internal/setup/menu_status_test.go	157-157	Tautology	-	// no Quit is left, so the menu must end by itself
+internal/setup/menu_status_test.go	163-163	Tautology	-	// A work profile shows its mode, and a failed step leaves the menu open.
+internal/setup/menu_status_test.go	176-176	Tautology	-	// Preview everything is a dry run, also in a normal session, and the session stays normal after it.
+internal/setup/menu_status_test.go	201-201	Tautology	-	// A dry run of Run everything also runs Move dotfiles to XDG dirs when ENVSETUP_XDG_NINJA=1.
+internal/setup/menu_status_test.go	261-263	Excuse	#234	// a cancel saves nothing ⏎ // also at the mode ⏎ // the mode comes back
+internal/setup/menu_status_test.go	275-275	Tautology	-	// The labels count what the resolved config holds, so a change in config.sh changes them.
+internal/setup/menu_status_test.go	311-311	Tautology	-	// A config.sh that runs exit gives a label without a summary.
+internal/setup/menu_status_test.go	320-321	Tautology	-	// statusReady makes every part that Status checks ok, for the home profile. ⏎ // newestRelease finds v1.2.3 in a local repo.
+internal/setup/menu_status_test.go	347-347	Tautology	-	// menuStatus runs Status and returns the count of missing lines and its output.
+internal/setup/menu_status_test.go	378-378	Tautology	-	// Each missing part gives one missing line, and the rest stays ok.
+internal/setup/menu_status_test.go	431-432	Tautology	-	// A pinned tool that envsetup installed at another version is missing. ⏎ // Work lite checks no packages and no installers.
+internal/setup/menu_status_test.go	465-466	Tautology	-	// Without config.sh, Status says that envsetup uses its defaults. ⏎ // A config.sh that runs exit returns an error.
+internal/setup/menu_status_test.go	486-486	Tautology	-	// Out of reach: the repo folder is not there.
+internal/setup/menu_status_test.go	494-494	Tautology	-	// Without a URL, it asks GitHub, here through a fake git.
+internal/setup/menu_status_test.go	508-509	Tautology	-	// setup.sh --status returns 0 when every part is ok, and 1 when a part is missing. ⏎ // A config.sh that runs exit gives its exit code.
+internal/setup/mutants_test.go	3-4	Stale	-	// This file holds tests that kill mutants that gremlins found alive (issue #202). ⏎ // Each test names the line that it checks, as gremlins reported it on the baseline run.
+internal/setup/mutants_test.go	13-13	Tautology	-	// config.go ShowWarning: a warning shows once, and an empty one never shows.
+internal/setup/mutants_test.go	23-23	Tautology	-	// config.go cfgProfile and cfgMode: the values without a config, and with one.
+internal/setup/mutants_test.go	40-40	Tautology	-	// config.go parseDump: a last item without a NUL counts, and a count past the end stops the parse.
+internal/setup/mutants_test.go	45-45	Tautology	-	// B claims 3 items, but only 2 fields follow it.
+internal/setup/mutants_test.go	52-52	Tautology	-	// main.go copyTree: it copies files and folders, follows links, and skips a link to nothing.
+internal/setup/mutants_test.go	79-79	Tautology	-	// a missing folder copies nothing, and does not panic
+internal/setup/mutants_test.go	82-82	Tautology	-	// installers.go and menu.go: the error from resolved_installers goes to stderr, and only when there is one.
+internal/setup/mutants_test.go	102-102	Tautology	-	// packages.go: only dnf asks about EPEL.
+internal/setup/mutants_test.go	117-117	Tautology	-	// status.go newestTag: the highest tag wins, also when it is not the last line.
+internal/setup/mutants_test.go	124-124	Tautology	-	// status.go verrevcmp: the first digit that differs decides, also when a later part says otherwise.
+internal/setup/mutants_test.go	134-134	Tautology	-	// link.go linkRC: a new block reports where it went.
+internal/setup/mutants_test.go	144-144	Tautology	-	// link.go dropCheckout: a no deletes the old checkout and says so.
+internal/setup/mutants_test.go	159-159	Tautology	-	// zsh.go: with zsh, curl and chsh on PATH, SetUpZsh installs nothing, also in work lite.
+internal/setup/mutants_test.go	188-188	Tautology	-	// uninstall.go: a signing setting that is already gone (git exits 5) is not a failure.
+internal/setup/mutants_test.go	193-193	Tautology	-	// gpg.format and commit.gpgsign are gone already.
+internal/setup/mutants_test.go	207-207	Tautology	-	// xdg.go xdgPlan: a note whose last line is the export, in a fence that never closes, is a move.
+internal/setup/mutants_test.go	217-217	Tautology	-	// configedit.go SyncConfigRepo: a pull that works shows no warning, and a new link says so.
+internal/setup/mutants_test.go	238-238	Tautology	-	// configedit.go addShellFile: a saved file says where it went.
+internal/setup/packages.go	11-11	Tautology	-	// InstallPackages installs the resolved packages with the package manager (envsetup::install_packages).
+internal/setup/packages.go	51-53	Decision Record	ADR-0007	// enableEPEL asks before it adds EPEL (envsetup::enable_epel). ⏎ // RHEL and similar systems ship fewer packages. ⏎ // fzf, ripgrep, bat, htop, neovim and about ten more listed packages come from EPEL.
+internal/setup/packages.go	65-66	Decision Record	ADR-0007	// RHEL's own repos have no epel-release. ⏎ // envsetup does not install it from a URL, because the URL names no version.
+internal/setup/packages.go	88-89	Decision Record	ADR-0007	// Some EPEL packages need the CodeReady Builder repo. ⏎ // The epel-release package includes the helper that turns it on.
+internal/setup/packages.go	96-96	Tautology	-	// pkgInstalled reports whether the package manager has the package (envsetup::pkg_installed).
+internal/setup/packages.go	115-115	Tautology	-	// quietOutput returns a command's stdout like $(cmd 2>/dev/null), and ignores its error.
+internal/setup/packages_test.go	13-13	Tautology	-	// This file tests Install packages, Run installers and the package helpers around them.
+internal/setup/packages_test.go	15-15	Tautology	-	// managerCmds maps each package manager to the command that PkgManager looks for.
+internal/setup/packages_test.go	20-20	Tautology	-	// onlyManager leaves one package manager on PATH, as a fake that succeeds.
+internal/setup/packages_test.go	30-30	Tautology	-	// asUser makes AsRoot act as a normal user, or as root with uid 0.
+internal/setup/packages_test.go	36-37	Tautology	-	// fakeOSRelease gives s a root whose lib/common.sh reads these /etc/os-release fields. ⏎ // The rest of the root links to this repo.
+internal/setup/packages_test.go	60-61	Decision Record	ADR-0014	// pkgCalls returns the calls to these commands only. ⏎ // The bash helpers call sudo only when the test runs as a normal user, so the tests leave sudo out.
+internal/setup/packages_test.go	107-107	Tautology	-	// the calls above were on purpose
+internal/setup/packages_test.go	114-115	Excuse	#238	// the names from packages/names.txt; "" means none ⏎ // the call of the manager
+internal/setup/packages_test.go	131-131	Tautology	-	// no new-style nix profile
+internal/setup/packages_test.go	194-194	Tautology	-	// A new-style nix profile lists the package as <attribute path>.<name>.
+internal/setup/packages_test.go	217-217	Tautology	-	// Dry run: nothing changes, and the action says what it would install.
+internal/setup/packages_test.go	234-234	Tautology	-	// First run: apt-get updates once, then installs every package in one call.
+internal/setup/packages_test.go	242-242	Tautology	-	// Second run: the same run does not update again, and apt-get skips what it has.
+internal/setup/packages_test.go	259-259	Tautology	-	// lib/config.sh reads git/gitconfig
+internal/setup/packages_test.go	278-278	Tautology	-	// Lite mode installs nothing and runs no installers.
+internal/setup/packages_test.go	305-305	Tautology	-	// brew needs none of these packages.
+internal/setup/packages_test.go	344-345	Excuse	#238	// the exit code of rpm -q ⏎ // a dry run
+internal/setup/packages_test.go	389-389	Tautology	-	// fakeInstaller writes a script that records its run in the file ran, then exits with code.
+internal/setup/packages_test.go	406-406	Tautology	-	// Dry run: no installer runs.
+internal/setup/packages_test.go	415-415	Tautology	-	// One failed installer does not stop the others.
+internal/setup/packages_test.go	433-433	Tautology	-	// TestRunInstallersPinned runs the real kubectl.sh with a fake kubectl.
+internal/setup/packages_test.go	454-454	Tautology	-	// An installer that is up to date at its pin is skipped before it uses the network.
+internal/setup/packages_test.go	465-465	Tautology	-	// A record that differs from the pin is an update.
+internal/setup/packages_test.go	477-477	Tautology	-	// the download fails
+internal/setup/packages_test.go	488-489	Tautology	-	// Uninstall deletes the record and keeps the tools. ⏎ // ~/.gitconfig includes nothing
+internal/setup/setup.go	1-4	Decision Record	ADR-0010	// Package setup holds envsetup's menu, its actions and its options. ⏎ // ⏎ // Each action started as a copy of a function of the last bash release, v1.0.1. ⏎ // The same machine and the same config.sh give the same result.
+internal/setup/setup.go	21-21	Decision Record	ADR-0010	// The markers of the block that envsetup adds to ~/.bashrc and ~/.zshrc.
+internal/setup/setup.go	27-28	Tautology	-	// Setup holds the state of one run. ⏎ // The bash version kept the same values in global variables.
+internal/setup/setup.go	31-32	Decision Record	ADR-0010	// Root holds shell/, lib/, installers/, packages/, git/ and config.example.sh. ⏎ // It is a clone when setup.sh runs the binary, and a temporary folder otherwise.
+internal/setup/setup.go	34-35	Tautology	-	// Tmp is this run's temporary folder (ENVSETUP_TMP). ⏎ // Installers run in their own processes and share it.
+internal/setup/setup.go	37-37	Tautology	-	// Version is the release, as envsetup::version printed it.
+internal/setup/setup.go	42-51	Excuse	#238	// ENVSETUP_STATE: the user's files ⏎ // STATE_DIR: where the menu saves its choices; a copy in a dry run ⏎ // ENVSETUP_DATA: the copy of shell/ that new shells load ⏎ // ENVSETUP_INSTALLED: the record of installed tools ⏎ // ENVSETUP_SHELL_D ⏎ // ENVSETUP_CHSH_MARKER ⏎ // ENVSETUP_SSH_KEY_MARKER ⏎ // ENVSETUP_GIT_GENERATED ⏎ // ENVSETUP_USER_CONFIG; the copy in a dry run ⏎ // ENVSETUP_CONFIG_CLONE
+internal/setup/setup.go	53-53	Tautology	-	// Cfg is the config that the last Load read.
+internal/setup/setup.go	55-55	Tautology	-	// warned is the last config warning shown (ENVSETUP_CONFIG_WARNED).
+internal/setup/setup.go	57-57	Tautology	-	// asked is the checkout that drop_checkout asked about (ENVSETUP_ASKED).
+internal/setup/setup.go	59-61	Decision Record	ADR-0010	// startEnv is the environment that envsetup started with. ⏎ // Each load of config.sh starts from it, so a variable that config.sh no longer sets is gone. ⏎ // It is nil in tests, which then keep the current environment.
+internal/setup/setup.go	65-66	Excuse	#231	// ErrFailed ends a step that already showed its error. ⏎ // run_step then shows only its own message, as the bash version did after `return 1`.
+internal/setup/setup.go	69-70	Excuse	#231	// ErrCancelled means that the user said no, and nothing changed. ⏎ // Uninstall returned 2 for it in the bash version.
+internal/setup/setup.go	73-73	Tautology	-	// paths sets the paths from the environment, like shell/state.sh and lib/common.sh.
+internal/setup/setup.go	98-99	Decision Record	ADR-0010	// xdg returns an absolute XDG variable, or def. ⏎ // The XDG specification tells programs to ignore a relative value.
+internal/setup/setup.go	107-108	Excuse	#231	// CacheDir returns ${XDG_CACHE_HOME:-$HOME/.cache}/envsetup. ⏎ // Unlike the other XDG paths, the bash version used a relative XDG_CACHE_HOME too.
+internal/setup/setup.go	116-116	Tautology	-	// Would describes a change that a dry run does not make (envsetup::would).
+internal/setup/setup.go	119-119	Tautology	-	// Say shows a plain message.
+internal/setup/setup.go	122-122	Tautology	-	// Success shows a change that worked.
+internal/setup/setup.go	125-125	Tautology	-	// Warn shows something the user should know, such as a skipped part.
+internal/setup/setup.go	128-128	Tautology	-	// Fail shows an error.
+internal/setup/setup.go	131-131	Tautology	-	// Note shows a note, such as what a dry run does.
+internal/setup/setup.go	134-134	Tautology	-	// HasCmd reports whether the command is on PATH (envsetup::has_cmd).
+internal/setup/setup.go	140-140	Stale	-	// Cmd prepares a command that uses the terminal, like a plain command in the bash version.
+internal/setup/setup.go	148-148	Tautology	-	// Run runs a command on the terminal and returns its error.
+internal/setup/setup.go	151-152	Decision Record	ADR-0010	// Output runs a command and returns its stdout without the trailing newlines, like $(cmd). ⏎ // Its stderr goes to the terminal.
+internal/setup/setup.go	157-158	Decision Record	ADR-0010	// output runs c and returns its stdout without the trailing newlines, like $(cmd). ⏎ // quiet drops its stderr, like 2>/dev/null; otherwise stderr goes to the terminal.
+internal/setup/setup.go	168-168	Tautology	-	// Quiet runs a command with no output at all, like `cmd &>/dev/null`.
+internal/setup/setup.go	175-177	Decision Record	ADR-0010	// Environ is the environment for every command. ⏎ // The bash version exported ENVSETUP_ROOT and ENVSETUP_TMP. ⏎ // Installers source "$ENVSETUP_ROOT/lib/common.sh".
+internal/setup/setup.go	184-184	Decision Record	ADR-0010	// geteuid is os.Geteuid, so a test can act as root or as a normal user.
+internal/setup/setup.go	187-189	Decision Record	ADR-0010	// AsRoot runs a command as root (envsetup::as_root). ⏎ // A user who is already root runs it directly (containers, WSL). ⏎ // Otherwise it uses sudo, or doas (Alpine).
+internal/setup/setup.go	203-204	Decision Record	ADR-0010	// Lib runs a function of lib/common.sh, such as envsetup::pkg_install. ⏎ // Installers use those functions too, so they stay in bash and both share one copy.
+internal/setup/setup.go	209-209	Decision Record	ADR-0010	// Quote quotes a value for bash and zsh, like printf %q.
+internal/setup/setup.go	213-213	Decision Record	ADR-0010	// bash always runs here, because envsetup needs it for config.sh
+internal/setup/setup.go	218-219	Decision Record	ADR-0010	// ReadState prints a saved choice, or def (envsetup::read_state). ⏎ // It returns the file's text without its trailing newlines, like $(<file).
+internal/setup/setup.go	228-229	Tautology	-	// SaveState saves a choice (envsetup::save_state). ⏎ // An empty value deletes the choice.
+internal/setup/setup.go	244-245	Decision Record	ADR-0010	// Lite reports whether this is work in lite mode (envsetup::lite). ⏎ // Lite mode does not assume sudo, so it runs no packages and no installers.
+internal/setup/setup.go	253-253	Tautology	-	// exists is true for any file, also for a link to a file that is gone, like [[ -e f || -L f ]].
+internal/setup/setup.go	259-259	Tautology	-	// isFile is like [[ -f f ]]: it follows links.
+internal/setup/setup.go	265-265	Tautology	-	// exitCode returns the exit code of a command's error, like $?.
+internal/setup/shared.go	8-8	Tautology	-	// This file holds helpers that more than one action uses.
+internal/setup/shared.go	10-15	Decision Record	ADR-0010	// RemoveRCBlock removes each complete envsetup block from a file (envsetup::remove_rc_block). ⏎ // A block runs from the begin marker to the end marker. ⏎ // replacement takes each block's place. ⏎ // It writes through symlinks. ⏎ // It keeps a begin marker without an end marker. ⏎ // Otherwise it would remove everything after that marker.
+internal/setup/shared.go	25-25	Decision Record	ADR-0010	// like awk, a second begin marker drops the lines held so far
+internal/setup/shared.go	43-43	Decision Record	ADR-0010	// Like `cat tmp >file`, this keeps the file's mode and writes through a link.
+internal/setup/shared.go	55-55	Decision Record	ADR-0010	// splitLines splits text into lines like awk: a last line without a newline still counts.
+internal/setup/shared.go	63-63	Tautology	-	// GitIncluded reports whether ~/.gitconfig includes the generated file (envsetup::git_included).
+internal/setup/shared.go	74-75	Decision Record	ADR-0010	// PkgManager prints the package manager, such as apt, or "" (envsetup::pkg_manager). ⏎ // Installers use the same function, so it stays in lib/common.sh.
+internal/setup/shared.go	81-81	Tautology	-	// PkgName prints the name that the manager uses for a package, or "" when it needs none (envsetup::pkg_name).
+internal/setup/shared.go	87-87	Tautology	-	// PkgInstall installs packages by their names in packages/*.txt (envsetup::pkg_install).
+internal/setup/shared.go	92-92	Tautology	-	// Pin prints the pinned version of a tool from installers/versions.txt (envsetup::pin).
+internal/setup/shared.go	97-97	Tautology	-	// InstalledVersion prints the version of a tool that envsetup installed, or "" (envsetup::installed_version).
+internal/setup/shared.go	103-104	Tautology	-	// libOutput runs a function of lib/common.sh and returns its stdout, like $(fn). ⏎ // Its stderr goes to the terminal.
+internal/setup/skeleton_test.go	11-12	Decision Record	ADR-0014	// sandbox gives a test its own HOME and no XDG or ENVSETUP variables. ⏎ // So no test can reach the real ~/.config/envsetup.
+internal/setup/skeleton_test.go	77-77	Tautology	-	// A relative XDG value does not count.
+internal/setup/skeleton_test.go	84-84	Tautology	-	// An existing ~/.config/envsetup stays in use when the XDG folder has none.
+internal/setup/skeleton_test.go	95-95	Tautology	-	// The block's ENVSETUP_STATE counts only for the same HOME.
+internal/setup/skeleton_test.go	146-146	Stale	-	// A background job of config.sh must not hold up the menu (review finding).
+internal/setup/skeleton_test.go	166-166	Tautology	-	// TestSetenvDropsOldExports checks that a load drops what an earlier load of config.sh exported.
+internal/setup/skeleton_test.go	169-169	Tautology	-	// restores the variable after the test
+internal/setup/ssh.go	8-10	Decision Record	ADR-0011	// gitSigns reports whether git already has a signing key or already signs commits (envsetup::git_signs). ⏎ // GPG signing is an example. ⏎ // envsetup then leaves signing alone, so it never replaces the user's own settings.
+internal/setup/ssh.go	15-16	Decision Record	ADR-0011	// hostname returns $HOSTNAME as bash sets it. ⏎ // bash keeps an inherited HOSTNAME, and otherwise asks the kernel.
+internal/setup/ssh.go	25-27	Decision Record	ADR-0011	// SetUpSSHKey creates this machine's SSH key once (envsetup::set_up_ssh_key). ⏎ // It then offers to add the key to GitHub and to sign git commits with it. ⏎ // It needs no sudo, so work lite runs it too.
+internal/setup/ssh.go	31-32	Decision Record	ADR-0011	// GitHub advises one key per machine. ⏎ // The comment names the machine in a list of keys.
+internal/setup/ssh.go	69-69	Tautology	-	// like mkdir -m, the mode ignores the umask
+internal/setup/ssh.go	73-74	Decision Record	ADR-0011	// ssh-keygen asks for the passphrase itself. ⏎ // So the passphrase never shows in a process list.
+internal/setup/ssh.go	78-78	Decision Record	ADR-0011	// The marker lets uninstall offer to delete only a key that envsetup created.
+internal/setup/ssh.go	84-84	Decision Record	ADR-0011	// After a no here, the step also uploads no signing key below.
+internal/setup/ssh.go	89-90	Decision Record	ADR-0011	// gh fails when it has no login or no admin:public_key scope. ⏎ // The step then shows the key instead.
+internal/setup/ssh.go	111-114	Decision Record	ADR-0011	// GitHub marks a signed commit "Verified" only when it has the key as a signing key. ⏎ // gh exits 0 when GitHub already has the key. ⏎ // gh fails without the admin:ssh_signing_key scope. ⏎ // The step then says where to add the key instead.
+internal/setup/status.go	11-14	Decision Record	ADR-0010	// This file holds "Check status" and setup.sh --status. ⏎ // The check reads the machine and changes nothing. ⏎ // So it needs no dry-run checks. ⏎ // Each line starts with "ok" or "missing".
+internal/setup/status.go	16-16	Tautology	-	// statusLines counts the missing lines (envsetup::status_line).
+internal/setup/status.go	19-19	Tautology	-	// line prints one line and counts each missing line.
+internal/setup/status.go	27-30	Excuse	#231	// Status prints one line for each part of the setup (envsetup::status). ⏎ // It returns the number of missing lines. ⏎ // It returns an *ExitError when config.sh runs exit. ⏎ // That ended setup.sh for --status, and only the step in the menu.
+internal/setup/status.go	50-50	Excuse	#231	// The bash version loaded the config into its own shell, like LoadConfig.
+internal/setup/status.go	80-80	Decision Record	ADR-0010	// Work lite installs nothing, and without a profile nothing is chosen yet.
+internal/setup/status.go	140-142	Excuse	#235	// A tool installer exits early with "envsetup::has_cmd <command> && exit 0". ⏎ // A pinned one uses "envsetup::up_to_date <name> <command> && exit 0" instead. ⏎ // Other installers are setup steps without a tool, so the check skips them.
+internal/setup/status.go	145-146	Excuse	#235	// installerCmd returns the command of the last early-exit check in a script, or "". ⏎ // Like `while read -r line`, it trims spaces and tabs, and skips a last line without a newline.
+internal/setup/status.go	160-161	Tautology	-	// newestRelease prints the newest release tag in the envsetup repo (envsetup::newest_release). ⏎ // It prints nothing when the repo is out of reach, for example offline.
+internal/setup/status.go	164-164	Excuse	#231	// The menu loaded config.sh before, and the bash version kept its variables, also those without export.
+internal/setup/status.go	178-178	Tautology	-	// newestTag picks the highest vX.Y.Z tag from `git ls-remote` output, like `sed | sort -V | tail -n 1`.
+internal/setup/status.go	189-191	Decision Record	ADR-0010	// versionCompare orders two strings like `sort -V` (GNU filevercmp without file suffixes). ⏎ // Runs of digits compare as numbers, and the other characters compare in Debian's version order. ⏎ // Equal versions fall back to plain string order, as sort does.
+internal/setup/status.go	201-201	Decision Record	ADR-0010	// order ranks a character: digits and the end first, then letters, then everything else.
+internal/setup/status.go	254-254	Tautology	-	// setenv sets the environment that envsetup started with, plus what config.sh exported.
+internal/setup/status_test.go	8-8	Tautology	-	// the sign only
+internal/setup/status_test.go	15-16	Tautology	-	// equal numbers, then plain string order ⏎ // like sort -V: a dot ranks after a digit
+internal/setup/status_test.go	58-58	Tautology	-	// like read, a last line without a newline does not count
+internal/setup/uninstall.go	3-6	Decision Record	ADR-0011	// This file removes what setup added. ⏎ // That is the startup file block, the copy of shell/, the git include and its generated file, and the saved choices. ⏎ // Uninstall cannot safely remove packages or the git name and email. ⏎ // So it keeps them, and it says so.
+internal/setup/uninstall.go	19-19	Excuse	#231	// gitRESpecial matches the characters that the bash version escaped with sed 's/[][\.*^$+?(){}|]/\\&/g'.
+internal/setup/uninstall.go	22-22	Decision Record	ADR-0011	// escapeGitRE escapes a path, so --unset-all's regular expression matches only that path.
+internal/setup/uninstall.go	25-25	Tautology	-	// fileHasLine is grep -qxF: some line of the file equals line.
+internal/setup/uninstall.go	31-34	Decision Record	ADR-0011	// Uninstall removes what envsetup added (envsetup::uninstall). ⏎ // Uninstall returns ErrCancelled after a no, and ErrFailed when a step failed. ⏎ // Like the bash version, each step reports its own failure, and the rest still runs. ⏎ // Each "Keep …?" question keeps the item on a cancel (Esc or Ctrl-C), as on its default answer.
+internal/setup/uninstall.go	49-49	Decision Record	ADR-0011	// read this before the state folder is deleted
+internal/setup/uninstall.go	76-77	Decision Record	ADR-0011	// Uninstall removes the signing settings only for a key that envsetup created. ⏎ // The settings must also still name that key.
+internal/setup/uninstall.go	85-85	Excuse	#238	// Exit code 5 means that the setting is already gone.
+internal/setup/uninstall.go	104-105	Decision Record	ADR-0011	// The last two files are the prompt's saved Kubernetes context (shell/shared/ps1.sh). ⏎ // And the log of fetchAll --quiet (shell/shared/functions.sh).
+internal/setup/uninstall.go	117-117	Decision Record	ADR-0011	// The repo belongs to the user, so the default answer keeps it.
+internal/setup/uninstall.go	126-127	Decision Record	ADR-0011	// A config.sh that links into the clone becomes a copy, so the next question can keep it. ⏎ // A failed copy must stop the delete.
+internal/setup/uninstall.go	134-134	Decision Record	ADR-0011	// isLink also finds a link to a config.sh that is gone.
+internal/setup/uninstall.go	144-145	Decision Record	ADR-0011	// The files in shell.d are your own. ⏎ // So uninstall removes the folder only when it is empty, and asks otherwise.
+internal/setup/uninstall.go	161-162	Decision Record	ADR-0011	// Uninstall asks only about a key that envsetup created. ⏎ // The key stays unless you say no.
+internal/setup/uninstall.go	171-171	Decision Record	ADR-0011	// rmdir works only if ~/.ssh is now empty
+internal/setup/uninstall.go	180-181	Decision Record	ADR-0011	// Uninstall asks only if envsetup changed your login shell to zsh. ⏎ // It leaves a zsh that you chose yourself alone.
+internal/setup/uninstall.go	196-196	Decision Record	ADR-0011	// The old config.sh that SyncConfigRepo moved aside is the user's file.
+internal/setup/uninstall.go	216-217	Excuse	#231	// rmdir removes an empty folder, like rmdir. ⏎ // It shows rmdir's error only when loud is true; the bash version sent the others to /dev/null.
+internal/setup/uninstall_test.go	12-12	Tautology	-	// confirmUI records each question and its default, on top of the fake UI.
+internal/setup/uninstall_test.go	25-25	Tautology	-	// uninstallTest returns a Setup with the real git on the sandbox's ~/.gitconfig.
+internal/setup/uninstall_test.go	34-35	Tautology	-	// TestUninstallAfterRunEverything checks that Uninstall undoes Run everything. ⏎ // Only the tools, the git identity and empty folders stay.
+internal/setup/uninstall_test.go	41-42	Tautology	-	// One installer stands in for all of them. ⏎ // It installs a tool and records it, like a pinned installer.
+internal/setup/uninstall_test.go	83-83	Tautology	-	// Uninstall keeps empty folders that other programs share, such as ~/.local/share.
+internal/setup/uninstall_test.go	89-89	Tautology	-	// A second Uninstall changes nothing.
+internal/setup/uninstall_test.go	130-130	Tautology	-	// userFiles creates everything that Uninstall asks about.
+internal/setup/uninstall_test.go	153-153	Tautology	-	// TestUninstallKeepsByDefault checks that each "Keep …?" question keeps the item on its default and on a cancel.
+internal/setup/uninstall_test.go	200-200	Tautology	-	// TestUninstallRemovesOnNo checks that a no to each "Keep …?" question removes the item.
+internal/setup/uninstall_test.go	205-205	Tautology	-	// A config.sh that links into the clone becomes a copy before the clone goes.
+internal/setup/uninstall_test.go	263-263	Tautology	-	// The dry run only reads git settings.
+internal/setup/uninstall_test.go	269-269	Tautology	-	// An empty shell.d gets its own line.
+internal/setup/uninstall_test.go	283-283	Tautology	-	// TestUninstallFailures checks that a failed step shows its error, and the other steps still run.
+internal/setup/uninstall_test.go	353-353	Tautology	-	// TestUninstallKeepsUserFilesInState checks that the state folder stays when it holds a file of the user's own.
+internal/setup/xdg.go	3-16	Decision Record	ADR-0012	// This file moves dotfiles out of $HOME into the XDG base folders. ⏎ // It uses xdg-ninja's notes on each program (https://github.com/b3nj5m1n/xdg-ninja). ⏎ // Those notes are text for people, so envsetup applies only two simple kinds of note: ⏎ //   - exactly one `export VAR="$XDG_*_HOME"/path` and nothing else: move and export ⏎ //   - the program already reads the XDG path, and the note names it: move only ⏎ // ⏎ // envsetup leaves a dotfile in place and lists it in these cases: ⏎ //   - the note mentions a version or extra steps ⏎ //   - the move clashes with something ⏎ //   - your startup files mention the dotfile ⏎ // ⏎ // envsetup records every move, so uninstall can move it back. ⏎ // The notes are downloaded data. ⏎ // envsetup only matches them against strict patterns and never runs them.
+internal/setup/xdg.go	28-29	Excuse	#231	// The patterns of lib/xdg.sh in the last bash release. ⏎ // Each uses POSIX rules (leftmost-longest), like bash's =~.
+internal/setup/xdg.go	46-48	Decision Record	ADR-0012	// envsetup never moves these files and variables by itself. ⏎ // A shell or envsetup reads the files before any exports load. ⏎ // More than one program, or a running agent, depends on the variables.
+internal/setup/xdg.go	54-56	Decision Record	ADR-0012	// xdgTarget returns the new path and the variable for a note that envsetup can apply (envsetup::xdg_target). ⏎ // The variable is empty when the note asks only for a move. ⏎ // ok is false for any other note.
+internal/setup/xdg.go	76-76	Decision Record	ADR-0012	// A second "move ... to" means more than one target, so the note is not simple.
+internal/setup/xdg.go	83-85	Excuse	#232	// Reject a path that leads out of the XDG folder. ⏎ // Also reject a variable that makes the shell or the program loader run the file. ⏎ // shortcut: this checks only known names; the list that you confirm shows each export.
+internal/setup/xdg.go	106-106	Tautology	-	// envOr is ${name:-def}.
+internal/setup/xdg.go	114-114	Tautology	-	// xdgItem is one dotfile of the plan: a move, or a skip with its reason.
+internal/setup/xdg.go	119-119	Tautology	-	// xdgCache is where envsetup keeps xdg-ninja's notes.
+internal/setup/xdg.go	122-122	Tautology	-	// xdgMoves is the list of moves that uninstall undoes.
+internal/setup/xdg.go	125-125	Tautology	-	// xdgEnv is the exports file that every shell loads (shell/init.sh).
+internal/setup/xdg.go	128-128	Stale	-	// unTSV undoes the escapes that jq's @tsv adds, like printf %b did.
+internal/setup/xdg.go	131-131	Decision Record	ADR-0012	// xdgPlan sorts each dotfile in $HOME that a note names into skips and moves (envsetup::xdg_plan).
+internal/setup/xdg.go	141-141	Excuse	#231	// like bash, jq gets the pattern and reports it
+internal/setup/xdg.go	150-150	Excuse	#231	// read with IFS=$'\t' drops empty fields, and the last one keeps the rest of the line.
+internal/setup/xdg.go	203-203	Tautology	-	// referencedFrom lists the startup files that mention the dotfile, like grep -lF, joined by ", ".
+internal/setup/xdg.go	222-224	Decision Record	ADR-0012	// xdgFetch clones xdg-ninja's notes into the cache, or updates them (envsetup::xdg_fetch). ⏎ // Without a network, it uses the copy that is already there. ⏎ // It returns false when there are no notes to use.
+internal/setup/xdg.go	249-249	Tautology	-	// xdgWriteEnv writes the exports again from the list of moves (envsetup::xdg_write_env).
+internal/setup/xdg.go	265-265	Tautology	-	// splitMove splits a line of the list of moves, like read -r old new var with IFS=$'\t'.
+internal/setup/xdg.go	274-274	Tautology	-	// tilde writes a path under $HOME with ~, like ${p/#$HOME/\~}.
+internal/setup/xdg.go	282-282	Tautology	-	// XDGTidy moves dotfiles into the XDG folders (envsetup::xdg_tidy).
+internal/setup/xdg.go	326-326	Decision Record	ADR-0012	// Uninstall moves a dotfile back only from this list, so a failed write ends the step, as set -e did.
+internal/setup/xdg.go	346-346	Tautology	-	// statOK is [[ -e p ]]: it follows links.
+internal/setup/xdg.go	352-355	Decision Record	ADR-0012	// xdgRestore moves every dotfile back, newest move first (envsetup::xdg_restore). ⏎ // Then it deletes the exports, the list of moves and the saved notes. ⏎ // A move that it cannot undo stays in the list, with its export. ⏎ // So a later uninstall can try again.
+internal/setup/xdg.go	375-375	Decision Record	ADR-0012	// the folder that the move created, if it is empty now
+internal/setup/xdgtidy_test.go	13-13	Tautology	-	// This file tests "Move dotfiles to XDG dirs" (XDGTidy) and its uninstall (xdgRestore).
+internal/setup/xdgtidy_test.go	15-15	Tautology	-	// xdgNote is one file of a program in xdg-ninja's notes.
+internal/setup/xdgtidy_test.go	18-18	Tautology	-	// xdgFence wraps the lines in a code block, like xdg-ninja's notes.
+internal/setup/xdgtidy_test.go	23-23	Tautology	-	// xdgSetup returns a Setup with jq, a fake git and these notes in the cache, as a clone.
+internal/setup/xdgtidy_test.go	57-57	Tautology	-	// xdgLogged reports whether a line of the UI log contains the text.
+internal/setup/xdgtidy_test.go	86-86	Tautology	-	// Dry run: nothing changes, and the action says what it would move.
+internal/setup/xdgtidy_test.go	92-92	Tautology	-	// The notes come in the order of their file names.
+internal/setup/xdgtidy_test.go	107-107	Tautology	-	// A "no" moves nothing.
+internal/setup/xdgtidy_test.go	117-117	Tautology	-	// First run: the action moves both files, records them and writes the export.
+internal/setup/xdgtidy_test.go	137-137	Tautology	-	// Second run: nothing is left to move.
+internal/setup/xdgtidy_test.go	149-150	Tautology	-	// Uninstall moves both files back and deletes the record, the exports and the notes. ⏎ // ~/.gitconfig includes nothing
+internal/setup/xdgtidy_test.go	165-165	Tautology	-	// TestXDGTidyFailedMove moves one file, and fails to move another into a folder that it cannot write.
+internal/setup/xdgtidy_test.go	176-176	Tautology	-	// The state folder is in ~/.config, so the closed folder is ~/.local/share.
+internal/setup/xdgtidy_test.go	191-191	Tautology	-	// Only the move that worked is in the record.
+internal/setup/xdgtidy_test.go	210-210	Tautology	-	// Dry run without notes: it says what it would download.
+internal/setup/xdgtidy_test.go	216-216	Tautology	-	// A failed download changes nothing, except the empty folder for the notes.
+internal/setup/xdgtidy_test.go	233-233	Tautology	-	// ENVSETUP_XDG_NINJA_URL names another copy.
+internal/setup/xdgtidy_test.go	244-244	Tautology	-	// A failed update uses the copy from last time.
+internal/setup/xdgtidy_test.go	305-305	Tautology	-	// XDGTidy lists each skip, with ~ for HOME.
+internal/setup/xdgtidy_test.go	351-351	Tautology	-	// the program made a new .b
+internal/setup/xdgtidy_test.go	355-355	Tautology	-	// Dry run: nothing changes.
+internal/setup/xdgtidy_test.go	368-368	Tautology	-	// .a moves back, and .b stays with its record and its export.
+internal/setup/xdgtidy_test.go	389-389	Tautology	-	// After the user deletes the new .b, a second run moves it back and deletes the rest.
+internal/setup/xdgtidy_test.go	401-403	Tautology	-	// TestXDGTidyRepairsExports checks #159. ⏎ // A Ctrl-C after a move leaves the move in xdg-moves, but not its export in xdg.sh. ⏎ // The next run must write the export again.
+internal/setup/zsh.go	12-12	Tautology	-	// SetUpZsh sets up zsh + oh-my-zsh and links ~/.zshrc (envsetup::set_up_zsh).
+internal/setup/zsh.go	23-23	Tautology	-	// installZsh installs zsh, offers it as the login shell and installs oh-my-zsh (envsetup::install_zsh).
+internal/setup/zsh.go	26-27	Decision Record	ADR-0011	// curl downloads the oh-my-zsh installer, and a new desktop may not have curl yet. ⏎ // The base systems of Fedora and Alpine do not include chsh.
+internal/setup/zsh.go	65-66	Decision Record	ADR-0011	// envsetup records the change. ⏎ // Uninstall then offers to change back only a login shell that envsetup changed.
+internal/setup/zsh.go	80-84	Decision Record	ADR-0011	// Do not run `sh -c "$(curl ...)"`. ⏎ // When the download fails, that command runs an empty script and still succeeds. ⏎ // It leaves a ~/.zshrc, and the next install keeps that file. ⏎ // The installer comes from the commit pinned in installers/versions.txt. ⏎ // The installer clones the newest oh-my-zsh, and oh-my-zsh then updates itself.
+internal/setup/zsh.go	94-95	Decision Record	ADR-0011	// CHSH=no, because the question about the login shell came above. ⏎ // Without it, the installer would ask again.
+internal/setup/zsh.go	101-101	Tautology	-	// makeMarker creates an empty marker file and its folder, like `mkdir -p "${f%/*}"; : >"$f"`.
+internal/ui/script.go	11-21	Decision Record	ADR-0013	// script answers like the fake gum in tests/gum.sh did. ⏎ // It is a test adapter: it turns each call into the gum call that the last bash release made. ⏎ // It reads the answers to choose from $SMOKE_CHOICES, one per line. ⏎ // "ESC", or no answer left, cancels. ⏎ // "SIGINT" or "SIGTERM" sends that signal to the process group, like Ctrl-C or a kill. ⏎ // It reads the answers to confirm from $SMOKE_CONFIRMS. ⏎ // Only "yes" accepts, "ESC" cancels, and no answer left declines. ⏎ // $SMOKE_INPUT and $SMOKE_WRITE answer input and write. ⏎ // It logs each call to $SMOKE_LOG as "gum <args>", the line that the fake gum wrote. ⏎ // Print and Eprint show only the last argument, as the fake gum did. ⏎ // So the tests can compare the bash version and this one line for line.
+internal/ui/script.go	35-35	Tautology	-	// pop removes the first line of the file and returns it.
+internal/ui/script.go	46-46	Stale	-	// gumFlags holds the `gum style` flags that the bash version used for each kind of message.
+internal/ui/script.go	59-59	Decision Record	ADR-0013	// style logs a `gum style` call and prints what the fake gum printed: its last argument.
+internal/ui/script.go	69-69	Stale	-	// gumLine is the line that the bash version passed to gum choose for an option: "<value>  <description>".
+internal/ui/script.go	91-91	Excuse	#234	// The fake gum's kill failed on an unknown signal, and then it printed the answer.
+internal/ui/script.go	94-94	Tautology	-	// the signal handler ends the process
+internal/ui/script.go	99-102	Excuse	#234	// pickValue finds the option that an answer names, the way the bash version read gum's answer. ⏎ // bash kept the first word of a line with a description (${choice%% *}). ⏎ // It matched a menu item with a changing label by its start, such as "Select profile"*. ⏎ // An answer that names no option comes back as it is, and the caller treats it as unknown.
+internal/ui/script.go	144-144	Stale	-	// $(gum input) dropped the trailing newlines
+internal/ui/script.go	158-158	Stale	-	// $(gum write) dropped the trailing newlines
+internal/ui/script_test.go	12-12	Tautology	-	// capture returns what fn writes to *f, which is os.Stdout or os.Stderr.
+internal/ui/script_test.go	31-31	Tautology	-	// result is what one call gave: the text that $(gum ...) would hold, and whether gum exited 0.
+internal/ui/script_test.go	37-38	Decision Record	ADR-0014	// TestScriptMatchesFakeGum runs each call on the scripted UI and on tests/gum.sh. ⏎ // Both must log the same line, give the same text and succeed or fail alike.
+internal/ui/script_test.go	49-50	Excuse	#238	// unset leaves SMOKE_INPUT out of the environment ⏎ // unset leaves SMOKE_WRITE out of the environment
+internal/ui/script_test.go	185-185	Tautology	-	// restores the variable after the test
+internal/ui/script_test.go	216-217	Decision Record	ADR-0014	// confirm checks that the scripted UI cancels only on an "ESC" answer. ⏎ // The fake gum then exits 130, and a "No" exits 1.
+internal/ui/script_test.go	244-244	Stale	-	// TestPickValue checks that an answer finds its option the way the bash version read gum's answer.
+internal/ui/script_test.go	257-258	Excuse	#234	// the label changed since the menu drew it ⏎ // a prefix matches only an item with a label
+internal/ui/script_test.go	260-260	Excuse	#234	// bash matched menu items exactly
+internal/ui/script_test.go	269-269	Tautology	-	// TestGumFlagsCoverEveryKind checks that each kind of message logs the flags of a bash gum call.
+internal/ui/term.go	15-15	Tautology	-	// term draws the menus with huh, which runs on BubbleTea, and the messages with lipgloss.
+internal/ui/term.go	17-18	Tautology	-	// in feeds the keys to the forms. ⏎ // When in is nil, BubbleTea reads stdin, or /dev/tty when stdin is not a terminal.
+internal/ui/term.go	20-20	Tautology	-	// out is where the forms draw.
+internal/ui/term.go	24-25	Decision Record	ADR-0013	// newTerm draws the forms on stderr. ⏎ // So the forms still show when stdout goes to a pipe or a file.
+internal/ui/term.go	28-29	Decision Record	ADR-0013	// The colors of huh's Charm theme, so the messages match the forms. ⏎ // lipgloss picks the nearest color on terminals with fewer colors.
+internal/ui/term.go	39-39	Tautology	-	// theme gives each kind of message its look.
+internal/ui/term.go	54-55	Tautology	-	// print writes one message, one line for each item of lines. ⏎ // lipgloss drops the colors when NO_COLOR is set or w is not a terminal.
+internal/ui/term.go	63-63	Tautology	-	// keyMap returns huh's keys, with esc as a second key to cancel.
+internal/ui/term.go	66-66	Decision Record	ADR-0013	// Every question can be cancelled, and esc is the key that people try first.
+internal/ui/term.go	68-69	Decision Record	ADR-0013	// The filter also uses esc, so it would clash with the cancel key. ⏎ // A binding without keys stays off, even when huh turns it on again.
+internal/ui/term.go	75-76	Tautology	-	// run shows one field and waits for the answer. ⏎ // It returns false when the user cancels with esc or ctrl+c.
+internal/ui/term.go	78-80	Excuse	#233	// With TERM=dumb, huh asks in plain text, for screen readers (accessible mode). ⏎ // There, huh v2.0.3 panics when the input ends (Ctrl-D), so that counts as a cancel. ⏎ // shortcut: this recovers any panic of the form; drop it once huh handles the end of input.
+internal/ui/term.go	87-89	Decision Record	ADR-0013	// BubbleTea uses this size only when out is not a terminal. ⏎ // Without it, huh gets a width of 0, and an input with a placeholder panics. ⏎ // WithProgramOptions replaces all options, so it comes before WithOutput and WithInput.
+internal/ui/term.go	102-102	Tautology	-	// desc is the look of an option's description in a list.
+internal/ui/term.go	147-147	Decision Record	ADR-0013	// The help line shows the keys to save and to add a line, but not the cancel key.
+internal/ui/term_test.go	12-12	Tautology	-	// ansi matches the escape codes of colors and text styles.
+internal/ui/term_test.go	15-15	Tautology	-	// TestTheme checks that every kind of message keeps its text, and that each kind looks different from plain text.
+internal/ui/term_test.go	60-60	Tautology	-	// keys returns a term that reads the given keys and draws nowhere.
+internal/ui/term_test.go	63-64	Tautology	-	// TestMain gives the form tests a full terminal type. ⏎ // TestDumbTerminal covers TERM=dumb, where huh asks in plain text.
+internal/ui/term_test.go	70-70	Tautology	-	// TestDumbTerminal checks the plain-text questions that huh asks for TERM=dumb (accessible mode).
+internal/ui/term_test.go	76-76	Excuse	#233	// huh v2.0.3 panics here, and run turns the panic into a cancel.
+internal/ui/term_test.go	91-91	Excuse	#238	// the down arrow
+internal/ui/term_test.go	93-93	Excuse	#238	// the filter is off, so "/" does nothing
+internal/ui/term_test.go	95-95	Excuse	#238	// ctrl+c
+internal/ui/term_test.go	134-134	Excuse	#238	// ctrl+j (\n) adds a line, and enter (\r) saves.
+internal/ui/term_test.go	143-143	Tautology	-	// drawn returns a term that reads the keys, and the buffer that its forms draw into.
+internal/ui/term_test.go	149-150	Stale	-	// TestFormsDrawTheirText checks that the header and each description show (gremlins, #202). ⏎ // With TERM=dumb, huh asks in plain text, so the text shows before the answer.
+internal/ui/term_test.go	170-170	Stale	-	// TestFormsPrintNoErrorOnSuccess checks that an answer and a cancel print nothing to stderr (gremlins, #202).
+internal/ui/ui.go	1-4	Decision Record	ADR-0013	// Package ui draws envsetup's menus, questions and messages. ⏎ // ⏎ // Callers say what a message means (a Kind), and the terminal UI picks its look. ⏎ // The scripted UI for the tests turns each call into the line that the fake gum logged (script.go).
+internal/ui/ui.go	12-12	Tautology	-	// Kind says what a message means.
+internal/ui/ui.go	15-15	Decision Record	ADR-0013	// The kinds of message.
+internal/ui/ui.go	18-26	Excuse	#238	// a change that worked ⏎ // something to know, such as a skipped part ⏎ // an error ⏎ // a dry-run note, such as "  would ..." ⏎ // the question above a list ⏎ // a step that starts, such as "Running kubectl.sh..." ⏎ // a heading above other output ⏎ // the banner with the release ⏎ // the box that a first run shows
+internal/ui/ui.go	29-31	Decision Record	ADR-0013	// Option is one item of a list. ⏎ // Choose shows Label, or Value when Label is empty, and returns Value. ⏎ // Desc, when set, says what the item does.
+internal/ui/ui.go	36-36	Tautology	-	// Options makes one Option for each value.
+internal/ui/ui.go	52-52	Tautology	-	// UI is what the menu and the actions use to talk to the user.
+internal/ui/ui.go	54-54	Tautology	-	// Print shows a message on stdout, one line for each item of lines.
+internal/ui/ui.go	56-56	Tautology	-	// Eprint shows a message on stderr.
+internal/ui/ui.go	58-60	Decision Record	ADR-0013	// Choose shows a list and returns the Value of the picked item. ⏎ // header may be empty. ⏎ // ok is false when the user cancels (Esc or Ctrl-C).
+internal/ui/ui.go	62-64	Decision Record	ADR-0013	// Confirm asks a yes or no question. ⏎ // defaultNo starts on "No". ⏎ // cancelled is true for Esc or Ctrl-C, which is not the same as a clear "No".
+internal/ui/ui.go	66-66	Tautology	-	// Input asks for one line. header may be empty.
+internal/ui/ui.go	68-68	Tautology	-	// Write asks for many lines.
+internal/ui/ui.go	72-73	Decision Record	ADR-0013	// New returns the scripted UI when the tests set SMOKE_CHOICES. ⏎ // Otherwise it returns the terminal UI.
+lib/common.sh	2-2	Tautology	-	# Helpers that the envsetup scripts share.
+lib/common.sh	9-13	Decision Record	ADR-0009	# exists after envsetup changes your login shell to zsh ⏎ # exists after envsetup creates ~/.ssh/id_ed25519 ⏎ # your own shell files, which shell/init.sh loads ⏎ # New shells load this copy of shell/ (see copyShell in internal/setup/link.go). ⏎ # The copy's release is recorded next to it.
+lib/common.sh	19-21	Decision Record	ADR-0007	# as_root runs a command as root. ⏎ # If the user is already root, it runs the command directly (containers, WSL). ⏎ # Otherwise it uses sudo, or doas (Alpine).
+lib/common.sh	35-36	Tautology	-	# os_release <KEY> prints a field of /etc/os-release. ⏎ # Examples are ID=rocky and ID_LIKE="rhel centos fedora".
+lib/common.sh	49-49	Tautology	-	# arch prints amd64 or arm64, the names that most release downloads use.
+lib/common.sh	58-59	Decision Record	ADR-0007	# Some systems mount /usr as read-only: Silverblue, Bazzite, SteamOS and Aeon/MicroOS. ⏎ # So their own package manager cannot install into the running system.
+lib/common.sh	72-74	Decision Record	ADR-0006	# pin <name> prints the version of <name> from installers/versions.txt. ⏎ # pin <name> <platform> prints the sha256 of that platform's download instead. ⏎ # <platform> is a key in that file, for example linux-amd64.
+lib/common.sh	93-95	Decision Record	ADR-0006	# The installers record each tool that they install, one "<name> <version>" line per tool. ⏎ # The name is the installer's name, which is also its name in installers/versions.txt. ⏎ # The XDG specification tells programs to ignore a relative XDG_STATE_HOME, so this file ignores it.
+lib/common.sh	99-100	Tautology	-	# installed_version <name> prints the version of <name> that envsetup installed. ⏎ # It prints nothing if envsetup did not install <name>.
+lib/common.sh	112-115	Decision Record	ADR-0006	# up_to_date <name> <command> succeeds when the installer of <name> has nothing to do. ⏎ # That is the case when <command> is on PATH and envsetup did not install it. ⏎ # The user installed that tool, so envsetup leaves it alone. ⏎ # It is also the case when envsetup installed the pinned version.
+lib/common.sh	123-124	Tautology	-	# record_installed <name> records the pinned version of <name> in ENVSETUP_INSTALLED. ⏎ # It replaces the line of an older version.
+lib/common.sh	137-140	Decision Record	ADR-0006	# release_sha256 <checksums url> <file> prints the hash of <file> from a project's sha256 list. ⏎ # The list can have "<hash>  <file>" lines, the format of sha256sum. ⏎ # It also accepts "*file" and "./file". ⏎ # The list can also be a .sha256 file with only one hash.
+lib/common.sh	156-159	Decision Record	ADR-0006	# install_release <url> <sha256> <member>... downloads a release and checks its hash. ⏎ # The release can be a .tar.gz, a .zip or a single binary. ⏎ # A member is a path inside the archive, or the binary's name. ⏎ # The function installs each member into /usr/local/bin under its base name.
+lib/common.sh	180-187	Decision Record	ADR-0006	# gpg_verify <file> <signature> <key.asc> <fingerprint> checks a separate signature file. ⏎ # It checks the signature against a key in this repo. ⏎ # It passes only for a valid signature by exactly that key. ⏎ # An expired key alone does not fail the check. ⏎ # Vendors extend a key's expiry date and keep signing with the same key. ⏎ # So the copy in this repo gets old, but the key stays the same. ⏎ # Debian and Ubuntu always have gpgv, but often not gpg. ⏎ # gpgv reads only binary keyrings, so the function converts the text key first.
+lib/common.sh	194-194	Tautology	-	# skip the checksum line of the text key
+lib/common.sh	219-219	Decision Record	ADR-0007	# apt-get -> apt, nix-env -> nix
+lib/common.sh	228-230	Decision Record	ADR-0007	# pkg_name <manager> <package> prints the name that <manager> uses for <package>. ⏎ # <package> is the name in packages/*.txt, and packages/names.txt holds the other names. ⏎ # It prints nothing if that manager needs no package.
+lib/common.sh	247-248	Decision Record	ADR-0007	# fetch <url> <file> downloads with curl or wget. ⏎ # Ubuntu's desktop install has only wget.
+lib/common.sh	253-254	Tautology	-	# pkg_install <manager> <package>... installs packages by their names in packages/*.txt. ⏎ # pkg_name translates each name for the manager.
+lib/common.sh	262-263	Decision Record	ADR-0007	# This runs once in each envsetup run. ⏎ # The steps and installers of one run share ENVSETUP_TMP.
+lib/common.sh	265-267	Decision Record	ADR-0007	# One broken source, such as a removed PPA, makes the update exit non-zero. ⏎ # The other sources still refresh, so the install goes ahead. ⏎ # The install still fails with an error if the lists are broken.
+lib/common.sh	271-272	Decision Record	ADR-0007	# This passes DEBIAN_FRONTEND through env, because sudo drops it. ⏎ # Without it, a debconf question (tzdata) would wait forever.
+lib/common.sh	278-280	Decision Record	ADR-0007	# A machine that has never synced has no package lists, for example a new container. ⏎ # A sync without an upgrade is a partial upgrade. ⏎ # Arch does not support partial upgrades, so the command uses -u.
+lib/common.sh	286-286	Decision Record	ADR-0007	# New profiles (nix profile) and classic profiles (nix-env) do not work together.
+lib/common.sh	308-310	Decision Record	ADR-0007	# One bad package fails the whole install. ⏎ # A conflict, or a name that this distro does not use, are examples. ⏎ # So the function installs the packages one at a time to find the bad one.
+lib/config.sh	2-5	Decision Record	ADR-0008	# This file loads the settings that envsetup acts on. ⏎ # It loads the repo's defaults first, then the user's config.sh. ⏎ # config.sh is bash, so the Go code runs these functions in bash (internal/setup/config.go). ⏎ # config.example.sh documents the settings.
+lib/config.sh	9-9	Decision Record	ADR-0008	# The clone of the user's own config repo (see SyncConfigRepo in internal/setup/configedit.go).
+lib/config.sh	11-15	Decision Record	ADR-0008	# ENVSETUP_RENAMED lists the settings that got a new name. ⏎ # Each item is "<old name>=<new name>", for example "ENVSETUP_OLD=ENVSETUP_NEW". ⏎ # load_config still reads each old name. ⏎ # MigrateConfig (internal/setup/configedit.go) asks to write the new name into config.sh. ⏎ # With an item here, a rename is not a breaking change (see docs/interface.md).
+lib/config.sh	32-38	Decision Record	ADR-0008	# Each interactive shell also sources config.sh. ⏎ # So config.sh may not work under set -e or set -u. ⏎ # This function loads config.sh with -e and -u off. ⏎ # Afterwards, it turns the caller's options back on. ⏎ # A syntax error or a failed command then gives one warning. ⏎ # config.sh can see and change this function's local variables. ⏎ # So the local names have a prefix.
+lib/config.sh	47-51	Decision Record	ADR-0008	# Only a failed command in config.sh itself counts. ⏎ # config.sh may end with a false `[[ ... ]] && ...`. ⏎ # Then `source` below returns 1, but that is not an error. ⏎ # Each old name from ENVSETUP_RENAMED starts with the new name's default. ⏎ # So `OLD+=(x)` adds to the default, and a value from an earlier load is gone.
+lib/config.sh	67-69	Decision Record	ADR-0008	# An old name that config.sh changed sets the new name. ⏎ # So a config.sh that the user did not migrate still works. ⏎ # If config.sh changes both names, the old name wins.
+lib/config.sh	83-85	Decision Record	ADR-0008	# copy_var <from> <to> sets the variable <to> to the value of <from>. ⏎ # An array stays an array, and a plain value stays a plain value. ⏎ # If <from> is not set, it unsets <to>.
+lib/config.sh	97-98	Decision Record	ADR-0008	# config_warning <text> shows the text only once, until the text changes. ⏎ # The menu loads config.sh again each time it shows, so the same warning would repeat.
+lib/config.sh	106-106	Decision Record	ADR-0008	# work lite does not assume sudo, so it runs no packages and no installers.
+lib/config.sh	113-116	Decision Record	ADR-0008	# resolved_packages prints what "Install packages" installs. ⏎ # That is ENVSETUP_PACKAGES without duplicates and without ENVSETUP_SKIP. ⏎ # Descriptions and previews of packages use this function too. ⏎ # So they always match what runs.
+lib/config.sh	127-131	Decision Record	ADR-0008	# resolved_installers prints what "Run installers" runs, in order. ⏎ # First come all *.sh files in ENVSETUP_INSTALLER_DIRS. ⏎ # Then come the installers/extras/ scripts that ENVSETUP_EXTRAS names. ⏎ # It leaves out ENVSETUP_SKIP. ⏎ # An installer's name is its script name without .sh.
+lib/config.sh	152-153	Decision Record	ADR-0008	# settings_of reports these settings, and Go shows the ones that changed. ⏎ # Each item is "<label>:<variable name without ENVSETUP_>".
+lib/config.sh	157-160	Decision Record	ADR-0008	# settings_of <file> loads the settings with that file as config.sh. ⏎ # It prints one "<label>|<value>" line for each value. ⏎ # It runs in a subshell, so the menu's own settings stay the same. ⏎ # A config.sh that runs exit ends the subshell early, so settings_of then prints nothing.
+lib/config.sh	169-169	Decision Record	ADR-0008	# an exit 1 in config.sh must not end the caller under set -e
+setup.sh	2-5	Decision Record	ADR-0005	# setup.sh runs envsetup from this clone. ⏎ # envsetup is a Go program (cmd/envsetup). ⏎ # It reads shell/, lib/, installers/ and packages/ from this clone. ⏎ # ./setup.sh --help lists the options.
+setup.sh	8-9	Decision Record	ADR-0005	# This check runs first, so the old bash 3.2 on a Mac can parse it. ⏎ # A clone on a Mac stops here.
+setup.sh	18-21	Decision Record	ADR-0005	# ENVSETUP_BIN names a binary to run instead, for example in the tests. ⏎ # install.sh puts a release's binary in bin/. ⏎ # Otherwise this script builds bin/envsetup with Go. ⏎ # go build reuses its cache, so a second build takes well under a second.
+shell/init.sh	2-5	Decision Record	ADR-0009	# Your startup file sources this file, through the block that setup.sh adds. ⏎ # It loads the shared config first, then the config of the active profile. ⏎ # It loads your own config.sh next, so your settings win. ⏎ # It loads your own files in shell.d last.
+shell/init.sh	15-21	Decision Record	ADR-0009	# Every shell gets the following, interactive or not (`ssh host cmd`, scp, rsync, scripts). ⏎ # It gets the exports, except on work lite. ⏎ # For example, `ssh host git commit` needs EDITOR. ⏎ # It also gets the exports for dotfiles that "Move dotfiles to XDG dirs" moved. ⏎ # Without them, the programs would create the dotfiles in $HOME again. ⏎ # None of these files print anything or run a program. ⏎ # So commands over ssh stay fast, and scp's silent remote shell stays silent.
+shell/init.sh	27-30	Decision Record	ADR-0009	# The rest is only for interactive shells. ⏎ # Some distros' ~/.bashrc does not return early for non-interactive shells (Fedora's). ⏎ # Every mode gets the prompt, the aliases, the functions, the envsetup command and the hooks for tools that are installed. ⏎ # The functions need only git, so work lite gets them too.
+shell/init.sh	44-45	Decision Record	ADR-0009	# config.sh loads in every shell, and it loads last, so it wins. ⏎ # Code in it for interactive shells only goes under [[ $- == *i* ]] (see config.example.sh).
+shell/init.sh	49-52	Decision Record	ADR-0009	# Your own shell files in shell.d load after config.sh, in name order, in interactive shells only. ⏎ # Files that end in .sh load in bash and zsh. ⏎ # Files that end in .bash or .zsh load only in that shell. ⏎ # This file skips all other files, such as a README or a backup.
+shell/init.sh	57-59	Decision Record	ADR-0009	# (N) makes an empty folder match nothing. ⏎ # Without it, zsh stops this file with an error. ⏎ # bash cannot parse (N), so eval hides it from bash.
+shell/profiles/home/aliases.sh	2-2	Decision Record	ADR-0009	# Aliases for the home profile only.
+shell/profiles/work/aliases.sh	2-2	Decision Record	ADR-0009	# Kubernetes aliases for the work profile only.
+shell/profiles/work/functions.sh	2-2	Decision Record	ADR-0009	# Functions for the work profile only.
+shell/profiles/work/functions.sh	4-7	Decision Record	ADR-0009	# resetNode rebuilds the dependencies of a helm chart from the start. ⏎ # Run it in the chart's folder. ⏎ # It stops if the folder has no Chart.yaml. ⏎ # So it cannot delete a charts/ folder somewhere else.
+shell/shared/aliases.sh	2-4	Decision Record	ADR-0009	# Every machine loads these aliases, in every profile and mode. ⏎ # The git short commands are git aliases in git/gitconfig (git s, git d, git l, ...). ⏎ # They are not shell aliases.
+shell/shared/aliases.sh	14-17	Decision Record	ADR-0009	# cat and less use bat (packages/common.txt), but only when bat is installed. ⏎ # Debian and Ubuntu install bat as `batcat`. ⏎ # work lite installs nothing. ⏎ # A cat alias to a missing command would break cat itself.
+shell/shared/aliases.sh	19-19	Tautology	-	# a real binary, not an alias
+shell/shared/colors.sh	2-9	Decision Record	ADR-0009	# This file sets ANSI color and style variables for your own shell. ⏎ # functions.sh loads it. ⏎ # Usage: echo -e "${RED}This is red text${RESET}" ⏎ # Run show_colors to see every color. ⏎ # Each value is only a default. ⏎ # If a variable with the same name already has a value, this file does not change it. ⏎ # For example, you may set one in your startup file before the envsetup block. ⏎ # envsetup's own functions do not use these variables.
+shell/shared/colors.sh	11-11	Tautology	-	# Reset
+shell/shared/colors.sh	14-14	Tautology	-	# Regular Colors
+shell/shared/colors.sh	24-24	Tautology	-	# Bold Colors
+shell/shared/colors.sh	34-34	Tautology	-	# Underlined Colors
+shell/shared/colors.sh	44-44	Tautology	-	# Background Colors
+shell/shared/colors.sh	54-54	Tautology	-	# High Intensity (Bright) Colors
+shell/shared/colors.sh	64-64	Tautology	-	# High Intensity Background Colors
+shell/shared/colors.sh	74-74	Tautology	-	# Text Styles
+shell/shared/colors.sh	83-83	Decision Record	ADR-0009	# Reset Styles (turn off one style)
+shell/shared/colors.sh	92-92	Tautology	-	# Short names
+shell/shared/colors.sh	97-97	Tautology	-	# show_colors prints every color and style.
+shell/shared/envsetup.sh	2-5	Decision Record	ADR-0005	# Every machine loads the envsetup command, in every profile and mode, in bash and zsh. ⏎ # envsetup deletes its download after each run. ⏎ # So this command runs the curl command from the README again. ⏎ # install.sh then downloads a release and runs setup.sh from it.
+shell/shared/envsetup.sh	36-36	Decision Record	ADR-0005	# Use the release that the shells use, not the newest one.
+shell/shared/envsetup.sh	40-40	Decision Record	ADR-0005	# An interactive shell has no pipefail, so `curl | bash` would hide a failed download.
+shell/shared/envsetup.sh	45-45	Decision Record	ADR-0005	# eval splits $EDITOR into words in bash and zsh, for example EDITOR="code --wait".
+shell/shared/envsetup.sh	50-50	Decision Record	ADR-0005	# config.sh may set ENVSETUP_REPO_URL without export, so pass it on here.
+shell/shared/exports.sh	2-5	Decision Record	ADR-0009	# Every machine loads these environment variables, in every profile. ⏎ # Each value is only a default. ⏎ # If a variable already has a value, this file does not change it. ⏎ # ~/.profile, the startup file before this file, or the desktop session may set the value.
+shell/shared/exports.sh	11-11	Decision Record	ADR-0009	# A machine without vim gets no EDITOR, so git and Edit config use their own fallback.
+shell/shared/exports.sh	14-16	Decision Record	ADR-0009	# Man pages use bat when bat is installed. ⏎ # Debian and Ubuntu install bat as `batcat`. ⏎ # If MANPAGER already has a value, this file does not change it.
+shell/shared/exports.sh	19-20	Decision Record	ADR-0009	# Use the real program. ⏎ # aliases.sh may already have made `bat` an alias, and sh -c cannot see aliases.
+shell/shared/functions.sh	2-3	Decision Record	ADR-0009	# Every machine loads these shell functions, work lite too. ⏎ # They use bash arrays, so they work only in bash, and zsh skips them.
+shell/shared/functions.sh	14-14	Decision Record	ADR-0009	# This function puts │ before each line from stdin, and └ before the last line.
+shell/shared/functions.sh	23-26	Decision Record	ADR-0009	# _envsetup_tabulate <heading>... prints lines from stdin as aligned columns under those headings. ⏎ # The fields on each line are separated by ':'. ⏎ # A newer column from util-linux names the columns and shortens the last one to fit. ⏎ # An older column cannot name columns, so the function prints a heading row instead.
+shell/shared/functions.sh	42-45	Decision Record	ADR-0009	# ============================================================================ ⏎ # GIT REPOSITORY MANAGEMENT FUNCTIONS ⏎ # Each function works on the git repos directly under the current folder. ⏎ # ============================================================================
+shell/shared/functions.sh	47-49	Decision Record	ADR-0009	# branchAll prints each repo's branch, its commits ahead and behind, its newest version tag and its branch description. ⏎ # The ahead and behind counts come from _envsetup_prompt_tracking in ps1.sh. ⏎ # init.sh loads ps1.sh in every mode.
+shell/shared/functions.sh	53-55	Decision Record	ADR-0009	# branchAll uses its own colors, because your shell can change the colors in colors.sh. ⏎ # It uses no color when NO_COLOR is set (https://no-color.org). ⏎ # It also uses no color when the output is not a terminal.
+shell/shared/functions.sh	76-77	Decision Record	ADR-0009	# fetchAll [--quiet] fetches each repo, then lists the repos that it could not fetch. ⏎ # It returns 1 if one or more fetches failed.
+shell/shared/functions.sh	94-95	Decision Record	ADR-0009	# Each run writes the same log again, so old logs do not pile up. ⏎ # Uninstall removes the log.
+shell/shared/functions.sh	114-114	Decision Record	ADR-0009	# Use the status of git, not of the formatter at the end of the pipe.
+shell/shared/functions.sh	124-124	Decision Record	ADR-0009	# pullMainAll pulls every repo that is on main or master and behind its remote.
+shell/shared/functions.sh	147-147	Decision Record	ADR-0009	# Use the status of git, not of the formatter at the end of the pipe.
+shell/shared/functions.sh	169-171	Decision Record	ADR-0009	# mainOriginAll [dir] sets each repo under dir to track origin/main. ⏎ # The default dir is the current folder. ⏎ # It lists the repos that it could not set, and returns 1 if one or more failed.
+shell/shared/functions.sh	195-199	Decision Record	ADR-0009	# pruneBranches [N] [--force] [--yes] [--dry-run] keeps the N local branches with the newest commits. ⏎ # It deletes the other local branches, after it lists them and asks. ⏎ # The default N is 5. ⏎ # main, master and the current branch always stay. ⏎ # Unmerged branches also stay, unless you add --force.
+shell/shared/functions.sh	234-235	Decision Record	ADR-0009	# Merged means what it means to `git branch -d`. ⏎ # The branch is merged into its upstream, or into HEAD if it has no upstream.
+shell/shared/functions.sh	269-270	Tautology	-	# pruneBranchesAll [pruneBranches options] runs pruneBranches in every repo under the current folder. ⏎ # It asks once for each repo.
+shell/shared/ps1.sh	2-2	Decision Record	ADR-0009	# Every machine loads this prompt, in every profile and mode:
+shell/shared/ps1.sh	4-5	Tautology	-	#   [14:02:11] <kube context> ~/d/envsetup main [⤻ 1] ⏎ #   ❯
+shell/shared/ps1.sh	7-9	Decision Record	ADR-0009	# The prompt works only in bash. ⏎ # zsh uses different prompt escapes, and in zsh the oh-my-zsh theme sets the prompt. ⏎ # PS1 is not exported, so shells that cannot read it do not get it.
+shell/shared/ps1.sh	11-13	Decision Record	ADR-0009	# _envsetup_prompt runs from PROMPT_COMMAND and sets the variables that PS1 shows. ⏎ # Only the ahead and behind count runs a program: one git command, inside a repo. ⏎ # bash itself reads the path, the branch and the Kubernetes context.
+shell/shared/ps1.sh	17-18	Decision Record	ADR-0009	# This function shortens ~/dev/envsetup to ~/d/envsetup. ⏎ # Folders that start with a dot keep two characters (~/.c/envsetup).
+shell/shared/ps1.sh	20-21	Decision Record	ADR-0009	# The ~ is in a variable. ⏎ # So no bash version keeps a backslash or expands the ~ in the replacement.
+shell/shared/ps1.sh	33-34	Decision Record	ADR-0009	# This function reads the branch of the repo that $PWD is in, from its HEAD file. ⏎ # When HEAD is detached, it reads the short commit instead.
+shell/shared/ps1.sh	43-43	Decision Record	ADR-0009	# In worktrees and submodules, .git is a file that names the real git folder.
+shell/shared/ps1.sh	55-55	Decision Record	ADR-0009	# In a repo with the reftable format, the HEAD file holds no real branch.
+shell/shared/ps1.sh	61-63	Decision Record	ADR-0009	# _envsetup_prompt_tracking <repo> sets " [⤻ ahead, ⤺ behind]", compared with the upstream. ⏎ # It sets the text only if either count is not 0. ⏎ # branchAll also uses this function.
+shell/shared/ps1.sh	73-78	Decision Record	ADR-0009	# This function reads kubectl's current context from the first kubeconfig file that sets one. ⏎ # kubectl adds every cluster to the kubeconfig, so the file can get big. ⏎ # So the function reads the kubeconfig again only when it changes. ⏎ # The cache file holds the context and the names of the kubeconfig files. ⏎ # The cache stays valid while it is newer than each of those files. ⏎ # A change in the same second as the cache counts as a change.
+shell/shared/ps1.sh	123-123	Decision Record	ADR-0009	# A newline separates the commands, because an existing PROMPT_COMMAND may end in ';'.
+shell/shared/tools.sh	2-8	Decision Record	ADR-0009	# Some tools work only after the shell loads their hook. ⏎ # This file loads the hook for each of these tools that is installed: ⏎ #   - direnv: loads the .envrc file of each folder ⏎ #   - zoxide: adds `z` ⏎ #   - fzf: adds key bindings (Ctrl-R history, Ctrl-T files, Alt-C cd) ⏎ #   - mise: sets the runtime versions for each project ⏎ # bash and zsh load this file, in every profile and mode.
+shell/shared/tools.sh	17-20	Decision Record	ADR-0009	# fzf 0.48 and newer prints its own key bindings. ⏎ # Older versions (Ubuntu 22.04 and 24.04) include a file instead. ⏎ # The path of that file differs by distro. ⏎ # Key bindings need a terminal, because zsh's zle fails without one.
+shell/shared/tools.sh	35-35	Decision Record	ADR-0009	# Debian and Ubuntu install fd as fdfind, because another package already uses the name fd.
+shell/state.sh	2-6	Decision Record	ADR-0009	# This file sets ENVSETUP_STATE. ⏎ # That is the folder where envsetup keeps its settings (profile, mode, config.sh). ⏎ # envsetup also keeps the files that it makes there. ⏎ # shell/init.sh and lib/common.sh both use this file. ⏎ # So they always use the same folder.
+shell/state.sh	8-15	Decision Record	ADR-0009	# The startup file block exports ENVSETUP_STATE with the folder that setup used. ⏎ # This file keeps that value. ⏎ # So each shell uses the same folder, even when only some shells set XDG_CONFIG_HOME. ⏎ # For example, the desktop session may set it, but a shell over ssh may not. ⏎ # The block also exports ENVSETUP_STATE_HOME, the $HOME that the value belongs to. ⏎ # A process with a different $HOME does not keep the value. ⏎ # A test with a temporary $HOME is an example. ⏎ # So such a process does not use the real state folder.
+shell/state.sh	17-21	Decision Record	ADR-0009	# Without that value, the folder is $XDG_CONFIG_HOME/envsetup. ⏎ # If XDG_CONFIG_HOME is not set, the folder is ~/.config/envsetup. ⏎ # The XDG specification tells programs to ignore a relative XDG_CONFIG_HOME, so this file ignores it. ⏎ # ~/.config/envsetup may exist while the new folder does not. ⏎ # Then envsetup keeps using ~/.config/envsetup, so the current settings stay in use.
+shell/state.sh	29-29	Decision Record	ADR-0009	# The two values stay together, also in child processes when the block exported them.
+tests/distros-report.sh	2-3	Decision Record	ADR-0014	# This script tests how tests/distros/run.sh reports results and sets its exit status. ⏎ # A fake docker on PATH plays the container, so the test uses no network and no real docker.
+tests/distros-report.sh	5-5	Tautology	-	#   tests/distros-report.sh
+tests/distros-report.sh	7-8	Decision Record	ADR-0014	# Run it as a user who is not root, because root can write a read-only file. ⏎ # no -e, so one failed check does not stop the rest
+tests/distros-report.sh	31-40	Tautology	-	# The fake docker. $FAKE_RUN picks what the container does. ⏎ #   pass        writes a PASS row for every phase and exits 0 ⏎ #   fail        writes those rows and exits 1 ⏎ #   stop        leaves summary.tsv empty and read-only, as root does with rootful Docker, and exits 1 ⏎ #   stop-all    does the same to host.tsv too, so the host cannot write any row ⏎ #   partial     writes PASS rows, makes host.tsv read-only and exits 1 ⏎ #   unreadable  writes PASS rows to a summary.tsv that the host cannot read, and exits 0 ⏎ #   bootstrap   writes only the bootstrap row and exits 0 ⏎ #   no-pull     fails every pull, as a registry that answers 429 does ⏎ #   half-pull   fails the pull of debian:13 only, and acts like pass for the other image
+tests/distros-report.sh	85-85	Decision Record	ADR-0014	# run.sh waits 30 seconds between pulls, and the fake sleep skips that wait.
+tests/distros-report.sh	88-88	Tautology	-	# The fake container never runs envsetup, so any file stands in for the binary, and run.sh builds none.
+tests/distros-report.sh	91-94	Tautology	-	# scenario <fake> [<out>] runs run.sh for ubuntu:24.04 with that fake container. ⏎ # <out> names the report folder, so two scenarios can share one. ⏎ # $EXTRA names one more image to run. ⏎ # It sets $rc, $report and $log.
+tests/distros-report.sh	104-104	Tautology	-	# problem <text> checks that the report lists ubuntu:24.04 under Problems with that text.
+tests/distros-report.sh	106-106	Tautology	-	# no_none checks that the report is not empty and does not say "None.".
+tests/distros/inside.sh	2-5	Decision Record	ADR-0014	# This script runs as root inside one distro container, which run.sh starts. ⏎ # It adds what a real machine already has: bash, sudo and a user who is not root. ⏎ # Then it runs scenarios.sh. ⏎ # It is a POSIX sh script, because some images (Alpine) have no bash yet.
+tests/distros/inside.sh	8-9	Tautology	-	# This is an optional hook for the local network (proxy, CA, mirrors). ⏎ # run.sh mounts it from DISTROS_PREHOOK.
+tests/distros/inside.sh	13-14	Decision Record	ADR-0014	# A real machine already has its timezone and other settings. ⏎ # Without them, a bare image would stop and ask.
+tests/distros/inside.sh	28-28	Decision Record	ADR-0014	# Arch needs -u with -y, or an image older than the repos fails to install.
+tests/distros/run.sh	2-7	Decision Record	ADR-0014	# This script tests envsetup on real distros, each in a new container. ⏎ # It uses real package installs and downloads. ⏎ # It writes a Markdown report of what broke. ⏎ # It is too slow for CI, because each distro takes minutes, mostly for downloads. ⏎ # Run it by hand before you give a build to testers. ⏎ # Or run it from the "distros" workflow.
+tests/distros/run.sh	9-11	Tautology	-	#   tests/distros/run.sh                              # every distro below, 3 at a time ⏎ #   tests/distros/run.sh fedora:latest alpine:latest  # just these ⏎ #   JOBS=6 DISTROS_SKIP="terraform awscli" tests/distros/run.sh
+tests/distros/run.sh	13-20	Tautology	-	# The script tests the commit that is checked out here, so commit first. ⏎ # It needs docker and network access. ⏎ #   DISTROS_OUT      where reports go (default: ./distros-report/<timestamp>) ⏎ #   DISTROS_SKIP     packages and installers to skip, as in ENVSETUP_SKIP ⏎ #   DISTROS_PREHOOK  a sh script that every container sources first (proxy, CA, mirrors); ⏎ #                    it can export DISTROS_KEEP_ENV="VAR ..." so sudo keeps those variables ⏎ #   DISTROS_DOCKER_ARGS  extra `docker run` arguments, e.g. "--network host" ⏎ #   ENVSETUP_BIN     an envsetup binary to test; without it, the script builds one with Go
+tests/distros/run.sh	27-27	Tautology	-	# Most home desktops, WSL's default, and most VMs/cloud images
+tests/distros/run.sh	29-29	Tautology	-	# Fedora, and the RHEL family that most work servers run
+tests/distros/run.sh	31-31	Tautology	-	# Arch, and the desktops based on Arch, which are growing fast
+tests/distros/run.sh	33-33	Tautology	-	# openSUSE and Alpine
+tests/distros/run.sh	42-42	Tautology	-	# The images have no Go, so the host builds envsetup once and mounts it in each container.
+tests/distros/run.sh	55-55	Tautology	-	# A reused DISTROS_OUT holds the old results, so remove them first.
+tests/distros/run.sh	57-60	Decision Record	ADR-0014	# Registries limit the number of anonymous pulls, and Docker Hub then answers 429. ⏎ # That is not a problem with the distro, so the report lists it separately. ⏎ # A mirror of the same image avoids the limit. ⏎ # For example, use public.ecr.aws/docker/library/debian:13 for debian:13.
+tests/distros/run.sh	66-67	Decision Record	ADR-0014	# A registry error can include a signed URL that is kilobytes long. ⏎ # The log keeps the whole URL.
+tests/distros/run.sh	79-79	Decision Record	ADR-0014	# With rootful Docker, root owns summary.tsv, so the host writes its own rows to host.tsv.
+tests/distros/run.sh	95-96	Decision Record	ADR-0014	# bash keeps each job's exit status, even after wait -n. ⏎ # A job fails when set -e stops it, for example on a row that it cannot write.
+tests/distros/run.sh	99-99	Tautology	-	# Each distro gets one column for each phase.
+tests/distros/run.sh	101-101	Tautology	-	# rows <slug> prints the rows of one distro: the container's, then the host's.
+tests/distros/run.sh	103-103	Tautology	-	# in_col <phase> <col> tells whether a row of that phase counts in that column.
+tests/distros/run.sh	105-106	Decision Record	ADR-0014	# fail_row <slug> <phase> <detail> adds a FAIL row, and marks the run bad if it cannot. ⏎ # The run goes on, so the report still gets written.
+tests/distros/run.sh	111-112	Decision Record	ADR-0014	# A distro without a result for each phase counts as a failure, never as a pass. ⏎ # Only a container that ran must have every phase, because a failed pull writes a WARN row.
+tests/distros/run.sh	131-132	Tautology	-	# The table has one row for each distro. ⏎ # Each column shows the worst result of that phase and its checks.
+tests/distros/scenarios.sh	2-8	Decision Record	ADR-0014	# This script runs as root inside one distro container, after inside.sh. ⏎ # It uses envsetup the way a tester would: as users with sudo who are not root. ⏎ # It uses real package installs and downloads. ⏎ # Only the menu's answers are scripted, so the menu can run without a person. ⏎ # run.sh builds envsetup on the host and mounts it at /envsetup-bin/envsetup, because the images have no Go. ⏎ # Every phase writes a line to /report/<slug>/summary.tsv, and the logs go next to it. ⏎ # no -e, so each phase reports its own result and the next phase still runs
+tests/distros/scenarios.sh	18-18	Tautology	-	# result <phase> <PASS|WARN|FAIL> <detail>
+tests/distros/scenarios.sh	24-25	Tautology	-	# This creates a user who is not root and has sudo without a password. ⏎ # sudo keeps the hook's environment (proxy, CA).
+tests/distros/scenarios.sh	32-33	Decision Record	ADR-0014	# as <user> <command> runs the command for that user in a bash that acts like a login shell. ⏎ # It runs on the terminal, because install.sh and setup.sh read answers from /dev/tty.
+tests/distros/scenarios.sh	43-45	Decision Record	ADR-0014	# answers <user> <confirm answers...> -- <menu choices...> saves the answers for the menu. ⏎ # They go in a folder that the user owns. ⏎ # envsetup replaces the files as it reads them, and it cannot do that to root's files in /tmp.
+tests/distros/scenarios.sh	61-61	Tautology	-	# envsetup answers its own questions from the lists above, because SMOKE_CHOICES is set.
+tests/distros/scenarios.sh	63-64	Decision Record	ADR-0014	# A real ssh-keygen would wait for a passphrase. ⏎ # The test checks the real ssh from openssh-client below.
+tests/distros/scenarios.sh	67-68	Decision Record	ADR-0014	# The code under test is the commit checked out in /src, and install.sh downloads it. ⏎ # git is not installed yet, so the script writes the safe.directory setting by hand.
+tests/distros/scenarios.sh	71-72	Decision Record	ADR-0014	# ENVSETUP_VERSION pins the version, or install.sh would check out the newest release. ⏎ # The version is the branch checked out in /src, or its commit if HEAD is detached.
+tests/distros/scenarios.sh	79-79	Tautology	-	# --- install.sh on a box without git --------------------------------------------------
+tests/distros/scenarios.sh	84-86	Decision Record	ADR-0014	# The user runs the command from the hint. ⏎ # yes answers the package manager's questions. ⏎ # The hint can hold two commands (apt-get update && apt-get install), so yes feeds the whole group.
+tests/distros/scenarios.sh	89-89	Decision Record	ADR-0014	# zypper ignores answers from a pipe, so it gets its flag for no questions.
+tests/distros/scenarios.sh	97-97	Tautology	-	# deleted <log> passes when the download that install.sh names in its log is gone.
+tests/distros/scenarios.sh	110-111	Tautology	-	# --- each profile: Run everything, then check what a new shell gets ----------------- ⏎ # These are the commands that each profile's packages and installers should put on PATH.
+tests/distros/scenarios.sh	118-121	Decision Record	ADR-0014	# The README's distro table documents these gaps. ⏎ # The test skips them the way the README tells users to. ⏎ # It reports them as WARN, not FAIL. ⏎ # The first list holds the packages, and the second holds the commands that they provide.
+tests/distros/scenarios.sh	123-124	Decision Record	ADR-0014	# On Alma and Rocky 9, the home run must answer the EPEL question with yes. ⏎ # Without EPEL, many listed packages fail to install.
+tests/distros/scenarios.sh	129-129	Decision Record	ADR-0014	# Leap 16.0 does not package nmap, which only work lists.
+tests/distros/scenarios.sh	148-155	Excuse	#234	# The home answers, in order: ⏎ # "no" answers the chsh question of "Set up zsh". ⏎ # chsh would ask for a password. ⏎ # On Alma and Rocky 9, "yes" turns on EPEL in "Install packages". ⏎ # The next "no" turns down SSH signing. ⏎ # Then "yes" moves dotfiles, if there are any to move. ⏎ # work-full asks about EPEL again, and no answer declines. ⏎ # EPEL stays on, because home runs first and installs epel-release in this container.
+tests/distros/scenarios.sh	215-215	Excuse	#234	# The answers: remove, yes; keep config.sh, yes.
+tests/eol.sh	2-5	Decision Record	ADR-0004	# This script tests .github/scripts/drop-eol-distros.sh. ⏎ # It runs a copy of the script in a temporary git repo with a small tests/distros/run.sh. ⏎ # The endoflife.date API is a folder of fixed JSON files, read through file:// URLs. ⏎ # So the test uses no network.
+tests/eol.sh	7-7	Tautology	-	#   tests/eol.sh
+tests/eol.sh	9-10	Decision Record	ADR-0004	# The test needs git, curl and jq. ⏎ # no -e, so one failed check does not stop the rest
+tests/eol.sh	28-28	Decision Record	ADR-0004	# The fake API. Debian's eol is later than its support, so a check catches the wrong field.
+tests/eol.sh	42-42	Tautology	-	# new_repo [extra run.sh line] makes a new repo in $T/repo.
+tests/eol.sh	53-53	Tautology	-	# run <today> runs the script and saves its output, its stderr and its exit code.
+tests/eol.sh	64-64	Decision Record	ADR-0004	# debian:12's support ends on this day, so it still counts.
+tests/eol.sh	106-106	Decision Record	ADR-0004	# bump-pr.sh pushes to a local test remote, and a fake gh does nothing.
+tests/eol.sh	127-127	Decision Record	ADR-0004	# A person pushes a fix to the branch.
+tests/eol.sh	136-136	Decision Record	ADR-0004	# Then run.sh changes on main.
+tests/eol.sh	153-153	Decision Record	ADR-0004	# On this date, debian:12 and ubuntu:24.04 come before the failed lookup and are past their dates.
+tests/gum.sh	2-9	Decision Record	ADR-0014	# This is a fake gum for the tests. ⏎ # smoke.sh and distros/ copy it onto PATH as `gum`. ⏎ # It answers `choose` from $SMOKE_CHOICES, one answer per line. ⏎ # "ESC", or no answer left, cancels. ⏎ # It answers `confirm` from $SMOKE_CONFIRMS. ⏎ # Only "yes" accepts, and no answer left declines. ⏎ # "ESC" cancels, and gum exits 130, as real gum does on Ctrl-C. ⏎ # It fills in `input` and `write`, and it logs every call to $SMOKE_LOG.
+tests/gum.sh	12-12	Tautology	-	# pop <file> prints the file's first line and removes it.
+tests/gum.sh	22-22	Tautology	-	# SIGINT and SIGTERM act like Ctrl-C or a kill on the terminal's foreground job.
+tests/gum.sh	31-32	Tautology	-	# SMOKE_INPUT=ESC cancels, and gum exits 1. ⏎ # Any other value is the answer.
+tests/gum.sh	43-44	Tautology	-	# `write` prints $SMOKE_WRITE. ⏎ # SMOKE_WRITE=ESC, or no SMOKE_WRITE, cancels, and gum exits 1.
+tests/release.sh	2-7	Decision Record	ADR-0003	# This script tests .github/scripts/release.sh, the only code that pushes to main. ⏎ # Each run does what CI's release job does. ⏎ # It makes a new checkout of the pushed commit, runs `release.sh bump`, then runs `release.sh publish`. ⏎ # Here it runs against a local test remote, with real git, real commitizen and a fake gh. ⏎ # The remote starts from this checkout's files, including edits that are not committed. ⏎ # The remote has no releases yet.
+tests/release.sh	9-9	Tautology	-	#   tests/release.sh
+tests/release.sh	11-13	Decision Record	ADR-0003	# The test needs git and cz on PATH (pipx install commitizen, or CI's .github/actions/commitizen). ⏎ # It also needs go on PATH, because publish builds the binaries. ⏎ # It runs in a temporary folder and changes nothing else.
+tests/release.sh	15-16	Decision Record	ADR-0003	# no -e, so one failed check does not stop the rest ⏎ # sort orders lines by the locale's rules, and the checks expect the C locale, as in CI (#181).
+tests/release.sh	47-49	Decision Record	ADR-0003	# The fake gh keeps each release that it creates. ⏎ # It saves the notes in $GH_STATE/<tag>, and the release's files in $GH_STATE/<tag>.files/. ⏎ # The log names each file by its base name, because the paths are temporary.
+tests/release.sh	77-77	Decision Record	ADR-0003	# publish runs with a cz that always fails, so publish cannot depend on commitizen (see release.sh).
+tests/release.sh	88-89	Decision Record	ADR-0003	# The remote has no releases yet, so CHANGELOG.md has only its header. ⏎ # The real file has an entry for every tag, and this remote has none of those tags.
+tests/release.sh	95-96	Tautology	-	# commit <git commit args...> adds a commit to the remote's main, like a merged PR. ⏎ # It prints the commit.
+tests/release.sh	104-105	Tautology	-	# release <sha> runs CI's release job for that pushed commit. ⏎ # The output goes to $T/out.
+tests/release.sh	123-123	Tautology	-	# files_are <tag> passes when the release has exactly the binaries and SHA256SUMS.
+tests/release.sh	128-128	Tautology	-	# sums_match <tag> passes when SHA256SUMS lists both binaries, and they match it.
+tests/release.sh	133-133	Tautology	-	# built_for <tag> <arch> passes when the binary's build settings name the arch, no cgo and -trimpath.
+tests/release.sh	139-140	Decision Record	ADR-0003	# has_version <tag> passes when the amd64 binary equals a build of the tag's files with that version. ⏎ # go leaves -ldflags out of the build settings under -trimpath, so the test builds the binary again.
+tests/release.sh	148-148	Tautology	-	# notes_are_entry <tag> passes when CHANGELOG.md has the notes exactly, up to the install steps.
+tests/release.sh	154-154	Tautology	-	# section <tag> <heading> prints the bullets under "### <heading>" in that release's notes.
+tests/smoke.sh	2-5	Decision Record	ADR-0014	# The smoke test runs envsetup for real on a bare Ubuntu container. ⏎ # Only the slow parts and the network parts are fakes: gum's menus, package installs and vendor downloads. ⏎ # These parts are real: the git install, the clone and the setup.sh menu flow. ⏎ # The startup file links, and a real bash and zsh that load the result, are real too.
+tests/smoke.sh	7-7	Tautology	-	#   docker run --rm -t -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/smoke.sh
+tests/smoke.sh	9-13	Decision Record	ADR-0014	# The test needs a terminal (-t), because install.sh starts setup.sh through /dev/tty. ⏎ # It needs a temporary container, because it installs git and zsh and writes to /root. ⏎ # SMOKE_APT_CACHE is a folder of apt lists and .debs for git, zsh and jq (lists/, archives/). ⏎ # With it, the test can run offline, as CI does (see the smoke job in ci.yml). ⏎ # From CI, Ubuntu's package servers often take minutes.
+tests/smoke.sh	20-22	Tautology	-	# fake gum and sudo, on PATH for every run ⏎ # fake package manager, curl, chsh, and vendor tools that count as installed ⏎ # fake direnv and zoxide that print a marker function as their hook, and a fake vim
+tests/smoke.sh	24-25	Decision Record	ADR-0014	# The container has no Go, so CI builds envsetup outside and mounts it (see the smoke job in ci.yml). ⏎ # setup.sh and install.sh run this binary instead of building one.
+tests/smoke.sh	43-43	Tautology	-	# none_exist_in <text> <file>... passes when none of the files contain the text.
+tests/smoke.sh	50-51	Decision Record	ADR-0014	# an empty expected list means a broken test, not a pass ⏎ # Both commits must exist, so two failed lookups cannot count as equal.
+tests/smoke.sh	57-61	Decision Record	ADR-0014	# Find the commit under test, for install.sh's ENVSETUP_VERSION. ⏎ # Without it, install.sh would pick the newest release. ⏎ # Use the branch that /src has checked out. ⏎ # When HEAD is detached, as in CI, use the commit itself. ⏎ # Read the files by hand, because git is missing until the test installs it.
+tests/smoke.sh	70-70	Tautology	-	# it deletes the .debs after apt installs them
+tests/smoke.sh	73-74	Decision Record	ADR-0014	# Offline, apt-get update would spend about 8 seconds on retries. ⏎ # One failed try for each source is enough.
+tests/smoke.sh	77-79	Decision Record	ADR-0014	# The container is temporary, so dpkg does not need to fsync every file it unpacks. ⏎ # Skip recommended packages, which are half of git's 50 or so packages. ⏎ # The container is then smaller and faster.
+tests/smoke.sh	87-87	Tautology	-	# The test is root in the container, and a real machine has sudo.
+tests/smoke.sh	90-91	Decision Record	ADR-0014	# The fake apt-get refuses any install that includes smoke-conflict, like a real package conflict. ⏎ # Like the real apt-get, it fails for a user who is not root, and then it logs nothing.
+tests/smoke.sh	94-95	Decision Record	ADR-0014	# --status asks dpkg-query about each package, and the fake apt-get installs none. ⏎ # So the fake dpkg-query reports every package as installed.
+tests/smoke.sh	97-99	Decision Record	ADR-0014	# The fake curl serves a fake oh-my-zsh installer, a fake kubectl, and install.sh for the envsetup command. ⏎ # Any other download is a bug in the test. ⏎ # SMOKE_CURL_FAIL=1 makes every download fail, as offline.
+tests/smoke.sh	126-127	Decision Record	ADR-0014	# The container has no openssh-client. ⏎ # A real ssh-keygen would also wait for a passphrase.
+tests/smoke.sh	135-138	Tautology	-	# run_menu <home> <answers...> runs the cloned setup.sh offline and answers the menu. ⏎ # Options for setup.sh go in SETUP_ARGS. ⏎ # Answers to gum confirm go in CONFIRMS. ⏎ # SETUP=curl_bash runs setup.sh through install.sh instead, as `curl ... | bash` does.
+tests/smoke.sh	149-150	Tautology	-	# install.sh downloads into TMP (mktemp -d). ⏎ # TMP must be empty after install.sh ends.
+tests/smoke.sh	156-159	Decision Record	ADR-0014	# envsetup_in <bash|zsh> <args> runs the envsetup command in a real interactive shell. ⏎ # Unlike in_shell, the shell keeps the terminal, because install.sh reads from /dev/tty. ⏎ # config.sh sets ENVSETUP_REPO_URL, so the test does not set it here. ⏎ # An empty ENVSETUP_VERSION stays empty, so envsetup picks the release itself.
+tests/smoke.sh	167-168	Tautology	-	# This prints everything under a home: paths and file contents. ⏎ # It leaves out the test's own output files.
+tests/smoke.sh	191-191	Tautology	-	# described <count> <text> passes when the count behind a label is real and the menu shows the text.
+tests/smoke.sh	193-193	Tautology	-	# Both checks run without gum on PATH, so they fail if they call gum.
+tests/smoke.sh	201-201	Tautology	-	# PS1 comes from shell/shared/ps1.sh, not the distro's .bashrc.
+tests/smoke.sh	203-203	Tautology	-	# prompt_var <home> <dir> <var> prints the value that _envsetup_prompt (PROMPT_COMMAND) gives <var> in <dir>.
+tests/smoke.sh	205-207	Tautology	-	# in_shell <home> <bash|zsh> <cmd> runs cmd in a real interactive shell that loads the linked startup file. ⏎ # stderr goes to <home>/shell.err. ⏎ # The function drops the job control notices that a shell without a terminal prints.
+tests/smoke.sh	215-219	Decision Record	ADR-0014	# not_interactive <home> <cmd> runs cmd in a non-interactive bash that still runs envsetup's block. ⏎ # `ssh host cmd` does this where ~/.bashrc does not return early, as on Fedora. ⏎ # Ubuntu's ~/.bashrc returns early. ⏎ # So the function copies the block out and runs it through BASH_ENV. ⏎ # The output includes stderr.
+tests/smoke.sh	226-227	Decision Record	ADR-0014	# bash keeps an OSTYPE from the environment. ⏎ # This scenario runs first, while the container still has no git.
+tests/smoke.sh	235-235	Tautology	-	# The test runs as root, so the commands have no sudo.
+tests/smoke.sh	243-244	Tautology	-	# Each folder on PATH holds one fake package manager and nothing else. ⏎ # So install.sh finds only that package manager.
+tests/smoke.sh	246-246	Tautology	-	# fake <dir> <command>... adds empty commands to a folder
+tests/smoke.sh	263-264	Tautology	-	# A user who is not root gets sudo or doas in front of the command. ⏎ # Without either one, the hint says to run the command as root.
+tests/smoke.sh	277-278	Tautology	-	# The user runs the command from the hint, with real apt. ⏎ # yes answers apt-get's question.
+tests/smoke.sh	282-282	Tautology	-	# Offline, the cached lists stand in for apt-get update.
+tests/smoke.sh	286-286	Decision Record	ADR-0014	# yes reads from a process substitution, so its SIGPIPE does not fail a pipeline under pipefail.
+tests/smoke.sh	292-292	Tautology	-	# /src is owned by the host's user
+tests/smoke.sh	304-305	Tautology	-	# This is a contributor's checkout. ⏎ # Most scenarios below run setup.sh from it.
+tests/smoke.sh	313-314	Decision Record	ADR-0014	# Install a real zsh, so the test checks the shell config in a real zsh. ⏎ # Install a real jq, because "Move dotfiles to XDG dirs" reads xdg-ninja's notes with it.
+tests/smoke.sh	345-345	Tautology	-	# config.sh sets ENVSETUP_REPO_URL without export, as a user would.
+tests/smoke.sh	357-357	Tautology	-	# Without ENVSETUP_VERSION, envsetup status checks the release in the version file.
+tests/smoke.sh	369-370	Tautology	-	# envsetup config runs Edit config from the release that the shells use (#152). ⏎ # Each fake editor adds one line to config.sh.
+tests/smoke.sh	381-381	Tautology	-	# A new shell closes at the exit, so the user runs setup.sh --edit-config to remove it.
+tests/smoke.sh	413-414	Decision Record	ADR-0014	# Ctrl-C sends a signal to the terminal's foreground job: gum, setup.sh and install.sh. ⏎ # Job control (set -m) gives install.sh its own process group, as a terminal would.
+tests/smoke.sh	426-426	Excuse	#234	# The answers: remove, yes; keep config.sh, no.
+tests/smoke.sh	462-462	Tautology	-	# The next check needs an image without vim, so a vim in a later image fails here with a clear name.
+tests/smoke.sh	469-477	Decision Record	ADR-0014	# CONTRIBUTING.md sets a requirement: the shell config adds less than 50 ms to each new shell (#126). ⏎ # work full loads the most files, so this scenario times it. ⏎ # Two copies of the home differ only in the envsetup block in their startup files. ⏎ # The copies keep the saved profile, so the shells load the same files as in $h. ⏎ # CI runners vary in speed. ⏎ # So the test starts each shell many times, takes turns between the homes, and compares the medians. ⏎ # The shells run without a terminal and exit before the first prompt. ⏎ # PATH has no direnv, zoxide, mise or fzf, so their hooks do not run. ⏎ # an odd count, so one run is the median
+tests/smoke.sh	483-483	Tautology	-	# An empty ~/.zshrc stops zsh from starting its new-user setup.
+tests/smoke.sh	485-485	Tautology	-	# startup_ms <home> <bash|zsh> prints how long a new interactive shell takes to start and exit, in ms.
+tests/smoke.sh	492-492	Decision Record	ADR-0014	# Both medians must exist, so two failed runs cannot pass.
+tests/smoke.sh	494-494	Tautology	-	# profile_is <home> <bash|zsh> <profile> passes when a new shell in <home> loads <profile>.
+tests/smoke.sh	507-508	Tautology	-	# status runs setup.sh --status (#97). ⏎ # PATH has no gum, and the repo for the newest release is out of reach, as offline.
+tests/smoke.sh	523-524	Tautology	-	# This uses the work/full home above. ⏎ # The repo has main, 7 merged branches and an older unmerged branch.
+tests/smoke.sh	535-536	Tautology	-	# Only the branches that are left count here. ⏎ # An unknown option returns 2, and set -e would stop on it.
+tests/smoke.sh	592-592	Excuse	#234	# add it with gh; sign commits with it
+tests/smoke.sh	603-603	Excuse	#234	# remove; keep the key
+tests/smoke.sh	632-632	Excuse	#234	# remove; don't keep the key
+tests/smoke.sh	679-681	Tautology	-	# This is the README's own example. ⏎ # On this work machine, the test on the last line is false, so `source` returns 1. ⏎ # That is not an error.
+tests/smoke.sh	697-698	Decision Record	ADR-0014	# Both paths contain a space, ", $(...) and a backtick, and the block must quote them (#46). ⏎ # If a shell ran $(exit 1) or `false`, ENVSETUP_ROOT would not be the path.
+tests/smoke.sh	704-705	Tautology	-	# Lite mode loads no exports. ⏎ # Without the saved mode, a shell would load full mode's EDITOR=vim.
+tests/smoke.sh	817-817	Tautology	-	# A zsh login shell gets ~/.zshrc linked too, so a real zsh loads shell.d.
+tests/smoke.sh	869-869	Excuse	#234	# The answers: remove, yes; keep config.sh, yes; keep shell.d, yes.
+tests/smoke.sh	875-875	Excuse	#234	# The answers: remove, yes; keep config.sh, no; keep shell.d, no.
+tests/smoke.sh	891-891	Tautology	-	# Answer with whole lines, the way gum returns a selected label.
+tests/smoke.sh	993-993	Tautology	-	# The shipped ENVSETUP_RENAMED is empty, so a copy of the clone gets a test item.
+tests/smoke.sh	1001-1001	Tautology	-	# The first line has a byte that is not valid UTF-8, before the old name (Latin-1 text).
+tests/smoke.sh	1036-1037	Tautology	-	# Every commit on this origin is the code under test. ⏎ # The releases come later.
+tests/smoke.sh	1042-1042	Tautology	-	# release <message> [tag] adds a commit to the origin's main, with the given tag.
+tests/smoke.sh	1048-1051	Decision Record	ADR-0014	# install_version <ENVSETUP_VERSION> runs install.sh from that origin, then setup.sh --version. ⏎ # FROM names another origin. ⏎ # gum is not on PATH, because the bash releases' --version works before gum is installed. ⏎ # PATH has the fake curl for the release binaries.
+tests/smoke.sh	1076-1077	Decision Record	ADR-0014	# Each release folder on the fake release server holds the binary under test for both architectures. ⏎ # v1.0.0's binary has one more byte than its SHA256SUMS says, as after a broken download.
+tests/smoke.sh	1087-1088	Tautology	-	# downloads <cmd> runs <cmd> without ENVSETUP_BIN, so install.sh downloads the binary as for a real user. ⏎ # The origin is a local folder, not GitHub, so install.sh needs ENVSETUP_DOWNLOAD_URL.
+tests/smoke.sh	1117-1117	Decision Record	ADR-0014	# The last bash release has no binary, so install.sh runs its setup.sh as before.
+tests/smoke.sh	1123-1123	Tautology	-	# The copy of shell/ matches the release that linked it last.
+tests/smoke.sh	1137-1138	Tautology	-	# old_install <home> creates ~/envsetup and the block that linked it. ⏎ # Then it adds one line of the user's own.
+tests/smoke.sh	1172-1176	Decision Record	ADR-0014	# The last 0.x release is the newest v0.* tag below the commit under test. ⏎ # So the choice needs no edit at each release. ⏎ # It also stays the same from 1.0.0 on. ⏎ # HEAD^ leaves out a tag on HEAD itself, so a release commit does not update to itself. ⏎ # CI fetches every tag for this (fetch-depth: 0 in ci.yml), so the test stays offline.
+tests/smoke.sh	1187-1187	Tautology	-	# The user installed the old release with its own install.sh.
+tests/smoke.sh	1192-1192	Tautology	-	# The user then updates with the envsetup command from the old release.
+tests/smoke.sh	1197-1199	Decision Record	ADR-0014	# CONFIRMS is empty, so the fake gum answers "no" to any question. ⏎ # A later item in ENVSETUP_RENAMED (#124) then leaves config.sh as it is. ⏎ # The smoke scenario for #124 covers the "yes" answer.
+tests/smoke.sh	1203-1203	Tautology	-	# The new release must still apply each setting in the old config.sh.
+tests/smoke.sh	1207-1207	Tautology	-	# bash prints "alias ll=...", and zsh prints "ll=...".
+tests/smoke.sh	1214-1214	Tautology	-	# Requirement 3: a second run changes nothing.
+tests/smoke.sh	1266-1266	Excuse	#234	# no to the SSH key's two questions, yes to make zsh the login shell
+tests/smoke.sh	1270-1270	Excuse	#234	# The answers: remove, yes; keep config.sh, no; keep the SSH key, no; keep zsh as the login shell, no.
+tests/smoke.sh	1310-1311	Decision Record	ADR-0014	# git pull writes its own notes into .git, for example FETCH_HEAD. ⏎ # So this check leaves out the clone's .git folder.
+tests/smoke.sh	1320-1320	Excuse	#234	# pull
+tests/smoke.sh	1329-1329	Excuse	#234	# pull
+tests/smoke.sh	1336-1336	Tautology	-	# A dry-run edit must change the session's copy, not the clone behind the link.
+tests/smoke.sh	1352-1352	Excuse	#234	# remove; keep the repo; keep config.sh, no
+tests/smoke.sh	1365-1365	Excuse	#234	# keep your own config.sh
+tests/smoke.sh	1380-1380	Excuse	#234	# cancel the question
+tests/smoke.sh	1390-1390	Excuse	#234	# replace it
+tests/smoke.sh	1395-1395	Excuse	#234	# remove; keep the repo, no; keep config.sh, yes
+tests/smoke.sh	1406-1406	Excuse	#234	# remove; keep the repo, no; keep config.sh, no
+tests/smoke.sh	1429-1431	Tautology	-	# The other scenarios run these actions only inside Run everything. ⏎ # These settings replace the profile's lists, so nothing from packages/ or installers/ runs. ⏎ # kubectl.sh records kubectl's pin, as a pinned installer does after its install.
+tests/smoke.sh	1458-1462	Tautology	-	# These notes use xdg-ninja's real format. ⏎ # The notes are a move with an export, a move only, and a dotfile that the user's .bashrc mentions. ⏎ # Two more notes are unsafe, and envsetup must leave both alone. ⏎ # One exports BASH_ENV, which makes every bash script run the file. ⏎ # The other has a path that leads out of the XDG folder.
+tests/smoke.sh	1498-1498	Excuse	#234	# no to the SSH key's two questions, yes to the moves
+tests/smoke.sh	1511-1511	Tautology	-	# a program without DOCKER_CONFIG creates it again (cron, a launcher)
+tests/smoke.sh	1527-1529	Tautology	-	# A copy of the clone pins kubectl to the fake curl's kubectl. ⏎ # The record says that envsetup installed kubectl 1.0.0 and the pinned helm. ⏎ # envsetup did not install terraform, which the fakes put on PATH.
+tests/smoke.sh	1547-1547	Tautology	-	# line_of <text> prints the number of the first log line with the text.
+tests/smoke.sh	1572-1574	Decision Record	ADR-0014	# install_release gets a file:// URL from a fake curl that only copies local files. ⏎ # gpg_verify checks tests/fixtures/signed.txt with the real gpgv. ⏎ # It uses a temporary key made for this test, and nobody kept the secret half of that key.
+tests/smoke.sh	1598-1599	Tautology	-	# Every name that the code pins is in the file. ⏎ # A name with hashes has an amd64 hash and an arm64 hash.
+tests/smoke.sh	1624-1629	Decision Record	ADR-0014	# The other scenarios run as root, so envsetup::as_root never calls sudo or doas. ⏎ # Here a normal user runs setup.sh. ⏎ # The fake sudo and doas log each call, then run the command as root. ⏎ # They use a setuid-root copy of setpriv, so a step through them really runs as root. ⏎ # A step that skips sudo then fails at the fake apt-get. ⏎ # A file that sudo writes belongs to root.
+tests/smoke.sh	1638-1638	Decision Record	ADR-0014	# /root is closed to other users, so the user gets a clone of its own.
+tests/smoke.sh	1641-1641	Tautology	-	# envsetup and the fakes write to these files as the user.
+tests/smoke.sh	1643-1643	Tautology	-	# as_smoke <sudo|doas> <home> <answers...> runs setup.sh as the user, with only that tool on PATH.
+tests/smoke.sh	1659-1659	Excuse	#234	# make zsh the login shell
+tests/smoke.sh	1679-1679	Excuse	#234	# no gh; no signing
+tests/smoke.sh	1681-1681	Excuse	#234	# remove; cancel "Keep ~/.ssh/id_ed25519?"
+tests/ssh-keygen.sh	2-6	Decision Record	ADR-0014	# This fake ssh-keygen is for the tests. ⏎ # smoke.sh and distros/ copy it onto PATH as `ssh-keygen`. ⏎ # It writes the key pair that -f and -C name. ⏎ # It asks for no passphrase. ⏎ # It logs each call to $SMOKE_LOG.

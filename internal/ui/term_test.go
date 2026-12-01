@@ -83,9 +83,32 @@ func TestChoose(t *testing.T) {
 		{"j\r", "b", true},
 		{"\x1b[B\x1b[B\r", "c", true},
 		{"jjk\r", "b", true},
-		{"/j\r", "b", true},
 		{"j\x1b", "", false},
 		{"\x03", "", false},
+	} {
+		got, ok := keys(tc.keys).Choose("Pick", opts...)
+		if got != tc.want || ok != tc.wantOK {
+			t.Errorf("keys %q: got (%q, %v), want (%q, %v)", tc.keys, got, ok, tc.want, tc.wantOK)
+		}
+	}
+}
+
+func TestChooseFilter(t *testing.T) {
+	opts := Options("apple", "banana", "cherry", "axb", "ab")
+	for _, tc := range []struct {
+		keys   string
+		want   string
+		wantOK bool
+	}{
+		{"/nn\r", "banana", true},
+		{"/ab\r", "ab", true},
+		{"/rr\r", "cherry", true},
+		{"/j\r\x7f\x7fj\r", "banana", true},
+		{"/a\x1b[B\r", "axb", true},
+		{"/zq\x7f\x7f\x7fj\r", "banana", true},
+		{"/zz\r\x7f\x7fb\r", "banana", true},
+		{"/zz\x7f\x7fe\r", "apple", true},
+		{"/ch\x1b", "", false},
 	} {
 		got, ok := keys(tc.keys).Choose("Pick", opts...)
 		if got != tc.want || ok != tc.wantOK {

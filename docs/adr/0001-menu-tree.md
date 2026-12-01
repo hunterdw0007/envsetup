@@ -1,6 +1,6 @@
 # 0001. The menu tree and its types of item
 
-**Status:** proposed.
+**Status:** accepted, 2026-11-30.
 Issue #229 holds the discussion.
 
 This ADR sets the menu tree and the types of menu item for the milestone "Miller columns".

@@ -9,9 +9,6 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// RunInstallers runs the installer scripts in ENVSETUP_INSTALLER_DIRS (envsetup::run_installers).
-// Installers handle anything that a package manager cannot install.
-// Each installer is a separate bash script that is safe to run more than once.
 func (s *Setup) RunInstallers() error {
 	if s.Lite() {
 		s.Warn("work (lite) does not assume sudo, so it runs no installers.")
@@ -26,8 +23,6 @@ func (s *Setup) RunInstallers() error {
 		s.Warn("No installers for " + s.Cfg.Profile + ".")
 		return nil
 	}
-	// An update replaces a tool that envsetup installed at another version than the pin.
-	// Your own installers have no pin, so they have no updates.
 	var updates []string
 	for _, name := range names {
 		had := s.InstalledVersion(name)

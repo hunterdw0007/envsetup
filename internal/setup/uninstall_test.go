@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// confirmUI records each question and its default, on top of the fake UI.
 type confirmUI struct {
 	*fakeUI
 	prompts   []string
@@ -22,7 +21,6 @@ func (c *confirmUI) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	return c.fakeUI.Confirm(prompt, defaultNo)
 }
 
-// uninstallTest returns a Setup with the real git on the sandbox's ~/.gitconfig.
 func uninstallTest(t *testing.T) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	s, u, f := newTestSetup(t, "home", "full")
@@ -31,15 +29,11 @@ func uninstallTest(t *testing.T) (*Setup, *fakeUI, *fakes) {
 	return s, u, f
 }
 
-// TestUninstallAfterRunEverything checks that Uninstall undoes Run everything.
-// Only the tools, the git identity and empty folders stay.
 func TestUninstallAfterRunEverything(t *testing.T) {
 	s, u, f := uninstallTest(t)
 	f.set("brew", fakeCmd{})
 	f.remove("gh")
 	fakeKeygen(t, f)
-	// One installer stands in for all of them.
-	// It installs a tool and records it, like a pinned installer.
 	installer := filepath.Join(t.TempDir(), "tool.sh")
 	writeTestFile(t, installer, `source "$ENVSETUP_ROOT/lib/common.sh"
 mkdir -p "$HOME/.local/bin"
@@ -80,13 +74,11 @@ envsetup::record_installed ohmyzsh
 		switch {
 		case p == s.Home+"/.gitconfig", strings.HasPrefix(p, s.Home+"/.local/bin"):
 		case after[p] == "dir" && !strings.HasPrefix(p, s.Data) && !strings.HasPrefix(p, s.State):
-			// Uninstall keeps empty folders that other programs share, such as ~/.local/share.
 		default:
 			t.Errorf("Uninstall left a change in %s", p)
 		}
 	}
 
-	// A second Uninstall changes nothing.
 	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -127,7 +119,6 @@ func TestUninstallNo(t *testing.T) {
 	}
 }
 
-// userFiles creates everything that Uninstall asks about.
 func userFiles(t *testing.T, s *Setup) {
 	t.Helper()
 	writeTestFile(t, s.Clone+"/config.sh", "# repo\n")
@@ -150,7 +141,6 @@ var keepQuestions = []string{
 	"Keep zsh as your login shell?",
 }
 
-// TestUninstallKeepsByDefault checks that each "Keep …?" question keeps the item on its default and on a cancel.
 func TestUninstallKeepsByDefault(t *testing.T) {
 	s, u, f := uninstallTest(t)
 	c := &confirmUI{fakeUI: u}
@@ -197,12 +187,10 @@ func TestUninstallKeepsByDefault(t *testing.T) {
 	}
 }
 
-// TestUninstallRemovesOnNo checks that a no to each "Keep …?" question removes the item.
 func TestUninstallRemovesOnNo(t *testing.T) {
 	s, u, f := uninstallTest(t)
 	f.set("chsh", fakeCmd{})
 	userFiles(t, s)
-	// A config.sh that links into the clone becomes a copy before the clone goes.
 	if err := os.Remove(s.UserConfig); err != nil {
 		t.Fatal(err)
 	}
@@ -260,13 +248,11 @@ func TestUninstallDryRun(t *testing.T) {
 			t.Errorf("UI log has no %q", want)
 		}
 	}
-	// The dry run only reads git settings.
 	want := []string{"git config --global --get-all include.path", "git config --global user.signingkey"}
 	if c := f.calls(); !slices.Equal(c, want) {
 		t.Errorf("the dry run ran %q, want %q", c, want)
 	}
 
-	// An empty shell.d gets its own line.
 	if err := os.Remove(s.ShellD + "/mine.sh"); err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +266,6 @@ func TestUninstallDryRun(t *testing.T) {
 	}
 }
 
-// TestUninstallFailures checks that a failed step shows its error, and the other steps still run.
 func TestUninstallFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string
@@ -350,7 +335,6 @@ func TestRmdir(t *testing.T) {
 	}
 }
 
-// TestUninstallKeepsUserFilesInState checks that the state folder stays when it holds a file of the user's own.
 func TestUninstallKeepsUserFilesInState(t *testing.T) {
 	s, u, _ := uninstallTest(t)
 	writeTestFile(t, s.State+"/profile", "home\n")

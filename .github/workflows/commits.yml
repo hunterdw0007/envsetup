@@ -1,9 +1,5 @@
 name: commits
 
-# The release job picks versions and writes release notes from commit messages.
-# See "Releases" in AGENTS.md.
-# So every commit in a PR must be a Conventional Commit.
-# The PR title must be one too, because it becomes the commit message after a squash merge.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -18,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the PR's commits and its base
+          fetch-depth: 0
 
       - uses: ./.github/actions/commitizen
 

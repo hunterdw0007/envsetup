@@ -6,11 +6,6 @@ import (
 	"strings"
 )
 
-// LinkShellConfig links the shell config (envsetup::link_shell_config).
-// It always links ~/.bashrc, so every bash gets the config.
-// It also links the login shell's startup file, so new terminals get the config.
-// It sets up zsh + oh-my-zsh only when ENVSETUP_SHELL=zsh opts in.
-// It also creates shell.d for the user's own shell files.
 func (s *Setup) LinkShellConfig() error {
 	if err := s.copyShell(); err != nil {
 		return err
@@ -42,9 +37,6 @@ func (s *Setup) LinkShellConfig() error {
 	return nil
 }
 
-// copyShell copies shell/ to ENVSETUP_DATA and records the release (envsetup::copy_shell).
-// New shells load that copy, not the clone, because install.sh deletes its download.
-// Each run replaces the copy.
 func (s *Setup) copyShell() error {
 	if s.DryRun {
 		s.Would("copy shell/ (" + s.Version + ") to " + s.Data + ", which new shells load")
@@ -56,7 +48,6 @@ func (s *Setup) copyShell() error {
 	if err := os.RemoveAll(s.Data + "/shell"); err != nil {
 		return err
 	}
-	// cp -R gives the same modes, links and errors as the bash version.
 	if err := s.Run("cp", "-R", s.Root+"/shell", s.Data+"/"); err != nil {
 		return err
 	}
@@ -67,10 +58,6 @@ func (s *Setup) copyShell() error {
 	return nil
 }
 
-// rcBlock returns the block that loads the copy of shell/init.sh, and its export line for ENVSETUP_ROOT.
-// The block sets ENVSETUP_STATE, so every shell uses the folder that setup used (see shell/state.sh).
-// Quote keeps a space, ", $ or ` in a path from breaking the startup file.
-// bash and zsh both read the output of printf %q.
 func rcBlock(data, state, home string) (block, root string) {
 	root = "export ENVSETUP_ROOT=" + Quote(data)
 	lines := []string{RCBegin, root,
@@ -80,7 +67,6 @@ func rcBlock(data, state, home string) (block, root string) {
 	return strings.Join(lines, "\n") + "\n", root
 }
 
-// rootLine returns the first line that starts with "export ENVSETUP_ROOT=", like grep -m 1.
 func rootLine(text string) (string, bool) {
 	for _, line := range splitLines(text) {
 		if strings.HasPrefix(line, "export ENVSETUP_ROOT=") {
@@ -90,7 +76,6 @@ func rootLine(text string) (string, bool) {
 	return "", false
 }
 
-// hasLine reports whether text has a line equal to line, like grep -qxF.
 func hasLine(text, line string) bool {
 	for _, l := range splitLines(text) {
 		if l == line {
@@ -100,9 +85,6 @@ func hasLine(text, line string) bool {
 	return false
 }
 
-// linkRC adds the block to a startup file, only once (envsetup::link_rc).
-// Older releases loaded shell/ from a checkout (~/envsetup).
-// linkRC rewrites such an old block in place.
 func (s *Setup) linkRC(file string) error {
 	block, root := rcBlock(s.Data, s.State, s.Home)
 	data, err := os.ReadFile(file)
@@ -141,8 +123,6 @@ func (s *Setup) linkRC(file string) error {
 	return nil
 }
 
-// oldRoot finds the checkout that an old block loaded, or "".
-// Running the block's own export line in bash undoes the quotes of printf %q.
 func (s *Setup) oldRoot(text string) string {
 	line, ok := rootLine(text)
 	if !ok {
@@ -157,10 +137,6 @@ func (s *Setup) oldRoot(text string) string {
 	return string(out)
 }
 
-// dropCheckout offers to delete the checkout that an old block loaded shell/ from (envsetup::drop_checkout).
-// Nothing needs that checkout any more.
-// It asks only once in each step.
-// The default answer keeps the checkout.
 func (s *Setup) dropCheckout(dir string) error {
 	if !isFile(dir+"/shell/init.sh") || dir == s.Data || dir == s.asked {
 		return nil
@@ -170,7 +146,6 @@ func (s *Setup) dropCheckout(dir string) error {
 		s.Say("New shells no longer load " + dir + ". You can delete it after setup ends. Keep it if you work on envsetup there.")
 		return nil
 	}
-	// A cancel (Esc or Ctrl-C) keeps the checkout, like the default answer.
 	if keep, cancelled := s.UI.Confirm("Keep "+dir+"? New shells and updates no longer use it.", false); keep || cancelled {
 		return nil
 	}

@@ -8,17 +8,6 @@ import (
 	"syscall"
 )
 
-// script answers like the fake gum in tests/gum.sh did.
-// It is a test adapter: it turns each call into the gum call that the last bash release made.
-// It reads the answers to choose from $SMOKE_CHOICES, one per line.
-// "ESC", or no answer left, cancels.
-// "SIGINT" or "SIGTERM" sends that signal to the process group, like Ctrl-C or a kill.
-// It reads the answers to confirm from $SMOKE_CONFIRMS.
-// Only "yes" accepts, "ESC" cancels, and no answer left declines.
-// $SMOKE_INPUT and $SMOKE_WRITE answer input and write.
-// It logs each call to $SMOKE_LOG as "gum <args>", the line that the fake gum wrote.
-// Print and Eprint show only the last argument, as the fake gum did.
-// So the tests can compare the bash version and this one line for line.
 type script struct{}
 
 func newScript() UI { return script{} }
@@ -32,7 +21,6 @@ func (script) log(args ...[]string) {
 	fmt.Fprintln(f, join(append([][]string{{"gum"}}, args...)...))
 }
 
-// pop removes the first line of the file and returns it.
 func pop(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -43,7 +31,6 @@ func pop(path string) string {
 	return first
 }
 
-// gumFlags holds the `gum style` flags that the bash version used for each kind of message.
 var gumFlags = map[Kind][]string{
 	Success: {"--foreground", "2"},
 	Warn:    {"--foreground", "3"},
@@ -56,7 +43,6 @@ var gumFlags = map[Kind][]string{
 	Welcome: {"--border", "normal", "--padding", "0 1"},
 }
 
-// style logs a `gum style` call and prints what the fake gum printed: its last argument.
 func (s script) style(w io.Writer, k Kind, lines []string) {
 	args := append(append([]string{"style"}, gumFlags[k]...), lines...)
 	s.log(args)
@@ -66,7 +52,6 @@ func (s script) style(w io.Writer, k Kind, lines []string) {
 func (s script) Print(k Kind, lines ...string)  { s.style(os.Stdout, k, lines) }
 func (s script) Eprint(k Kind, lines ...string) { s.style(os.Stderr, k, lines) }
 
-// gumLine is the line that the bash version passed to gum choose for an option: "<value>  <description>".
 func gumLine(o Option) string {
 	if o.Desc != "" {
 		return o.label() + "  " + o.Desc
@@ -88,18 +73,13 @@ func (s script) Choose(header string, options ...Option) (string, bool) {
 	if answer == "" || answer == "ESC" {
 		return "", false
 	}
-	// The fake gum's kill failed on an unknown signal, and then it printed the answer.
 	if sig, ok := map[string]syscall.Signal{"SIGINT": syscall.SIGINT, "SIGTERM": syscall.SIGTERM, "SIGHUP": syscall.SIGHUP}[answer]; ok {
 		_ = syscall.Kill(0, sig)
-		select {} // the signal handler ends the process
+		select {}
 	}
 	return pickValue(answer, options), true
 }
 
-// pickValue finds the option that an answer names, the way the bash version read gum's answer.
-// bash kept the first word of a line with a description (${choice%% *}).
-// It matched a menu item with a changing label by its start, such as "Select profile"*.
-// An answer that names no option comes back as it is, and the caller treats it as unknown.
 func pickValue(answer string, options []Option) string {
 	word, _, _ := strings.Cut(answer, " ")
 	for _, o := range options {
@@ -141,7 +121,7 @@ func (s script) Input(placeholder, header string) (string, bool) {
 	case set && v == "ESC":
 		return "", false
 	case set:
-		return strings.TrimRight(v, "\n"), true // $(gum input) dropped the trailing newlines
+		return strings.TrimRight(v, "\n"), true
 	case strings.Contains(strings.Join(args, " "), "@"):
 		return "smoke@example.com", true
 	default:
@@ -155,5 +135,5 @@ func (s script) Write(header string) (string, bool) {
 	if !set || v == "ESC" {
 		return "", false
 	}
-	return strings.TrimRight(v, "\n"), true // $(gum write) dropped the trailing newlines
+	return strings.TrimRight(v, "\n"), true
 }

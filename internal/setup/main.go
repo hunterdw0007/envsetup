@@ -18,8 +18,6 @@ import (
 //go:embed usage.txt
 var usage string
 
-// cleanup holds the folders that every exit deletes, like setup.sh's EXIT trap.
-// The signal handler reads it from another goroutine, so cleanupMu guards it.
 var (
 	cleanup   []string
 	cleanupMu sync.Mutex
@@ -31,13 +29,11 @@ func addCleanup(dir string) {
 	cleanup = append(cleanup, dir)
 }
 
-// osExit and executable are os.Exit and os.Executable, so a test can replace them.
 var (
 	osExit     = os.Exit
 	executable = os.Executable
 )
 
-// Exit deletes the temporary folders and ends envsetup with the code.
 func (s *Setup) Exit(code int) {
 	removeTemp()
 	osExit(code)
@@ -51,10 +47,7 @@ func removeTemp() {
 	}
 }
 
-// Main runs envsetup with its options and returns the exit code (setup.sh).
 func Main(args []string, version string) int {
-	// A signal (Ctrl-C, a closed terminal, kill) deletes the temporary folders too.
-	// Then envsetup ends by the same signal, so its parent sees 128+n, as with setup.sh.
 	sigs := make(chan os.Signal, 1)
 	done := make(chan struct{})
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -67,7 +60,6 @@ func Main(args []string, version string) int {
 		case <-done:
 		}
 	}()
-	// The handler stops when Main returns, so each call in a test leaks nothing.
 	defer func() {
 		signal.Stop(sigs)
 		close(done)
@@ -139,8 +131,6 @@ func Main(args []string, version string) int {
 		return 2
 	}
 
-	// This run's temporary folder.
-	// Installers run in their own processes and share it.
 	if s.Tmp, err = os.MkdirTemp("", "tmp."); err != nil {
 		fmt.Fprintln(os.Stderr, "envsetup:", err)
 		return 1
@@ -148,9 +138,6 @@ func Main(args []string, version string) int {
 	addCleanup(s.Tmp)
 
 	if s.DryRun {
-		// Profile choices and config edits go to a temporary copy.
-		// So the menu works as usual, and ~/.config/envsetup does not change.
-		// The copy follows links, so a dry-run edit never reaches the config repo.
 		s.StateDir = s.Tmp + "/state"
 		if err := os.Mkdir(s.StateDir, 0o777); err != nil {
 			fmt.Fprintln(os.Stderr, "envsetup:", err)
@@ -165,9 +152,7 @@ func Main(args []string, version string) int {
 		s.Note("Dry run: envsetup saves, installs and links nothing. Your choices and config edits last until you quit.")
 	}
 	if uninstall {
-		// Uninstall needs the config to know which shell envsetup set up for your profile.
 		s.LoadConfig(s.ReadState("profile", ""), s.ReadState("mode", "full"))
-		// A cancelled uninstall is not an error.
 		if err := s.Uninstall(); err != nil && !errors.Is(err, ErrCancelled) {
 			return 1
 		}
@@ -175,16 +160,13 @@ func Main(args []string, version string) int {
 	}
 	if editConfig {
 		s.Cfg = &Config{Profile: s.ReadState("profile", ""), Mode: s.ReadState("mode", "full")}
-		// Under set -e, a failed editor ended setup.sh with the editor's own code.
 		if err := s.EditConfig(); err != nil {
 			return stepCode(err)
 		}
 		return 0
 	}
-	// run_step keeps a failure here from stopping setup before the menu.
 	s.RunStep(s.SyncConfigRepo)
 	s.RunStep(s.MigrateConfig)
-	// --config runs after the sync, so the text goes to the end of the repo's config.sh.
 	if configFile != "" {
 		s.LoadConfig(s.ReadState("profile", ""), s.ReadState("mode", "full"))
 		if err := s.AddConfig(configFile); err != nil {
@@ -195,10 +177,6 @@ func Main(args []string, version string) int {
 	return 0
 }
 
-// root returns the folder with the files of this release: shell/, lib/, installers/ and so on.
-// setup.sh sets ENVSETUP_FILES to its clone.
-// Without it, the folder is the parent of the binary's folder, as in <clone>/bin/envsetup.
-// It never reads ENVSETUP_ROOT, because each shell exports that variable as the copy of shell/.
 func (s *Setup) root() (string, error) {
 	if dir := os.Getenv("ENVSETUP_FILES"); dir != "" {
 		return filepath.Abs(dir)
@@ -211,10 +189,6 @@ func (s *Setup) root() (string, error) {
 	return "", errors.New("run envsetup with setup.sh in its clone, or with install.sh")
 }
 
-// version prints the release, like envsetup::version.
-// A clone prints `git describe`, such as v1.2.0-3-gabc1234.
-// A built binary prints the release that it was built from.
-// Otherwise it prints the release that copy_shell recorded.
 func (s *Setup) version(built string) string {
 	if out, err := exec.Command("git", "-C", s.Root, "describe", "--tags", "--match", "v[0-9]*", "--always", "--dirty").Output(); err == nil {
 		return strings.TrimRight(string(out), "\n")
@@ -240,7 +214,6 @@ func readable(p string) bool {
 	return true
 }
 
-// copyTree copies a folder like `cp -rL src/. dst/`, and ignores errors like `2>/dev/null || true`.
 func copyTree(src, dst string) {
 	entries, err := os.ReadDir(src)
 	if err != nil {
@@ -248,7 +221,7 @@ func copyTree(src, dst string) {
 	}
 	for _, e := range entries {
 		from, to := filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())
-		fi, err := os.Stat(from) // follows links
+		fi, err := os.Stat(from)
 		if err != nil {
 			continue
 		}
@@ -264,10 +237,7 @@ func copyTree(src, dst string) {
 	}
 }
 
-// RunStep runs a menu action (envsetup::run_step).
-// A failure returns to the menu and does not end envsetup.
 func (s *Setup) RunStep(step func() error) {
-	// bash ran each step in a subshell, so each step started without the state of the last one.
 	s.asked = ""
 	err := step()
 	if err == nil {
@@ -276,14 +246,11 @@ func (s *Setup) RunStep(step func() error) {
 	var ee *exec.ExitError
 	var ce *ExitError
 	if !errors.Is(err, ErrFailed) && !errors.As(err, &ee) && !errors.As(err, &ce) {
-		// bash showed the error of a failed command itself, such as mkdir's.
 		fmt.Fprintln(os.Stderr, err)
 	}
 	s.Fail("That step didn't finish. The error is above. Fix it and run the step again.")
 }
 
-// stepCode is the exit code that a failed top-level step gave setup.sh under set -e.
-// A failed command gave its own code, and every other failure gave 1.
 func stepCode(err error) int {
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {

@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# This script tests .github/scripts/drop-eol-distros.sh.
-# It runs a copy of the script in a temporary git repo with a small tests/distros/run.sh.
-# The endoflife.date API is a folder of fixed JSON files, read through file:// URLs.
-# So the test uses no network.
 #
-#   tests/eol.sh
 #
-# The test needs git, curl and jq.
-set -uo pipefail # no -e, so one failed check does not stop the rest
+set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T=$(mktemp -d)
@@ -25,7 +19,6 @@ check() {
 	if "$@"; then pass "$desc"; else fail "$desc"; fi
 }
 
-# The fake API. Debian's eol is later than its support, so a check catches the wrong field.
 api=$T/api
 mkdir -p "$api/ubuntu" "$api/debian" "$api/opensuse"
 echo '{"eol":"2029-05-31","support":"2026-01-01"}' >"$api/ubuntu/24.04.json"
@@ -39,7 +32,6 @@ list() {
 		$'\t\topensuse/leap:15.6' "$@" $'\t)' 'fi'
 }
 
-# new_repo [extra run.sh line] makes a new repo in $T/repo.
 new_repo() {
 	rm -rf "$T/repo"
 	mkdir -p "$T/repo/.github/scripts" "$T/repo/tests/distros"
@@ -50,7 +42,6 @@ new_repo() {
 	git -C "$T/repo" add -A
 }
 
-# run <today> runs the script and saves its output, its stderr and its exit code.
 run() {
 	EOL_TODAY=$1 EOL_API=file://$api "$T/repo/.github/scripts/drop-eol-distros.sh" >"$T/out" 2>"$T/err"
 	rc=$?
@@ -61,7 +52,6 @@ lacks() { ! has "$@"; }
 
 echo "== Nothing is past its date"
 new_repo
-# debian:12's support ends on this day, so it still counts.
 run 2026-07-11
 check "the script succeeds" test "$rc" -eq 0
 check "run.sh is unchanged" unchanged
@@ -103,7 +93,6 @@ check "the script fails" test "$rc" -ne 0
 check "the error names the image" has "$T/err" "gentoo/stage3:latest has no row"
 
 echo "== The PR step keeps fixes that people pushed to the branch"
-# bump-pr.sh pushes to a local test remote, and a fake gh does nothing.
 new_repo
 cp "$root/.github/scripts/bump-pr.sh" "$T/repo/.github/scripts/"
 mkdir -p "$T/bin"
@@ -124,7 +113,6 @@ tip() { git -C "$T/origin.git" rev-parse -q --verify refs/heads/drop; }
 run 2026-07-12
 pr
 check "the first run pushes the branch" test -n "$(tip)"
-# A person pushes a fix to the branch.
 git -C "$T/repo" checkout -q -- tests/distros/run.sh
 git -C "$T/repo" checkout -q -B main "$base"
 git -C "$T/repo" fetch -q origin drop
@@ -133,7 +121,6 @@ echo "Tested on Debian 13." >"$T/repo/README.md"
 git -C "$T/repo" "${me[@]}" commit -qam "docs: fix"
 git -C "$T/repo" push -q origin HEAD:refs/heads/drop
 fixed=$(git -C "$T/repo" rev-parse HEAD)
-# Then run.sh changes on main.
 git -C "$T/repo" checkout -q main
 echo "# a change" >>"$T/repo/tests/distros/run.sh"
 git -C "$T/repo" "${me[@]}" commit -qam "test: change run.sh"
@@ -150,7 +137,6 @@ check "another drop rewrites the branch" test "$(git -C "$T/origin.git" log -1 -
 echo "== A lookup fails"
 new_repo
 mv "$api/opensuse/15.6.json" "$T/saved.json"
-# On this date, debian:12 and ubuntu:24.04 come before the failed lookup and are past their dates.
 run 2030-01-01
 mv "$T/saved.json" "$api/opensuse/15.6.json"
 check "the script fails" test "$rc" -ne 0

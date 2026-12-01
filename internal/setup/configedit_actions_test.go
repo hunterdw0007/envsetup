@@ -1,9 +1,5 @@
 package setup
 
-// This file tests the actions that change config.sh: EditConfig, PasteConfig, AddConfig,
-// MigrateConfig and SyncConfigRepo (issue #191).
-// Each action gets the four cases: dry run, first run, second run and uninstall.
-
 import (
 	"errors"
 	"os"
@@ -14,18 +10,14 @@ import (
 	"testing"
 )
 
-// cfgSetup returns a home Setup whose git runs for real.
-// load_config reads git/gitconfig with git, so SettingsOf and Load need it.
-// Every git call in these tests stays in a temporary folder.
 func cfgSetup(t *testing.T) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	s, u, f := newTestSetup(t, "home", "full")
 	f.passThrough("git")
-	f.remove("zsh") // only bash checks a pasted .sh file, unless a test sets zsh
+	f.remove("zsh")
 	return s, u, f
 }
 
-// cfgWrite writes a file and its folder.
 func cfgWrite(t *testing.T, file, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -36,7 +28,6 @@ func cfgWrite(t *testing.T, file, text string) {
 	}
 }
 
-// cfgRead returns a file's text, or "<missing>".
 func cfgRead(t *testing.T, file string) string {
 	t.Helper()
 	data, err := os.ReadFile(file)
@@ -48,7 +39,6 @@ func cfgRead(t *testing.T, file string) string {
 	return string(data)
 }
 
-// cfgScript writes an executable shell script and returns its path.
 func cfgScript(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "script")
@@ -58,15 +48,12 @@ func cfgScript(t *testing.T, body string) string {
 	return p
 }
 
-// cfgLogged reports whether the fake UI logged this exact line.
 func cfgLogged(u *fakeUI, line string) bool { return slices.Contains(u.log, line) }
 
-// cfgLoggedPrefix reports whether the fake UI logged a line that starts with prefix.
 func cfgLoggedPrefix(u *fakeUI, prefix string) bool {
 	return slices.ContainsFunc(u.log, func(l string) bool { return strings.HasPrefix(l, prefix) })
 }
 
-// cfgClearCalls forgets the calls so far, such as the git calls that build a test repo.
 func cfgClearCalls(t *testing.T, f *fakes) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(f.dir, "calls")); err != nil && !os.IsNotExist(err) {
@@ -74,7 +61,6 @@ func cfgClearCalls(t *testing.T, f *fakes) {
 	}
 }
 
-// cfgGit runs git through the pass-through fake, so it must be set.
 func cfgGit(t *testing.T, args ...string) {
 	t.Helper()
 	c := exec.Command("git", args...)
@@ -83,7 +69,6 @@ func cfgGit(t *testing.T, args ...string) {
 	}
 }
 
-// cfgUninstall runs Uninstall with yes to "Remove envsetup?" and the given answer to "Keep your own config?".
 func cfgUninstall(t *testing.T, s *Setup, u *fakeUI, keep string) {
 	t.Helper()
 	u.answer("yes", keep)
@@ -98,10 +83,8 @@ func cfgUninstall(t *testing.T, s *Setup, u *fakeUI, keep string) {
 func TestEditConfig(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	args := filepath.Join(t.TempDir(), "args")
-	// The editor logs its arguments and adds a package, as a user would.
 	t.Setenv("EDITOR", cfgScript(t, `echo "$@" >"`+args+`"; echo 'ENVSETUP_PACKAGES+=(smoke-pkg)' >>"$2"`)+" --wait")
 
-	// First run: no config.sh, so the action copies config.example.sh and opens the copy.
 	if err := s.EditConfig(); err != nil {
 		t.Fatalf("EditConfig: %v\n%s", err, strings.Join(u.log, "\n"))
 	}
@@ -116,7 +99,6 @@ func TestEditConfig(t *testing.T) {
 		t.Errorf("EditConfig did not show the change:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// Second run: an editor that changes nothing changes nothing.
 	before := cfgRead(t, s.UserConfig)
 	t.Setenv("EDITOR", "true")
 	u.log = nil
@@ -127,7 +109,6 @@ func TestEditConfig(t *testing.T) {
 		t.Errorf("a second run changed config.sh or said so:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// Uninstall: yes keeps config.sh.
 	cfgUninstall(t, s, u, "yes")
 	if cfgRead(t, s.UserConfig) != before {
 		t.Error("Uninstall with Keep: yes changed config.sh")
@@ -140,15 +121,13 @@ func TestEditConfigUninstallNoDeletes(t *testing.T) {
 	if err := s.EditConfig(); err != nil {
 		t.Fatal(err)
 	}
-	f.set("git", fakeCmd{Code: 1}) // no include in ~/.gitconfig
+	f.set("git", fakeCmd{Code: 1})
 	cfgUninstall(t, s, u, "no")
 	if got := cfgRead(t, s.UserConfig); got != "<missing>" {
 		t.Errorf("Uninstall with Keep: no left config.sh: %q", got)
 	}
 }
 
-// main.go points UserConfig at a copy of the state folder in a dry run.
-// EditConfig then edits only that copy.
 func TestEditConfigDryRunEditsACopy(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	cfgWrite(t, s.UserConfig, "ENVSETUP_SHELL=bash\n")
@@ -200,7 +179,7 @@ func TestEditConfigWithoutEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.remove("nano")
-	f.cmds["nano"] = fakeCmd{} // the call above was expected, so the cleanup passes
+	f.cmds["nano"] = fakeCmd{}
 	if err := s.EditConfig(); err != nil {
 		t.Fatal(err)
 	}
@@ -216,8 +195,6 @@ func TestEditConfigWithoutEditor(t *testing.T) {
 	}
 }
 
-// A config.sh that links into a config repo gets a warning, and the edit goes into the repo.
-// A link to a file that is gone becomes a new config.sh, so the edit never writes into the clone.
 func TestEditConfigLinks(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	repoFile := s.Clone + "/config.sh"
@@ -271,11 +248,10 @@ func TestEditorArgs(t *testing.T) {
 
 func TestAddConfig(t *testing.T) {
 	s, u, _ := cfgSetup(t)
-	cfgWrite(t, s.UserConfig, "ENVSETUP_SHELL=bash") // no newline at the end
+	cfgWrite(t, s.UserConfig, "ENVSETUP_SHELL=bash")
 	add := filepath.Join(t.TempDir(), "add.sh")
 	cfgWrite(t, add, "ENVSETUP_PACKAGES+=(smoke-pkg)\r\n")
 
-	// Dry run: checks the syntax, describes the change and writes nothing.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.AddConfig(add); err != nil {
@@ -288,7 +264,6 @@ func TestAddConfig(t *testing.T) {
 		t.Errorf("the dry run did not describe the change:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// First run: adds the text on a new line, without the \r.
 	s.DryRun = false
 	u.log = nil
 	if err := s.AddConfig(add); err != nil {
@@ -302,7 +277,6 @@ func TestAddConfig(t *testing.T) {
 		t.Errorf("no success or change:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// Second run: empty text saves nothing more.
 	cfgWrite(t, add, " \n\t\n")
 	u.log = nil
 	if err := s.AddConfig(add); err != nil {
@@ -312,7 +286,6 @@ func TestAddConfig(t *testing.T) {
 		t.Errorf("empty text changed config.sh:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// Uninstall: no deletes config.sh.
 	cfgUninstall(t, s, u, "no")
 	if cfgRead(t, s.UserConfig) != "<missing>" {
 		t.Error("Uninstall with Keep: no left config.sh")
@@ -323,12 +296,10 @@ func TestAddConfig(t *testing.T) {
 	}
 }
 
-// Each bad text saves nothing and shows why.
 func TestAddConfigSavesNothing(t *testing.T) {
 	for _, tc := range []struct{ name, config, text, msg string }{
 		{"syntax error in the text", "x=1\n", "if true\n", "fail: The text has an error, so envsetup saved nothing:"},
 		{"syntax error in config.sh", "if true\n", "y=2\n", "fail: config.sh already has an error, so envsetup saved nothing."},
-		// Each part is fine alone, but the line continuation joins them.
 		{"syntax error together", "echo \\\n", "(echo)\n", "fail: config.sh with the text at its end has an error, so envsetup saved nothing:"},
 		{"exit in the text", "x=1\n", "exit 0\n", "fail: config.sh with the text would stop before its end, for example at an exit."},
 	} {
@@ -350,7 +321,6 @@ func TestAddConfigSavesNothing(t *testing.T) {
 	}
 }
 
-// The text goes through a link into the config repo and keeps the file's mode.
 func TestAddConfigThroughLink(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	repoFile := s.Clone + "/config.sh"
@@ -386,7 +356,6 @@ func TestWriteThrough(t *testing.T) {
 	if err := writeThrough(dir, "a\n"); err == nil {
 		t.Error("writeThrough to a folder returned no error")
 	}
-	// Linux's /dev/full opens, but every write fails, as on a full disk.
 	if err := writeThrough("/dev/full", "a\n"); err == nil {
 		t.Error("writeThrough to /dev/full returned no error")
 	}
@@ -401,7 +370,6 @@ func TestPasteConfigSettings(t *testing.T) {
 	if got := cfgRead(t, s.UserConfig); got != "ENVSETUP_SHELL=zsh\n" {
 		t.Errorf("config.sh = %q", got)
 	}
-	// A cancel at either question saves nothing.
 	u.answer(cancel, "x=1", cancel)
 	for range 2 {
 		if err := s.PasteConfig(); err != nil {
@@ -417,7 +385,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	file := s.ShellD + "/mine.sh"
 
-	// Dry run: checks the syntax only, describes the save and writes nothing.
 	s.DryRun = true
 	before := snapshotHome(t)
 	u.answer("alias ll='ls -l'\r\n", "shell", "mine")
@@ -431,7 +398,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 		t.Errorf("the dry run did not describe the save:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// First run: saves the file, with .sh added to the name.
 	s.DryRun = false
 	u.answer("alias ll='ls -l'\r\n", "shell", "mine")
 	if err := s.PasteConfig(); err != nil {
@@ -441,7 +407,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 		t.Errorf("%s = %q", file, got)
 	}
 
-	// Second run: the same name asks to replace, and no keeps the old file.
 	u.answer("alias ll='ls -la'", "shell", "mine.sh", "no")
 	if err := s.PasteConfig(); err != nil {
 		t.Fatal(err)
@@ -449,7 +414,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 	if got := cfgRead(t, file); got != "alias ll='ls -l'\n" || !cfgLogged(u, "plain: envsetup kept the old mine.sh and saved nothing.") {
 		t.Errorf("no to Replace changed the file: %q", got)
 	}
-	// A dry run only says that it would ask.
 	s.DryRun = true
 	u.answer("alias ll='ls -la'", "shell", "mine.sh")
 	if err := s.PasteConfig(); err != nil {
@@ -459,7 +423,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 		t.Errorf("the dry run did not describe the question:\n%s", strings.Join(u.log, "\n"))
 	}
 	s.DryRun = false
-	// Yes replaces a link with a file, and the link's target stays.
 	target := filepath.Join(t.TempDir(), "target.sh")
 	cfgWrite(t, target, "# target\n")
 	if err := os.Remove(file); err != nil {
@@ -476,8 +439,7 @@ func TestPasteConfigShellFile(t *testing.T) {
 		t.Errorf("yes to Replace: file %q, target %q", cfgRead(t, file), cfgRead(t, target))
 	}
 
-	// Uninstall: yes keeps shell.d.
-	u.answer("yes", "yes", "yes") // remove; keep config.sh; keep shell.d
+	u.answer("yes", "yes", "yes")
 	cfgWrite(t, s.UserConfig, "x=1\n")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -487,7 +449,6 @@ func TestPasteConfigShellFile(t *testing.T) {
 	}
 }
 
-// Each bad paste saves nothing in shell.d.
 func TestPasteConfigShellFileSavesNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -518,7 +479,6 @@ func TestPasteConfigShellFileSavesNothing(t *testing.T) {
 	}
 }
 
-// zsh checks each file that it loads: .sh and .zsh, not .bash.
 func TestPasteConfigShellFileZsh(t *testing.T) {
 	s, u, f := cfgSetup(t)
 	f.set("zsh", fakeCmd{Out: "envsetup-ok\n"})
@@ -541,9 +501,8 @@ func TestPasteConfigShellFileZsh(t *testing.T) {
 		t.Error("the files were not saved")
 	}
 
-	// Without zsh, a .zsh file cannot be checked, but it is saved.
 	f.remove("zsh")
-	f.cmds["zsh"] = fakeCmd{} // the calls above were expected, so the cleanup passes
+	f.cmds["zsh"] = fakeCmd{}
 	u.answer("y=1", "shell", "c.zsh")
 	if err := s.PasteConfig(); err != nil {
 		t.Fatal(err)
@@ -553,7 +512,6 @@ func TestPasteConfigShellFileZsh(t *testing.T) {
 	}
 }
 
-// cfgRenamedRoot returns a copy of the repo's root whose lib/config.sh has these ENVSETUP_RENAMED items.
 func cfgRenamedRoot(t *testing.T, root string, items ...string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -586,14 +544,12 @@ func TestMigrateConfig(t *testing.T) {
 		t.Fatalf("renamed = %q, %v; want %q", got, err, items)
 	}
 
-	// No config.sh: nothing to ask.
 	if err := s.MigrateConfig(); err != nil || len(u.log) > 0 {
 		t.Fatalf("MigrateConfig without config.sh: %v, %q", err, u.log)
 	}
 	text := "ENVSETUP_OLD_A=1\nENVSETUP_OLD_B+=(x) # ENVSETUP_OLD_AB stays\n"
 	cfgWrite(t, s.UserConfig, text)
 
-	// Dry run: describes the question with the real file and changes nothing.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.MigrateConfig(); err != nil {
@@ -608,7 +564,6 @@ func TestMigrateConfig(t *testing.T) {
 	}
 	s.DryRun = false
 
-	// No keeps the old names.
 	u.answer("no")
 	if err := s.MigrateConfig(); err != nil {
 		t.Fatal(err)
@@ -617,7 +572,6 @@ func TestMigrateConfig(t *testing.T) {
 		t.Errorf("no changed config.sh:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// First run: yes renames each item.
 	u.answer("yes")
 	if err := s.MigrateConfig(); err != nil {
 		t.Fatal(err)
@@ -630,20 +584,17 @@ func TestMigrateConfig(t *testing.T) {
 		t.Errorf("no success message:\n%s", strings.Join(u.log, "\n"))
 	}
 
-	// Second run: no old name is left, so it asks nothing.
 	n := len(u.log)
 	if err := s.MigrateConfig(); err != nil || len(u.log) != n {
 		t.Errorf("a second run: %v, %q", err, u.log[n:])
 	}
 
-	// Uninstall: yes keeps config.sh.
 	cfgUninstall(t, s, u, "yes")
 	if cfgRead(t, s.UserConfig) != want {
 		t.Error("Uninstall with Keep: yes changed config.sh")
 	}
 }
 
-// The rename goes through a link into the config repo, with a warning.
 func TestMigrateConfigThroughLink(t *testing.T) {
 	s, u, _ := cfgSetup(t)
 	s.Root = cfgRenamedRoot(t, s.Root, "ENVSETUP_OLD_A=ENVSETUP_NEW_A")
@@ -664,13 +615,12 @@ func TestMigrateConfigThroughLink(t *testing.T) {
 func TestMigrateConfigErrors(t *testing.T) {
 	s, _, _ := cfgSetup(t)
 	cfgWrite(t, s.UserConfig, "x=1\n")
-	s.Root = t.TempDir() // no lib/config.sh
+	s.Root = t.TempDir()
 	if err := s.MigrateConfig(); err == nil {
 		t.Error("MigrateConfig without lib/config.sh returned no error")
 	}
 }
 
-// cfgRepo creates a git repo with these files and returns its path.
 func cfgRepo(t *testing.T, f *fakes, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -688,7 +638,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	s, u, f := cfgSetup(t)
 	link := s.State + "/config.sh"
 
-	// Without ENVSETUP_CONFIG_REPO and without a clone, it does nothing.
 	if err := s.SyncConfigRepo(); err != nil || len(u.log) > 0 || len(f.calls()) > 0 {
 		t.Fatalf("SyncConfigRepo without a repo: %v, %q, %q", err, u.log, f.calls())
 	}
@@ -696,7 +645,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	src := cfgRepo(t, f, map[string]string{"config.sh": "ENVSETUP_SHELL=zsh\n"})
 	t.Setenv("ENVSETUP_CONFIG_REPO", src)
 
-	// Dry run: describes the clone and the link, and runs nothing.
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.SyncConfigRepo(); err != nil {
@@ -713,7 +661,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	}
 	s.DryRun = false
 
-	// First run: clones and links.
 	if err := s.SyncConfigRepo(); err != nil {
 		t.Fatal(err)
 	}
@@ -724,7 +671,6 @@ func TestSyncConfigRepo(t *testing.T) {
 		t.Errorf("calls = %q, want one git clone", c)
 	}
 
-	// Second run: asks to pull, and pulls on yes.
 	cfgWrite(t, src+"/config.sh", "ENVSETUP_SHELL=bash\n")
 	cfgGit(t, "-C", src, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "bash")
 	u.answer("yes")
@@ -734,7 +680,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	if cfgRead(t, link) != "ENVSETUP_SHELL=bash\n" {
 		t.Errorf("the pull did not update config.sh: %q", cfgRead(t, link))
 	}
-	// No pulls nothing.
 	cfgClearCalls(t, f)
 	u.answer("no")
 	if err := s.SyncConfigRepo(); err != nil {
@@ -743,7 +688,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	if slices.ContainsFunc(f.calls(), func(c string) bool { return strings.Contains(c, " pull ") }) {
 		t.Errorf("no still pulled: %q", f.calls())
 	}
-	// A dry run only says that it would ask.
 	s.DryRun = true
 	if err := s.SyncConfigRepo(); err != nil {
 		t.Fatal(err)
@@ -753,8 +697,7 @@ func TestSyncConfigRepo(t *testing.T) {
 	}
 	s.DryRun = false
 
-	// A failed pull shows a warning.
-	cfgWrite(t, s.Clone+"/config.sh", "edited\n") // an edit in the clone blocks the pull
+	cfgWrite(t, s.Clone+"/config.sh", "edited\n")
 	cfgWrite(t, src+"/config.sh", "ENVSETUP_SHELL=zsh\n")
 	cfgGit(t, "-C", src, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "zsh")
 	u.answer("yes")
@@ -766,7 +709,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	}
 	cfgGit(t, "-C", s.Clone, "checkout", "-q", "config.sh")
 
-	// Another ENVSETUP_CONFIG_REPO gets a warning, and the clone stays in use.
 	t.Setenv("ENVSETUP_CONFIG_REPO", "/elsewhere")
 	u.answer("no")
 	if err := s.SyncConfigRepo(); err != nil {
@@ -785,7 +727,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	}
 	t.Setenv("ENVSETUP_CONFIG_REPO", "")
 
-	// A missing link is linked again.
 	if err := os.Remove(link); err != nil {
 		t.Fatal(err)
 	}
@@ -797,7 +738,6 @@ func TestSyncConfigRepo(t *testing.T) {
 		t.Errorf("the link was not made again: %q", readlink(link))
 	}
 
-	// Uninstall: no to the clone copies config.sh out of it, then yes keeps the copy.
 	u.answer("yes", "no", "yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatalf("Uninstall: %v\n%s", err, strings.Join(u.log, "\n"))
@@ -807,8 +747,6 @@ func TestSyncConfigRepo(t *testing.T) {
 	}
 }
 
-// A config.sh of the user's own: yes keeps it, no moves it to config.sh.bak, unless that exists.
-// A kept config.sh also stops later runs from asking to pull.
 func TestSyncConfigRepoOwnConfig(t *testing.T) {
 	for _, tc := range []struct {
 		name, answer string
@@ -848,8 +786,6 @@ func TestSyncConfigRepoOwnConfig(t *testing.T) {
 			if tc.bak && !cfgLogged(u, "warn: "+link+".bak already exists, so envsetup keeps "+link+" as it is.") {
 				t.Errorf("no warning about config.sh.bak:\n%s", strings.Join(u.log, "\n"))
 			}
-			// The next run neither asks nor pulls: it only reads the clone's origin.
-			// A question would fail the test, because no answer is left.
 			cfgClearCalls(t, f)
 			want := []string{"git -C " + s.Clone + " remote get-url origin"}
 			if err := s.SyncConfigRepo(); err != nil || !slices.Equal(f.calls(), want) {
@@ -871,7 +807,6 @@ func TestSyncConfigRepoFailures(t *testing.T) {
 		t.Errorf("a failed clone: %q\n%s", f.calls(), strings.Join(u.log, "\n"))
 	}
 
-	// A repo without config.sh links nothing.
 	f.passThrough("git")
 	src := cfgRepo(t, f, map[string]string{"README": "x\n"})
 	t.Setenv("ENVSETUP_CONFIG_REPO", src)

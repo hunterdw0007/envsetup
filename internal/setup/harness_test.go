@@ -1,9 +1,5 @@
 package setup
 
-// This file holds shared helpers that run actions in go test.
-// newTestSetup builds a Setup with a fake UI and fake commands.
-// snapshotHome lists everything under HOME, so a test can prove that a dry run wrote nothing.
-
 import (
 	"crypto/sha256"
 	"encoding/json"
@@ -20,8 +16,6 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// TestMain runs the test binary as a fake command when a fake's link starts it.
-// Otherwise it runs the tests.
 func TestMain(m *testing.M) {
 	if bin := os.Getenv("ENVSETUP_FAKE_BIN"); bin != "" {
 		name := filepath.Base(os.Args[0])
@@ -32,14 +26,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// runFake logs the call and answers with the output and exit code that the test set.
 func runFake(dir, name string, args []string) int {
 	f, err := os.OpenFile(filepath.Join(dir, "calls"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fake:", err)
 		return 127
 	}
-	// One JSON array for each call keeps an argument with a newline in one call.
 	line, _ := json.Marshal(append([]string{name}, args...))
 	fmt.Fprintf(f, "%s\n", line)
 	f.Close()
@@ -60,9 +52,6 @@ func runFake(dir, name string, args []string) int {
 	return c.Code
 }
 
-// guarded lists the commands that reach the network, root or the system.
-// Each one is a fake on PATH, and the real one is never on PATH.
-// A call to a guarded command that the test did not set fails the test.
 var guarded = []string{
 	"apt-get", "apt", "dnf", "yum", "zypper", "pacman", "apk", "brew", "nix-env", "rpm",
 	"dpkg", "snap", "flatpak", "docker",
@@ -70,26 +59,21 @@ var guarded = []string{
 	"curl", "wget", "git", "gh", "ssh-keygen", "ssh", "zsh", "gpg",
 }
 
-// fakeCmd is what a fake command prints to stdout and the exit code it returns.
-// With Real set, the fake logs the call and then runs that program instead.
 type fakeCmd struct {
 	Out  string
 	Code int
 	Real string
 }
 
-// fakes holds the fake commands of one test.
 type fakes struct {
 	t    *testing.T
-	dir  string // holds calls and fakes.json
-	bin  string // the fakes, first on PATH
-	real string // links to the real commands, except the guarded ones
-	path string // PATH before the fakes
+	dir  string
+	bin  string
+	real string
+	path string
 	cmds map[string]fakeCmd
 }
 
-// fakeCommands sets PATH to the fakes, then the real commands without the guarded ones.
-// The test ends with an error if anything called a guarded command that the test did not set.
 func fakeCommands(t *testing.T) *fakes {
 	t.Helper()
 	dir := t.TempDir()
@@ -102,7 +86,7 @@ func fakeCommands(t *testing.T) *fakes {
 	}
 	f.save()
 	t.Setenv("ENVSETUP_FAKE_BIN", f.bin)
-	t.Setenv("GORACE", "atexit_sleep_ms=0") // a race-built fake otherwise sleeps 1s when it exits
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	t.Setenv("PATH", f.bin+":"+f.real)
 	t.Cleanup(func() {
 		if u := f.unexpected(); len(u) > 0 {
@@ -112,11 +96,6 @@ func fakeCommands(t *testing.T) *fakes {
 	return f
 }
 
-// realDirs maps a PATH to a folder of links to its commands, except the guarded ones.
-// The folder takes thousands of links, so all test runs share one for each PATH.
-// Its name comes from PATH, the guarded list and the change time of each PATH folder.
-// So a new tool on PATH gives a new folder, and a test that panics leaks nothing.
-// Tests never run in parallel here, because they use t.Setenv.
 var realDirs = map[string]string{}
 
 func realDir(t *testing.T, path string) string {
@@ -132,7 +111,6 @@ func realDir(t *testing.T, path string) string {
 	}
 	dir := filepath.Join(os.TempDir(), fmt.Sprintf("envsetup-real-%x", sha256.Sum256([]byte(key)))[:len("envsetup-real-")+16])
 	if !isDir(dir) {
-		// Build the folder under another name, then rename it, so no run sees half a folder.
 		tmp, err := os.MkdirTemp("", "envsetup-real-new.")
 		if err != nil {
 			t.Fatal(err)
@@ -140,15 +118,13 @@ func realDir(t *testing.T, path string) string {
 		for _, d := range filepath.SplitList(path) {
 			entries, _ := os.ReadDir(d)
 			for _, e := range entries {
-				// Like a PATH lookup, this skips a file that is not executable, such as uv's ~/.local/bin/env.
 				if fi, err := os.Stat(filepath.Join(d, e.Name())); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 && !slices.Contains(guarded, e.Name()) {
-					// The first folder on PATH wins, so a later link of the same name fails, as it should.
 					_ = os.Symlink(filepath.Join(d, e.Name()), filepath.Join(tmp, e.Name()))
 				}
 			}
 		}
 		if err := os.Rename(tmp, dir); err != nil {
-			os.RemoveAll(tmp) // another run made the folder first
+			os.RemoveAll(tmp)
 			if !isDir(dir) {
 				t.Fatal(err)
 			}
@@ -180,8 +156,6 @@ func (f *fakes) save() {
 	}
 }
 
-// set makes name a fake that the test expects, with this output and exit code.
-// name may be any command, also one that is not guarded.
 func (f *fakes) set(name string, c fakeCmd) {
 	f.t.Helper()
 	f.cmds[name] = c
@@ -189,8 +163,6 @@ func (f *fakes) set(name string, c fakeCmd) {
 	f.save()
 }
 
-// passThrough makes name a fake that logs each call and runs the real command.
-// Use it only for a call that stays on this machine, such as git config.
 func (f *fakes) passThrough(name string) {
 	f.t.Helper()
 	for _, d := range filepath.SplitList(f.path) {
@@ -203,7 +175,6 @@ func (f *fakes) passThrough(name string) {
 	f.t.Fatalf("no real %s on PATH", name)
 }
 
-// remove takes name off PATH, so HasCmd(name) is false.
 func (f *fakes) remove(name string) {
 	f.t.Helper()
 	delete(f.cmds, name)
@@ -214,7 +185,6 @@ func (f *fakes) remove(name string) {
 	if _, err := os.Lstat(filepath.Join(f.real, name)); err != nil {
 		return
 	}
-	// The shared folder stays the same, so the test first gets its own copy of it.
 	if own := filepath.Join(f.dir, "real"); f.real != own {
 		if err := os.Mkdir(own, 0o755); err != nil {
 			f.t.Fatal(err)
@@ -233,7 +203,6 @@ func (f *fakes) remove(name string) {
 	}
 }
 
-// rawCalls returns each call to a fake, in order, as its name and arguments.
 func (f *fakes) rawCalls() [][]string {
 	f.t.Helper()
 	data, _ := os.ReadFile(filepath.Join(f.dir, "calls"))
@@ -251,7 +220,6 @@ func (f *fakes) rawCalls() [][]string {
 	return calls
 }
 
-// calls returns each call to a fake, in order, as "<name> <args...>".
 func (f *fakes) calls() []string {
 	var out []string
 	for _, c := range f.rawCalls() {
@@ -260,7 +228,6 @@ func (f *fakes) calls() []string {
 	return out
 }
 
-// unexpected returns the calls to fakes that the test did not set, as calls does.
 func (f *fakes) unexpected() []string {
 	var out []string
 	for _, c := range f.rawCalls() {
@@ -271,23 +238,17 @@ func (f *fakes) unexpected() []string {
 	return out
 }
 
-// cancel is an answer that cancels a question, like Esc.
 const cancel = "<cancel>"
 
-// kindNames names each Kind in fakeUI.log, such as "note" in "note:   would ...".
 var kindNames = map[ui.Kind]string{
 	ui.Plain: "plain", ui.Success: "success", ui.Warn: "warn", ui.Fail: "fail", ui.Note: "note",
 	ui.Ask: "ask", ui.Step: "step", ui.Heading: "heading", ui.Title: "title", ui.Welcome: "welcome",
 }
 
-// fakeUI answers each question from a list and logs every call.
-// A question with no answer left fails the test.
-// Answers that are left at the end of the test fail it too.
 type fakeUI struct {
 	t       *testing.T
 	answers []string
-	// log holds one line for each message line and each question, such as "note:   would ...".
-	log []string
+	log     []string
 }
 
 func newFakeUI(t *testing.T) *fakeUI {
@@ -300,9 +261,6 @@ func newFakeUI(t *testing.T) *fakeUI {
 	return u
 }
 
-// answer adds answers.
-// Choose takes an option's Value, Confirm takes "yes" or "no", and Input and Write take the text.
-// cancel cancels any question.
 func (u *fakeUI) answer(answers ...string) { u.answers = append(u.answers, answers...) }
 
 func (u *fakeUI) next(call string) string {
@@ -363,8 +321,6 @@ func (u *fakeUI) Write(header string) (string, bool) {
 	return a, a != cancel
 }
 
-// newTestSetup returns a Setup for the profile and mode, in a sandbox, with a fake UI and fake commands.
-// Root is this repo, and Tmp is a new temporary folder.
 func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	sandbox(t)
@@ -373,8 +329,6 @@ func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) 
 	u := newFakeUI(t)
 	s := &Setup{UI: u, Root: os.Getenv("ENVSETUP_FILES"), Tmp: t.TempDir(), Version: "v0.0.0-test"}
 	s.paths()
-	// lib/config.sh reads git/gitconfig with git, so the load runs the real git.
-	// Then git is a fake that the test did not set again, because git can reach the network.
 	f.passThrough("git")
 	cfg, err := s.Load(profile, mode, s.UserConfig, true)
 	if err != nil {
@@ -389,8 +343,6 @@ func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) 
 	return s, u, f
 }
 
-// snapshotHome maps each path under HOME to its content.
-// A folder maps to "dir", and a link maps to "-> <target>".
 func snapshotHome(t *testing.T) map[string]string {
 	t.Helper()
 	home := os.Getenv("HOME")
@@ -419,7 +371,6 @@ func snapshotHome(t *testing.T) map[string]string {
 	return snap
 }
 
-// diffSnapshots returns the paths that two snapshots of HOME do not share or that changed, in order.
 func diffSnapshots(before, after map[string]string) []string {
 	var d []string
 	for p, v := range before {
@@ -436,8 +387,6 @@ func diffSnapshots(before, after map[string]string) []string {
 	return d
 }
 
-// realGit makes git a fake that runs the real git, for a test of git settings.
-// git then reads and writes only the sandbox's ~/.gitconfig, and no system config.
 func (f *fakes) realGit() {
 	f.t.Helper()
 	f.t.Setenv("GIT_CONFIG_GLOBAL", os.Getenv("HOME")+"/.gitconfig")
@@ -445,7 +394,6 @@ func (f *fakes) realGit() {
 	f.passThrough("git")
 }
 
-// writeTestFile writes a file and its folders.
 func writeTestFile(t *testing.T, file, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -456,7 +404,6 @@ func writeTestFile(t *testing.T, file, text string) {
 	}
 }
 
-// readTestFile returns the text of a file that must exist.
 func readTestFile(t *testing.T, file string) string {
 	t.Helper()
 	data, err := os.ReadFile(file)
@@ -466,7 +413,6 @@ func readTestFile(t *testing.T, file string) string {
 	return string(data)
 }
 
-// checkUILog compares the fake UI's log with want, line for line.
 func checkUILog(t *testing.T, got, want []string) {
 	t.Helper()
 	if !slices.Equal(got, want) {
@@ -474,7 +420,6 @@ func checkUILog(t *testing.T, got, want []string) {
 	}
 }
 
-// fakeScript makes name a fake that logs each call and then runs the shell script text.
 func fakeScript(t *testing.T, f *fakes, name, text string) {
 	t.Helper()
 	script := filepath.Join(t.TempDir(), name)
@@ -485,15 +430,11 @@ func fakeScript(t *testing.T, f *fakes, name, text string) {
 	f.set(name, fakeCmd{Real: script})
 }
 
-// fakeKeygen makes ssh-keygen a fake that writes a key, like the real one.
-// envsetup calls it with -t ed25519 -C <comment> -f <key>.
 func fakeKeygen(t *testing.T, f *fakes) {
 	t.Helper()
 	fakeScript(t, f, "ssh-keygen", "echo private >\"$6\"\necho \"ssh-ed25519 AAAA $4\" >\"$6.pub\"\n")
 }
 
-// failingGit makes git exit with code when its arguments contain part.
-// Every other call runs the real git, so call it after realGit.
 func failingGit(t *testing.T, f *fakes, part string, code int) {
 	t.Helper()
 	fakeScript(t, f, "git", "case \"$*\" in *'"+part+"'*) exit "+strconv.Itoa(code)+";; esac\nexec '"+f.cmds["git"].Real+"' \"$@\"\n")
@@ -508,7 +449,7 @@ func TestFakeCommands(t *testing.T) {
 	if out != "hello" || exitCode(err) != 3 {
 		t.Errorf("curl = %q, %v; want hello, exit 3", out, err)
 	}
-	f.set("echo", fakeCmd{}) // a command that is not guarded
+	f.set("echo", fakeCmd{})
 	if out, _ := s.Output("echo", "real"); out != "" {
 		t.Errorf("fake echo printed %q", out)
 	}
@@ -522,7 +463,6 @@ func TestFakeCommands(t *testing.T) {
 	if got := f.unexpected(); !slices.Equal(got, []string{"sudo true"}) {
 		t.Errorf("unexpected = %q, want the sudo call", got)
 	}
-	// An argument with a newline or only spaces stays in its call (review finding).
 	f.set("gh", fakeCmd{})
 	if err := s.Quiet("gh", "a\n  \nb", " "); err != nil {
 		t.Fatal(err)
@@ -530,7 +470,7 @@ func TestFakeCommands(t *testing.T) {
 	if got := f.rawCalls(); len(got) != 4 || !slices.Equal(got[3], []string{"gh", "a\n  \nb", " "}) {
 		t.Errorf("rawCalls = %q, want the gh call with its 2 arguments last", got)
 	}
-	f.cmds["sudo"] = fakeCmd{} // the call above was on purpose, so the cleanup passes
+	f.cmds["sudo"] = fakeCmd{}
 	if !HasCmd("bash") || !HasCmd("zsh") {
 		t.Error("PATH lost a real command or a fake")
 	}
@@ -587,7 +527,6 @@ func TestSnapshotHome(t *testing.T) {
 	}
 }
 
-// TestSetUpZshDryRun shows how to use the helpers: a dry run of an action.
 func TestSetUpZshDryRun(t *testing.T) {
 	s, u, f := newTestSetup(t, "home", "full")
 	s.DryRun = true

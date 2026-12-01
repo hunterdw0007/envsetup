@@ -11,17 +11,6 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// This file holds the actions that change config.sh, from lib/config.sh of the bash version.
-
-// SyncConfigRepo gets config.sh from the user's own git repo (envsetup::sync_config_repo).
-// The first run clones ENVSETUP_CONFIG_REPO into the clone folder.
-// Setting ENVSETUP_CONFIG_REPO is the user's choice to clone.
-// Later runs ask before they pull the clone.
-// They do not need ENVSETUP_CONFIG_REPO.
-// Then config.sh becomes a symlink to the config.sh in the clone.
-// It asks before it replaces a config.sh of the user's own, and moves that file to config.sh.bak first.
-// If the user keeps their own config.sh, later runs neither ask nor pull.
-// A failed clone or pull shows a warning, and the menu still opens.
 func (s *Setup) SyncConfigRepo() error {
 	url := configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO"))
 	repo, link := s.Clone, s.State+"/config.sh"
@@ -35,7 +24,6 @@ func (s *Setup) SyncConfigRepo() error {
 			}
 			s.Warn("ENVSETUP_CONFIG_REPO is " + url + ", but " + repo + " comes from " + from + ". envsetup keeps using " + repo + ".")
 		}
-		// The user kept their own config.sh, so the clone does not matter to this run.
 		if exists(link) && readlink(link) != repo+"/config.sh" {
 			return nil
 		}
@@ -68,9 +56,7 @@ func (s *Setup) SyncConfigRepo() error {
 	if readlink(link) == repo+"/config.sh" {
 		return nil
 	}
-	// Only a run that just cloned gets here with a config.sh of the user's own, so this is never a dry run.
 	if exists(link) {
-		// Only a clear no replaces the file. Ctrl-C keeps it.
 		yes, cancelled := s.UI.Confirm("Keep your own "+link+"? No moves it to "+link+".bak and links "+repo+"/config.sh instead.", false)
 		if yes || cancelled {
 			return nil
@@ -88,7 +74,6 @@ func (s *Setup) SyncConfigRepo() error {
 		s.Would("link " + link + " to " + repo + "/config.sh")
 		return nil
 	}
-	// Like ln -sfn: replace the link itself.
 	if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -101,35 +86,27 @@ func (s *Setup) SyncConfigRepo() error {
 
 var shortRepo = regexp.MustCompile(`^[^/:.]+/[^/:]+$`)
 
-// configRepoURL expands the short forms of ENVSETUP_CONFIG_REPO.
 func configRepoURL(url string) string {
 	if url == "" {
 		return ""
 	}
-	// The short form "me" means github.com/me/envsetup-config.
 	if !strings.Contains(url, "/") && !strings.Contains(url, ":") {
 		url = "github.com/" + url + "/envsetup-config"
 	}
-	// The short form "me/dotfiles" means github.com/me/dotfiles.
 	if shortRepo.MatchString(url) {
 		url = "github.com/" + url
 	}
-	// A URL without a scheme, such as github.com/me/dotfiles, uses https.
 	if !strings.Contains(url, ":") && !strings.HasPrefix(url, "/") {
 		url = "https://" + url
 	}
 	return url
 }
 
-// readlink returns a link's target, or "" like $(readlink f) for a file that is no link.
 func readlink(p string) string {
 	t, _ := os.Readlink(p)
 	return t
 }
 
-// renamed returns ENVSETUP_RENAMED from lib/config.sh, as old=new items.
-// It reads the list from bash, because lib/config.sh owns it.
-// It does not run config.sh.
 func (s *Setup) renamed() ([]string, error) {
 	c := s.Cmd("bash", "-c", `source "$ENVSETUP_ROOT/lib/common.sh" && source "$ENVSETUP_ROOT/lib/config.sh" &&
 printf '%s\0' "${ENVSETUP_RENAMED[@]}"`)
@@ -147,10 +124,6 @@ printf '%s\0' "${ENVSETUP_RENAMED[@]}"`)
 	return items, nil
 }
 
-// MigrateConfig asks to rename the old names from ENVSETUP_RENAMED in config.sh (envsetup::migrate_config).
-// It changes only whole words that match an old name.
-// A dry run only describes the change.
-// After a "no", load_config still reads the old names, and the next run asks again.
 func (s *Setup) MigrateConfig() error {
 	file := s.UserConfig
 	if !isFile(file) {
@@ -177,11 +150,9 @@ func (s *Setup) MigrateConfig() error {
 		return nil
 	}
 	if s.DryRun {
-		// A dry run's file is a temporary copy, so name the real file.
 		s.Would("ask to rename these settings in " + s.State + "/config.sh:" + list)
 		return nil
 	}
-	// The old names still work after a "no", so "no" is the safe default.
 	if yes, _ := s.UI.Confirm("Some settings in "+file+" have a new name:"+list+". Rename them in "+file+"?", true); !yes {
 		s.Warn("envsetup keeps " + file + " as it is and reads the old names. The next run asks again.")
 		return nil
@@ -194,10 +165,8 @@ func (s *Setup) MigrateConfig() error {
 	return nil
 }
 
-// words splits text into words and the text between words, byte by byte like the C locale.
 var words = regexp.MustCompile(`[A-Za-z0-9_]+|[^A-Za-z0-9_]+`)
 
-// hasWord reports whether the name appears in the text as a whole word, like grep -qw.
 func hasWord(text, name string) bool {
 	for _, tok := range words.FindAllString(text, -1) {
 		if tok == name {
@@ -207,9 +176,6 @@ func hasWord(text, name string) bool {
 	return false
 }
 
-// renameWords renames each whole word that matches an old name of the old=new items.
-// It applies the items in order, so A=B and then B=C turn A into C, as the bash version did.
-// A last line without a newline stays without one.
 func renameWords(text string, items []string) string {
 	return words.ReplaceAllStringFunc(text, func(tok string) string {
 		for _, item := range items {
@@ -221,8 +187,6 @@ func renameWords(text string, items []string) string {
 	})
 }
 
-// writeThrough writes the file like `printf ... >file`.
-// It keeps the mode of a file that exists, and writes through a link.
 func writeThrough(file, text string) error {
 	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
 	if err != nil {
@@ -235,25 +199,19 @@ func writeThrough(file, text string) error {
 	return f.Close()
 }
 
-// warnConfigRepo warns when config.sh links into the clone of the user's config repo (envsetup::warn_config_repo).
-// A dry run edits a plain copy, so it gets no warning.
 func (s *Setup) warnConfigRepo() {
 	if isLink(s.UserConfig) {
 		s.Warn("This config.sh is in your config repo. Commit and push your edits there, or a later pull fails.")
 	}
 }
 
-// isLink is like [[ -L f ]].
 func isLink(p string) bool {
 	fi, err := os.Lstat(p)
 	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
 
-// EditConfig opens config.sh in $EDITOR (envsetup::edit_config).
-// Without $EDITOR, it uses nano if the machine has it, and vi otherwise.
 func (s *Setup) EditConfig() error {
 	file := s.UserConfig
-	// A link to a file that is gone would make the copy below write into the clone.
 	if _, err := os.Stat(file); err != nil && isLink(file) {
 		s.Warn(file + " linked to a file that is gone. Edit config replaces the link with a new config.sh.")
 		if err := os.Remove(file); err != nil {
@@ -282,8 +240,6 @@ func (s *Setup) EditConfig() error {
 	return nil
 }
 
-// editorArgs splits $EDITOR into words, like `read -ra editor <<<"$EDITOR"`.
-// read takes only the first line.
 func editorArgs(editor string, nano bool) []string {
 	switch {
 	case editor != "":
@@ -295,7 +251,6 @@ func editorArgs(editor string, nano bool) []string {
 	return []string{"vi"}
 }
 
-// copyFile copies a file to a new file like cp: the new file gets the mode of the source.
 func copyFile(src, dst string) error {
 	fi, err := os.Stat(src)
 	if err != nil {
@@ -308,10 +263,7 @@ func copyFile(src, dst string) error {
 	return os.WriteFile(dst, data, fi.Mode().Perm())
 }
 
-// PasteConfig saves the text that the user pastes (envsetup::paste_config).
-// It asks where the text goes: the end of config.sh, or a new file in shell.d.
 func (s *Setup) PasteConfig() error {
-	// The box shows its own keys to save and to cancel.
 	text, ok := s.UI.Write("Paste your settings or shell code.")
 	if !ok {
 		return nil
@@ -328,22 +280,14 @@ func (s *Setup) PasteConfig() error {
 	return s.addConfig(text)
 }
 
-// cleanText drops the trailing newlines and then each \r, like ${text//$'\r'/} after text=$(<file).
-// A paste from Windows (WSL) has \r at the end of each line, and bash reads it as part of the command.
 func cleanText(text string) string {
 	return strings.ReplaceAll(strings.TrimRight(text, "\n"), "\r", "")
 }
 
-// blank reports whether the text holds only spaces, like [[ -z "${text//[[:space:]]/}" ]].
 func blank(text string) bool { return strings.Trim(text, " \t\n\v\f\r") == "" }
 
 var shellFileName = regexp.MustCompile(`^[[:alnum:]_][[:alnum:]._-]*$`)
 
-// addShellFile saves the text as a new file in shell.d (envsetup::add_shell_file).
-// It asks for the name.
-// It saves nothing if a shell that loads the file finds a syntax error, or if the file stops before its end.
-// It asks before it replaces a file, and the default answer keeps the old file.
-// A dry run checks only the syntax, because the other check runs the text.
 func (s *Setup) addShellFile(text string) error {
 	text = cleanText(text)
 	if blank(text) {
@@ -355,19 +299,16 @@ func (s *Setup) addShellFile(text string) error {
 		return err
 	}
 	name, ok := s.UI.Input("aliases.sh", "File name. New bash and zsh shells load .sh files. Only bash loads .bash, and only zsh loads .zsh.")
-	if !ok || name == "" { // an empty name is a cancel
+	if !ok || name == "" {
 		return nil
 	}
-	// The action shows its own message, so a bad name is not a failed step.
 	if !shellFileName.MatchString(name) {
 		s.Warn(`"` + name + `" is not a file name, so envsetup saved nothing. Use letters, digits, dots, dashes and underscores.`)
 		return nil
 	}
-	// shell/init.sh skips a file without one of these endings.
 	if !strings.HasSuffix(name, ".sh") && !strings.HasSuffix(name, ".bash") && !strings.HasSuffix(name, ".zsh") {
 		name += ".sh"
 	}
-	// Each shell that loads the file checks it.
 	var shells []string
 	if !strings.HasSuffix(name, ".zsh") {
 		shells = append(shells, "bash")
@@ -382,13 +323,9 @@ func (s *Setup) addShellFile(text string) error {
 		if !s.checkConfig(add, "The text has an error in "+sh+", so envsetup saved nothing:", sh) {
 			return ErrFailed
 		}
-		// The check below runs the text, so a dry run skips it.
 		if s.DryRun {
 			continue
 		}
-		// A file that runs exit would close every new shell.
-		// zsh -f skips the user's own zsh startup files.
-		// bash -f means something else (no globs), so bash gets only -c.
 		opt := "-c"
 		if sh == "zsh" {
 			opt = "-fc"
@@ -423,7 +360,6 @@ func (s *Setup) addShellFile(text string) error {
 	if err := os.MkdirAll(s.ShellD, 0o777); err != nil {
 		return err
 	}
-	// Replace a link itself, not the file that it points to.
 	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -434,8 +370,6 @@ func (s *Setup) addShellFile(text string) error {
 	return nil
 }
 
-// AddConfig adds the file's text to the end of config.sh (envsetup::add_config).
-// Paste config and setup.sh --config use it.
 func (s *Setup) AddConfig(file string) error {
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -444,10 +378,6 @@ func (s *Setup) AddConfig(file string) error {
 	return s.addConfig(string(data))
 }
 
-// addConfig adds the text to the end of config.sh.
-// It saves nothing if the text is empty, or if bash -n finds an error in the text or in config.sh.
-// It also saves nothing if config.sh would stop before its end, for example at an exit.
-// A dry run checks only the syntax and adds nothing, because the other checks run the text.
 func (s *Setup) addConfig(text string) error {
 	text = cleanText(text)
 	if blank(text) {
@@ -472,7 +402,6 @@ func (s *Setup) addConfig(text string) error {
 		}
 	}
 	content := string(old)
-	// A last line without a newline would join the first new line.
 	if content != "" && !strings.HasSuffix(content, "\n") {
 		content += "\n"
 	}
@@ -483,7 +412,6 @@ func (s *Setup) addConfig(text string) error {
 	if !s.checkConfig(newFile, "config.sh with the text at its end has an error, so envsetup saved nothing:", "bash") {
 		return ErrFailed
 	}
-	// settings_of runs config.sh and the text, so a dry run stops here.
 	if s.DryRun {
 		s.Would("add the text to the end of config.sh")
 		s.Warn("A dry run does not run the text. It checks only the syntax.",
@@ -500,7 +428,6 @@ func (s *Setup) addConfig(text string) error {
 	if err := os.MkdirAll(filepath.Dir(s.UserConfig), 0o777); err != nil {
 		return err
 	}
-	// Like `cat new >file`: keep the mode and write through a link.
 	if err := writeThrough(s.UserConfig, content); err != nil {
 		return err
 	}
@@ -510,8 +437,6 @@ func (s *Setup) addConfig(text string) error {
 	return nil
 }
 
-// checkConfig checks the file with `<shell> -n` (envsetup::check_config).
-// On a syntax error, it shows the message and the error with its line number, and returns false.
 func (s *Setup) checkConfig(file, msg, shell string) bool {
 	c := s.Cmd(shell, "-n", file)
 	c.Stdout, c.Stderr = nil, nil
@@ -523,18 +448,13 @@ func (s *Setup) checkConfig(file, msg, shell string) bool {
 	return false
 }
 
-// syntaxError rewrites the error of `<shell> -n <file>` to name only the line.
-// bash writes "<file>: line 2: …", and zsh writes "<file>:2: …".
 func syntaxError(err, file string) string {
 	err = strings.ReplaceAll(err, file+": ", "")
 	return strings.ReplaceAll(err, file+":", "line ")
 }
 
-// settingLabels are the labels of settings_of, in the order that show_changes reports them.
 var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Installer dirs"}
 
-// showChanges compares two outputs of SettingsOf (envsetup::show_changes).
-// It shows each setting that changed, for example "Packages: +neovim +zoxide".
 func (s *Setup) showChanges(before, after string) {
 	if after == "" {
 		s.Warn("config.sh stops before its end, for example at an exit. So envsetup cannot show the changed settings.")
@@ -549,7 +469,6 @@ func (s *Setup) showChanges(before, after string) {
 	}
 }
 
-// changes returns one "<label>: +added -removed" line for each setting that changed.
 func changes(before, after string) []string {
 	set := func(text string) map[string]bool {
 		m := map[string]bool{}

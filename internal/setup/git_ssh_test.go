@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// gitTest returns a Setup whose git runs for real on the sandbox's ~/.gitconfig.
 func gitTest(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	s, u, f := newTestSetup(t, profile, mode)
@@ -18,7 +17,6 @@ func gitTest(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	return s, u, f
 }
 
-// gitConfig runs the real git without the call log and returns its output lines.
 func gitConfig(t *testing.T, f *fakes, args ...string) []string {
 	t.Helper()
 	out, _ := exec.Command(f.cmds["git"].Real, append([]string{"config"}, args...)...).Output()
@@ -47,7 +45,6 @@ func TestConfigureGitDryRun(t *testing.T) {
 	}
 }
 
-// TestConfigureGitRuns covers the first run, the second run, a dry run after them and Uninstall.
 func TestConfigureGitRuns(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	writeTestFile(t, s.Home+"/.gitconfig", "[core]\n\teditor = vi\n")
@@ -99,7 +96,6 @@ func TestConfigureGitRuns(t *testing.T) {
 	if got := gitConfig(t, f, "--global", "--get-all", "include.path"); len(got) > 0 {
 		t.Errorf("Uninstall left include.path = %q", got)
 	}
-	// The identity and the user's own settings stay.
 	for key, want := range map[string]string{"user.name": "Me", "user.email": "me@example.com", "core.editor": "vi"} {
 		if got := gitConfig(t, f, "--global", key); !slices.Equal(got, []string{want}) {
 			t.Errorf("after Uninstall, %s = %q, want %q", key, got, want)
@@ -107,7 +103,6 @@ func TestConfigureGitRuns(t *testing.T) {
 	}
 }
 
-// TestConfigureGitSkipsIdentity checks that no answer saves an empty name or a bad email (#49).
 func TestConfigureGitSkipsIdentity(t *testing.T) {
 	for _, tc := range []struct {
 		name, nameAnswer, emailAnswer, emailWarn string
@@ -139,8 +134,6 @@ func TestConfigureGitSkipsIdentity(t *testing.T) {
 	}
 }
 
-// TestConfigureGitMergesConfig checks that ENVSETUP_GIT_CONFIG adds to git/gitconfig.
-// A name from config.sh also means that envsetup does not ask for it.
 func TestConfigureGitMergesConfig(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	defaults := len(s.Cfg.GitConfig)
@@ -177,7 +170,6 @@ func TestConfigureGitMergesConfig(t *testing.T) {
 	}
 }
 
-// TestConfigureGitLite checks that lite mode writes only ~/.gitconfig and envsetup's own files.
 func TestConfigureGitLite(t *testing.T) {
 	s, u, _ := gitTest(t, "work", "lite")
 	before := snapshotHome(t)
@@ -196,7 +188,6 @@ func TestConfigureGitLite(t *testing.T) {
 	}
 }
 
-// TestConfigureGitBadEntry checks that a bad entry keeps the last good file.
 func TestConfigureGitBadEntry(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	u.answer("Me", "me@example.com")
@@ -247,7 +238,6 @@ func TestConfigureGitErrors(t *testing.T) {
 		if err := s.ConfigureGit(); err != nil {
 			t.Fatal(err)
 		}
-		// Like ${kv#*=}, the value is the whole entry.
 		if got := gitConfig(t, f, "--file", s.GitFile, "core.pager"); !slices.Equal(got, []string{"core.pager"}) {
 			t.Errorf("core.pager = %q", got)
 		}
@@ -329,7 +319,6 @@ func TestSetUpSSHKeyDryRun(t *testing.T) {
 	}
 }
 
-// TestSetUpSSHKeyRuns covers the first run with gh, the second run and Uninstall.
 func TestSetUpSSHKeyRuns(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	fakeKeygen(t, f)
@@ -373,7 +362,6 @@ func TestSetUpSSHKeyRuns(t *testing.T) {
 		t.Errorf("the second run changed %q", d)
 	}
 
-	// Uninstall removes the signing settings and, after a no, the key.
 	u.answer("yes", "no")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -410,8 +398,6 @@ func TestSetUpSSHKeyNoGH(t *testing.T) {
 		t.Errorf("user.signingkey = %q", got)
 	}
 
-	// A cancel keeps the key.
-	// Uninstall still removes the signing settings.
 	u.answer("yes", cancel)
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -424,7 +410,6 @@ func TestSetUpSSHKeyNoGH(t *testing.T) {
 	}
 }
 
-// TestSetUpSSHKeyGHFails checks that a failed gh shows the key instead.
 func TestSetUpSSHKeyGHFails(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	fakeKeygen(t, f)
@@ -441,7 +426,6 @@ func TestSetUpSSHKeyGHFails(t *testing.T) {
 	}
 }
 
-// TestSetUpSSHKeyUserOwned checks that a key and signing settings of the user's own stay in place.
 func TestSetUpSSHKeyUserOwned(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	fakeKeygen(t, f)
@@ -458,9 +442,6 @@ func TestSetUpSSHKeyUserOwned(t *testing.T) {
 	}
 }
 
-// TestSetUpSSHKeyUserKey checks that a key the user made has no marker.
-// So Uninstall asks nothing about it and keeps it.
-// newTestSetup runs once in each test, so this is its own test.
 func TestSetUpSSHKeyUserKey(t *testing.T) {
 	s, u, f := gitTest(t, "home", "full")
 	writeTestFile(t, s.Home+"/.ssh/id_ed25519", "mine\n")

@@ -43,14 +43,14 @@ Sleep 500ms
 Enter
 Sleep 1500ms
 
-# Preview everything is the 11th menu item.
-Down 10
+# Preview everything is the 2nd menu item.
+Down
 Sleep 1s
 Enter
 Sleep 7s
 
-# Quit is the 15th menu item.
-Down 14
+# Quit is the 10th menu item.
+Down 9
 Sleep 1s
 Enter
 Sleep 1500ms

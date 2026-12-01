@@ -109,9 +109,9 @@ for run in home work-full work-lite; do
 	chown -R "$user:" "/home/$user/.config"
 
 	case $run in
-	home) answers "$user" no "${epel[@]}" no yes -- "Select profile" home "Set up zsh + oh-my-zsh" "Run everything" Quit ;;
-	work-full) answers "$user" -- "Select profile" work full "Run everything" Quit ;;
-	work-lite) answers "$user" -- "Select profile" work lite "Run everything" Quit ;;
+	home) answers "$user" no "${epel[@]}" no yes -- profile home shell shell/zsh run quit ;;
+	work-full) answers "$user" -- profile work full run quit ;;
+	work-lite) answers "$user" -- profile work lite run quit ;;
 	esac
 	start=$SECONDS rc=0
 	as "$user" "timeout ${DISTROS_RUN_TIMEOUT:-1200} env $install" >"$log" 2>&1 || rc=$?

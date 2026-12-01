@@ -74,8 +74,8 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 		},
 		{
 			name: "choose with an unknown signal", choices: "SIGFOO\n",
-			args: []string{"choose", "a"},
-			call: func(_ *testing.T, u UI) result { return pick(u.Choose("", Options("a")...)) },
+			args: []string{"choose", "SIGFOO"},
+			call: func(_ *testing.T, u UI) result { return pick(u.Choose("", Options("SIGFOO")...)) },
 		},
 		{
 			name: "confirm yes", confirms: "yes\n",
@@ -240,22 +240,49 @@ func TestPickValue(t *testing.T) {
 		{Value: "Select profile", Label: "Select profile (current: home)"},
 		{Value: "work", Desc: "bash · 3 packages"},
 		{Value: "Paste config"},
+		{Value: "config", Label: "Config", Desc: "Paste config, Edit config"},
+		{Value: "config/paste", Label: "Paste config"},
+		{Value: "config/pasted", Label: "Pasted"},
+		{Value: "shell", Label: "Shell", Desc: "Link shell config"},
 	}
 	for answer, want := range map[string]string{
-		"work":                           "work",
-		"work  bash · 3 packages":        "work",
-		"work  (as gum returns it)":      "work",
-		"Select profile":                 "Select profile",
-		"Select profile (current: home)": "Select profile",
-		"Select profile (current: work)": "Select profile",
-		"Paste config now":               "Paste config now",
-		"Paste config":                   "Paste config",
-		"Paste":                          "Paste",
-		"Quit":                           "Quit",
+		"work":                              "work",
+		"work  bash · 3 packages":           "work",
+		"work  (as gum returns it)":         "work",
+		"Select profile":                    "Select profile",
+		"Select profile (current: home)":    "Select profile",
+		"Select profile (current: work)":    "",
+		"Paste config now":                  "",
+		"Paste config":                      "Paste config",
+		"Paste":                             "",
+		"Quit":                              "",
+		"config/past":                       "",
+		"shell/link":                        "",
+		"config":                            "config",
+		"config/paste":                      "config/paste",
+		"config/pasted":                     "config/pasted",
+		"Config  Paste config, Edit config": "config",
 	} {
-		if got := pickValue(answer, opts); got != want {
-			t.Errorf("pickValue(%q) = %q, want %q", answer, got, want)
+		got, found := pickValue(answer, opts)
+		if got != want || found != (want != "") {
+			t.Errorf("pickValue(%q) = %q, %v, want %q", answer, got, found, want)
 		}
+	}
+}
+
+func TestScriptChooseUnknownAnswerExits(t *testing.T) {
+	if os.Getenv("UI_UNKNOWN_ANSWER") == "1" {
+		New().Choose("", Options("a")...)
+		return
+	}
+	dir := t.TempDir()
+	write(t, dir+"/choices", "b\n")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestScriptChooseUnknownAnswerExits$")
+	cmd.Env = append(os.Environ(), "UI_UNKNOWN_ANSWER=1", "SMOKE_CHOICES="+dir+"/choices", "SMOKE_LOG="+dir+"/log")
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), `"b" is not an option of: a`) {
+		t.Errorf("err %v, output:\n%s", err, out)
 	}
 }
 

@@ -76,40 +76,40 @@ func menuGit(t *testing.T, args ...string) {
 
 func TestMainMenuItems(t *testing.T) {
 	for _, tc := range []struct {
-		item    string
+		path    []string
 		answers []string
 		want    string
 	}{
-		{"Paste config", []string{cancel}, "write: Paste your settings or shell code."},
-		{"Edit config", nil, "note: Dry run: you are editing a copy of your config."},
-		{"Link shell config", nil, "note:   would copy shell/"},
-		{"Set up zsh + oh-my-zsh", nil, "note:   would install oh-my-zsh"},
-		{"Configure git", nil, "note:   would ask for your git user.name"},
-		{"Set up SSH key", nil, "note:   would create the SSH key"},
-		{"Install packages", nil, "note:   would install "},
-		{"Run installers", nil, "note:   would run 1 installer scripts"},
-		{"Move dotfiles to XDG dirs", nil, "note:   would download xdg-ninja's notes"},
-		{"Preview everything", nil, "heading: What Run everything would do for home. Nothing changes:"},
-		{"Run everything", nil, "heading: Dry run: what Run everything would do for home:"},
-		{"Check status", nil, ""},
-		{"Uninstall", []string{"no"}, "confirm: Remove envsetup from this machine?"},
+		{[]string{"config", "config/paste"}, []string{cancel}, "write: Paste your settings or shell code."},
+		{[]string{"config", "config/edit"}, nil, "note: Dry run: you are editing a copy of your config."},
+		{[]string{"shell", "shell/link"}, nil, "note:   would copy shell/"},
+		{[]string{"shell", "shell/zsh"}, nil, "note:   would install oh-my-zsh"},
+		{[]string{"shell", "shell/xdg"}, nil, "note:   would download xdg-ninja's notes"},
+		{[]string{"git", "git/configure"}, nil, "note:   would ask for your git user.name"},
+		{[]string{"git", "git/ssh"}, nil, "note:   would create the SSH key"},
+		{[]string{"software", "software/packages"}, nil, "note:   would install "},
+		{[]string{"software", "software/installers"}, nil, "note:   would run 1 installer scripts"},
+		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
+		{[]string{"run"}, nil, "heading: Dry run: what Run everything would do for home:"},
+		{[]string{"status"}, nil, ""},
+		{[]string{"uninstall"}, []string{"no"}, "confirm: Remove envsetup from this machine?"},
 	} {
-		t.Run(tc.item, func(t *testing.T) {
+		t.Run(strings.Join(tc.path, ">"), func(t *testing.T) {
 			s, u, _ := menuSetup(t, "home", "full")
 			menuSave(t, s, "profile", "home")
 			s.DryRun = true
-			u.answer(tc.item)
+			u.answer(tc.path...)
 			u.answer(tc.answers...)
-			u.answer("Quit")
+			u.answer("quit")
 			out := menuCapture(t, &os.Stdout, s.MainMenu)
 			if tc.want != "" && !menuLogged(u, tc.want) {
 				t.Errorf("no %q in:\n%s", tc.want, strings.Join(u.log, "\n"))
 			}
-			if tc.item == "Check status" && !strings.Contains(out, "ok       profile: home\n") {
+			if tc.path[0] == "status" && !strings.Contains(out, "ok       profile: home\n") {
 				t.Errorf("Check status printed:\n%s", out)
 			}
-			if got := menuCount(u, "choose: "); got != 2 {
-				t.Errorf("the menu opened %d times, want 2 (the item, then Quit)", got)
+			if got, want := menuCount(u, "choose: "), len(tc.path)+1; got != want {
+				t.Errorf("the menu opened %d times, want %d (the path, then quit)", got, want)
 			}
 			if menuLogged(u, "fail: ") || menuLogged(u, "welcome: ") {
 				t.Errorf("a failure or the welcome:\n%s", strings.Join(u.log, "\n"))
@@ -118,14 +118,47 @@ func TestMainMenuItems(t *testing.T) {
 	}
 }
 
+func TestMenuTree(t *testing.T) {
+	var top []string
+	for _, n := range menuTree {
+		top = append(top, n.id)
+		for _, c := range n.children {
+			if !strings.HasPrefix(c.id, n.id+"/") {
+				t.Errorf("%q is not under %q", c.id, n.id)
+			}
+		}
+	}
+	wantTop := []string{"profile", "preview", "run", "config", "shell", "git", "software", "status", "uninstall", "quit"}
+	if !slices.Equal(top, wantTop) {
+		t.Errorf("top level = %q, want %q", top, wantTop)
+	}
+	opts := menuOptions(menuTree)
+	if opts[4].Value != "shell" || opts[4].Label != "Shell" || opts[4].Desc != "Link shell config, Set up zsh + oh-my-zsh, Move dotfiles to XDG dirs" {
+		t.Errorf("the Shell option = %+v", opts[4])
+	}
+}
+
+func TestMainMenuGroupCancel(t *testing.T) {
+	s, u, f := menuSetup(t, "home", "full")
+	menuSave(t, s, "profile", "home")
+	u.answer("git", cancel, "quit")
+	s.MainMenu()
+	if !menuLogged(u, "choose: Git") || menuCount(u, "choose: ") != 3 {
+		t.Errorf("esc in Git did not go back to the menu:\n%s", strings.Join(u.log, "\n"))
+	}
+	ran := slices.ContainsFunc(f.calls(), func(c string) bool { return !strings.HasPrefix(c, "git config --file ") })
+	if ran || menuLogged(u, "fail: ") {
+		t.Errorf("esc in a group ran %q:\n%s", f.calls(), strings.Join(u.log, "\n"))
+	}
+}
+
 func TestMainMenuNeedsProfile(t *testing.T) {
 	s, u, f := menuSetup(t, "", "")
-	items := []string{"Install packages", "Run installers", "Preview everything", "Run everything"}
-	u.answer(items...)
-	u.answer("Quit")
+	u.answer("software", "software/packages", "software", "software/installers", "preview", "run")
+	u.answer("quit")
 	s.MainMenu()
-	if got := menuCount(u, "fail: Select a profile first."); got != len(items) {
-		t.Errorf("%d failures, want %d:\n%s", got, len(items), strings.Join(u.log, "\n"))
+	if got := menuCount(u, "fail: Select a profile first."); got != 4 {
+		t.Errorf("%d failures, want 4:\n%s", got, strings.Join(u.log, "\n"))
 	}
 	if menuCount(u, "welcome: Welcome to envsetup.") != 1 {
 		t.Errorf("no welcome, or more than one:\n%s", strings.Join(u.log, "\n"))
@@ -140,7 +173,7 @@ func TestMainMenuEnds(t *testing.T) {
 	u.answer(cancel)
 	s.MainMenu()
 
-	u.answer("Uninstall", "yes")
+	u.answer("uninstall", "yes")
 	s.MainMenu()
 	if !menuLogged(u, "plain: Left in place:") {
 		t.Errorf("Uninstall did not run:\n%s", strings.Join(u.log, "\n"))
@@ -152,9 +185,9 @@ func TestMainMenuFailedStep(t *testing.T) {
 	menuSave(t, s, "profile", "work")
 	menuSave(t, s, "mode", "lite")
 	t.Setenv("EDITOR", "false")
-	u.answer("Edit config", "Quit")
+	u.answer("config", "config/edit", "quit")
 	s.MainMenu()
-	if s.Cfg.Mode != "lite" || menuCount(u, "fail: That step didn't finish.") != 1 || menuCount(u, "choose: ") != 2 {
+	if s.Cfg.Mode != "lite" || menuCount(u, "fail: That step didn't finish.") != 1 || menuCount(u, "choose: ") != 3 {
 		t.Errorf("mode %q:\n%s", s.Cfg.Mode, strings.Join(u.log, "\n"))
 	}
 }
@@ -163,7 +196,7 @@ func TestPreviewEverythingWritesNothing(t *testing.T) {
 	s, u, f := menuSetup(t, "home", "full")
 	menuSave(t, s, "profile", "home")
 	before := snapshotHome(t)
-	u.answer("Preview everything", "Quit")
+	u.answer("preview", "quit")
 	s.MainMenu()
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
 		t.Errorf("Preview everything changed HOME: %q", d)
@@ -375,7 +408,7 @@ func TestStatusMissing(t *testing.T) {
 		{"no package manager", func(t *testing.T, s *Setup, f *fakes) { f.remove("apt-get") },
 			"missing  no supported package manager, so envsetup cannot check "},
 		{"a tool not on PATH", func(t *testing.T, s *Setup, f *fakes) { f.remove("docker") },
-			"missing  docker is not on PATH. Select Run installers"},
+			"missing  docker is not on PATH. Select Software, then Run installers"},
 		{"a failed command in config.sh", func(t *testing.T, s *Setup, f *fakes) {
 			os.WriteFile(s.UserConfig, []byte("false\n"), 0o644)
 		}, "missing  "},
@@ -424,7 +457,7 @@ func TestStatusWork(t *testing.T) {
 		t.Fatalf("no pin for kubectl: %v", err)
 	}
 	missing, out := menuStatus(t, s)
-	if want := "missing  kubectl 0.0.1 differs from the pin " + pin + ". Select Run installers"; missing != 1 || !strings.Contains(out, want) {
+	if want := "missing  kubectl 0.0.1 differs from the pin " + pin + ". Select Software, then Run installers"; missing != 1 || !strings.Contains(out, want) {
 		t.Errorf("Status = %d missing, want 1 with %q:\n%s", missing, want, out)
 	}
 	if !strings.Contains(out, "ok       profile: work (full)") {

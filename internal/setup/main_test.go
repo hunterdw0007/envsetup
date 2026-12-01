@@ -172,7 +172,7 @@ func mainTest(t *testing.T) (home string, f *fakes, tmpLeft func()) {
 
 func TestMainDryRun(t *testing.T) {
 	home, _, tmpLeft := mainTest(t)
-	scriptUI(t, []string{"Quit"}, nil)
+	scriptUI(t, []string{"quit"}, nil)
 	before := snapshotHome(t)
 	if got := Main([]string{"--dry-run"}, ""); got != 0 {
 		t.Errorf("Main(--dry-run) = %d, want 0", got)
@@ -241,7 +241,7 @@ func TestMainConfig(t *testing.T) {
 	if err := os.WriteFile(extra, []byte("ENVSETUP_SMOKE_EXTRA=1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	scriptUI(t, []string{"Quit"}, nil)
+	scriptUI(t, []string{"quit"}, nil)
 	if got := Main([]string{"--config", extra}, ""); got != 0 {
 		t.Errorf("Main(--config) = %d, want 0", got)
 	}

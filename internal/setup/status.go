@@ -114,9 +114,9 @@ func (s *Setup) statusInstallers(l *statusLines) {
 			pin = ""
 		}
 		if !HasCmd(cmd) {
-			l.line("missing", cmd+" is not on PATH. Select Run installers")
+			l.line("missing", cmd+" is not on PATH. Select Software, then Run installers")
 		} else if record != "" && pin != "" && record != pin {
-			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Run installers")
+			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Software, then Run installers")
 		}
 	}
 	if before == l.missing {

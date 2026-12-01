@@ -77,22 +77,22 @@ func (s script) Choose(header string, options ...Option) (string, bool) {
 		_ = syscall.Kill(0, sig)
 		select {}
 	}
-	return pickValue(answer, options), true
+	value, found := pickValue(answer, options)
+	if !found {
+		fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an option of: %s\n", answer, strings.Join(lines, " | "))
+		os.Exit(2)
+	}
+	return value, true
 }
 
-func pickValue(answer string, options []Option) string {
+func pickValue(answer string, options []Option) (string, bool) {
 	word, _, _ := strings.Cut(answer, " ")
 	for _, o := range options {
-		if answer == gumLine(o) || (o.Desc != "" && word == o.Value) {
-			return o.Value
+		if answer == o.Value || answer == gumLine(o) || (o.Desc != "" && word == o.Value) {
+			return o.Value, true
 		}
 	}
-	for _, o := range options {
-		if o.Label != "" && strings.HasPrefix(answer, o.Value) {
-			return o.Value
-		}
-	}
-	return answer
+	return "", false
 }
 
 func (s script) Confirm(prompt string, defaultNo bool) (bool, bool) {

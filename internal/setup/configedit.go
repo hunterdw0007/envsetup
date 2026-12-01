@@ -233,7 +233,7 @@ func (s *Setup) EditConfig() error {
 	if err := s.Run(args[0], args[1:]...); err != nil {
 		return err
 	}
-	if !s.checkConfig(file, file+" has an error. Run envsetup config, or select Edit config, to fix it:", "bash") {
+	if !s.checkConfig(file, file+" has an error. Run envsetup config, or select Edit config under Config, to fix it:", "bash") {
 		return ErrFailed
 	}
 	s.showChanges(before, s.SettingsOf(file))
@@ -393,7 +393,7 @@ func (s *Setup) addConfig(text string) error {
 	}
 	var old []byte
 	if isFile(s.UserConfig) {
-		if !s.checkConfig(s.UserConfig, "config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config, to fix it:", "bash") {
+		if !s.checkConfig(s.UserConfig, "config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config under Config, to fix it:", "bash") {
 			return ErrFailed
 		}
 		var err error

@@ -1,18 +1,6 @@
 #!/usr/bin/env bash
-# This script removes each distro release whose security support has ended from tests/distros/run.sh.
-# It reads each date from endoflife.date.
-# README.md ("Supported systems") states the rule.
-# .github/workflows/drop-eol-distros.yml runs this script every month and opens a PR (bump-pr.sh).
 #
-#   .github/scripts/drop-eol-distros.sh
 #
-# The script prints the removed releases as a Markdown list.
-# A human then fixes each doc that the list names.
-# Every image in the default list needs a row in the table below.
-# A missing row or a failed lookup stops the script before the file changes.
-#   EOL_TODAY  the date to compare with, as YYYY-MM-DD (default: today, in UTC)
-#   EOL_API    the endoflife.date API (default: https://endoflife.date/api)
-# The script needs curl, jq and git.
 set -euo pipefail
 
 root=$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)
@@ -20,10 +8,6 @@ list=$root/tests/distros/run.sh
 today=${EOL_TODAY:-$(date -u +%F)}
 api=${EOL_API:-https://endoflife.date/api}
 
-# Each row is: image, endoflife.date product, cycle, field, the name that docs use.
-# The field is the JSON field that holds the end of security support.
-# Its meaning differs for each product, so each row names the column title on the product's page.
-# A rolling distro has no end date, so its product is "-".
 declare -A rows=()
 while read -r image product cycle field name; do
 	[[ -z "$image" || "$image" == \#* ]] || rows[$image]="$product $cycle $field $name"
@@ -51,9 +35,6 @@ opensuse/tumbleweed -
 alpine:latest -
 EOF
 
-# The default list sits between "	images=(" and "	)" in run.sh.
-# The script writes the new run.sh to a temporary file first.
-# So a failure leaves run.sh unchanged.
 new=$(mktemp)
 trap 'rm -f "$new"' EXIT
 dropped=() in_list=false found=0
@@ -63,10 +44,8 @@ while IFS= read -r line; do
 	elif [[ "$line" == $'\t)' ]]; then
 		in_list=false
 	elif "$in_list"; then
-		# The images come before any "#". A comment after them stays.
 		images=${line%%#*} comment=${line:${#images}}
 		read -ra words <<<"$images"
-		# A blank line or a whole comment line stays as it is.
 		if ((${#words[@]} == 0)); then
 			printf '%s\n' "$line" >>"$new"
 			continue
@@ -94,7 +73,6 @@ while IFS= read -r line; do
 				kept+=("$image")
 			fi
 		done
-		# A line with no images left goes away.
 		((${#kept[@]} == 0)) && continue
 		line=$'\t\t'"${kept[*]}${comment:+ $comment}"
 	fi
@@ -115,8 +93,6 @@ echo
 for row in "${dropped[@]}"; do
 	IFS='|' read -r image date product cycle name <<<"$row"
 	echo "- \`$image\` ($name): security support ended on $date ([endoflife.date](https://endoflife.date/$product))."
-	# CHANGELOG.md keeps its history.
-	# The table above and the test's fixed data name releases on purpose.
 	refs=$(git -C "$root" grep -n -F -e "$image" -e "$name" -- . ':!CHANGELOG.md' ':!.github/scripts/drop-eol-distros.sh' ':!tests/eol.sh' || true)
 	if [[ -n "$refs" ]]; then
 		echo "  Fix these lines by hand:"

@@ -9,7 +9,6 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// SetUpZsh sets up zsh + oh-my-zsh and links ~/.zshrc (envsetup::set_up_zsh).
 func (s *Setup) SetUpZsh() error {
 	if err := s.installZsh(); err != nil {
 		return err
@@ -20,11 +19,8 @@ func (s *Setup) SetUpZsh() error {
 	return s.linkRC(s.Home + "/.zshrc")
 }
 
-// installZsh installs zsh, offers it as the login shell and installs oh-my-zsh (envsetup::install_zsh).
 func (s *Setup) installZsh() error {
 	var missing []string
-	// curl downloads the oh-my-zsh installer, and a new desktop may not have curl yet.
-	// The base systems of Fedora and Alpine do not include chsh.
 	for _, name := range []string{"zsh", "curl", "chsh"} {
 		if !HasCmd(name) {
 			missing = append(missing, name)
@@ -62,8 +58,6 @@ func (s *Setup) installZsh() error {
 
 	if !strings.HasSuffix(shell, "/zsh") {
 		if yes, _ := s.UI.Confirm("Set zsh as your default login shell?", false); yes {
-			// envsetup records the change.
-			// Uninstall then offers to change back only a login shell that envsetup changed.
 			zsh, _ := exec.LookPath("zsh")
 			if s.Run("chsh", "-s", zsh) == nil {
 				if err := makeMarker(s.ChshMarker); err != nil {
@@ -77,11 +71,6 @@ func (s *Setup) installZsh() error {
 		return nil
 	}
 	s.UI.Print(ui.Heading, "Installing oh-my-zsh...")
-	// Do not run `sh -c "$(curl ...)"`.
-	// When the download fails, that command runs an empty script and still succeeds.
-	// It leaves a ~/.zshrc, and the next install keeps that file.
-	// The installer comes from the commit pinned in installers/versions.txt.
-	// The installer clones the newest oh-my-zsh, and oh-my-zsh then updates itself.
 	commit, err := s.libOutput("envsetup::pin", "ohmyzsh")
 	var installer string
 	if err == nil {
@@ -91,14 +80,11 @@ func (s *Setup) installZsh() error {
 		s.Fail("Couldn't download the oh-my-zsh installer.")
 		return ErrFailed
 	}
-	// CHSH=no, because the question about the login shell came above.
-	// Without it, the installer would ask again.
 	c := s.Cmd("sh", "-c", installer)
 	c.Env = append(c.Env, "RUNZSH=no", "CHSH=no", "KEEP_ZSHRC=yes")
 	return c.Run()
 }
 
-// makeMarker creates an empty marker file and its folder, like `mkdir -p "${f%/*}"; : >"$f"`.
 func makeMarker(file string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o777); err != nil {
 		return err

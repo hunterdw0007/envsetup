@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# This fake ssh-keygen is for the tests.
-# smoke.sh and distros/ copy it onto PATH as `ssh-keygen`.
-# It writes the key pair that -f and -C name.
-# It asks for no passphrase.
-# It logs each call to $SMOKE_LOG.
 
 echo "ssh-keygen $*" >>"$SMOKE_LOG"
 while (($#)); do

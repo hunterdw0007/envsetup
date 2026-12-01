@@ -1,6 +1,4 @@
 # shellcheck shell=bash
-# Every machine loads these shell functions, work lite too.
-# They use bash arrays, so they work only in bash, and zsh skips them.
 
 [[ -n "${BASH_VERSION:-}" ]] || return 0
 
@@ -11,7 +9,6 @@ if command -v gio >/dev/null; then
 	trash() { gio trash "$@"; }
 fi
 
-# This function puts │ before each line from stdin, and └ before the last line.
 _envsetup_format_with_pipes() {
 	local lines=() line i
 	while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done
@@ -20,10 +17,6 @@ _envsetup_format_with_pipes() {
 	done
 }
 
-# _envsetup_tabulate <heading>... prints lines from stdin as aligned columns under those headings.
-# The fields on each line are separated by ':'.
-# A newer column from util-linux names the columns and shortens the last one to fit.
-# An older column cannot name columns, so the function prints a heading row instead.
 _envsetup_tabulate() {
 	local args=() heading
 	if column -C name=x </dev/null >/dev/null 2>&1; then
@@ -39,20 +32,9 @@ _envsetup_tabulate() {
 	fi
 }
 
-# ============================================================================
-# GIT REPOSITORY MANAGEMENT FUNCTIONS
-# Each function works on the git repos directly under the current folder.
-# ============================================================================
-
-# branchAll prints each repo's branch, its commits ahead and behind, its newest version tag and its branch description.
-# The ahead and behind counts come from _envsetup_prompt_tracking in ps1.sh.
-# init.sh loads ps1.sh in every mode.
 branchAll() {
 	local output dir repo_name branch_name branch_info branch_tag branch_description
 	local b='' blue='' red='' yellow='' r=''
-	# branchAll uses its own colors, because your shell can change the colors in colors.sh.
-	# It uses no color when NO_COLOR is set (https://no-color.org).
-	# It also uses no color when the output is not a terminal.
 	if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
 		b=$'\033[1m' blue=$'\033[1;34m' red=$'\033[1;31m' yellow=$'\033[1;33m' r=$'\033[0m'
 	fi
@@ -73,8 +55,6 @@ branchAll() {
 	printf "%s\n" "$output" | _envsetup_tabulate Repository Tracking "Latest Tag" Description
 }
 
-# fetchAll [--quiet] fetches each repo, then lists the repos that it could not fetch.
-# It returns 1 if one or more fetches failed.
 fetchAll() {
 	local quiet=false arg log status=0
 	for arg in "$@"; do
@@ -91,8 +71,6 @@ fetchAll() {
 	done
 
 	if $quiet; then
-		# Each run writes the same log again, so old logs do not pile up.
-		# Uninstall removes the log.
 		log=${XDG_CACHE_HOME:-$HOME/.cache}/envsetup/fetchAll.log
 		mkdir -p "${log%/*}" || return 1
 		_envsetup_fetch_all_repos >"$log" 2>&1 &
@@ -111,7 +89,6 @@ _envsetup_fetch_all_repos() {
 		[[ -d "$dir/.git" ]] || continue
 		echo "🚛 Fetching $dir"
 		git -C "$dir" fetch --force --prune 2>&1 | _envsetup_format_with_pipes
-		# Use the status of git, not of the formatter at the end of the pipe.
 		if ((PIPESTATUS[0] != 0)); then failed+=" $dir"; fi
 	done
 	if [[ -n "$failed" ]]; then
@@ -121,7 +98,6 @@ _envsetup_fetch_all_repos() {
 	echo "Fetched all repositories."
 }
 
-# pullMainAll pulls every repo that is on main or master and behind its remote.
 pullMainAll() {
 	local summary="" failed="" force=false arg dir name
 	for arg in "$@"; do
@@ -144,7 +120,6 @@ pullMainAll() {
 				name=${name##*/}
 				echo "🚜 Pulling $name"
 				git -c color.ui=always -C "$dir" pull 2>&1 | _envsetup_format_with_pipes
-				# Use the status of git, not of the formatter at the end of the pipe.
 				if ((PIPESTATUS[0] == 0)); then summary+="$name"$'\n'; else failed+="$name"$'\n'; fi
 			fi
 		fi
@@ -166,9 +141,6 @@ pullMainAll() {
 	if [[ -n "$failed" ]]; then return 1; fi
 }
 
-# mainOriginAll [dir] sets each repo under dir to track origin/main.
-# The default dir is the current folder.
-# It lists the repos that it could not set, and returns 1 if one or more failed.
 mainOriginAll() {
 	local root=${1:-.} dir name failed=0
 	if [[ "$root" == --help ]]; then
@@ -192,11 +164,6 @@ mainOriginAll() {
 	return "$failed"
 }
 
-# pruneBranches [N] [--force] [--yes] [--dry-run] keeps the N local branches with the newest commits.
-# It deletes the other local branches, after it lists them and asks.
-# The default N is 5.
-# main, master and the current branch always stay.
-# Unmerged branches also stay, unless you add --force.
 pruneBranches() {
 	local keep=5 force=false yes=false dry=false current branch upstream reply arg count=0 failed=0
 	local -a branches=() merged=() unmerged=()
@@ -231,8 +198,6 @@ pruneBranches() {
 	for branch in "${branches[@]}"; do
 		[[ $branch == main || $branch == master || $branch == "$current" ]] && continue
 		((++count > keep)) || continue
-		# Merged means what it means to `git branch -d`.
-		# The branch is merged into its upstream, or into HEAD if it has no upstream.
 		upstream=$(git rev-parse -q --verify "$branch@{upstream}" 2>/dev/null) || upstream=HEAD
 		if git merge-base --is-ancestor "$branch" "$upstream"; then merged+=("$branch"); else unmerged+=("$branch"); fi
 	done
@@ -266,8 +231,6 @@ pruneBranches() {
 	return "$failed"
 }
 
-# pruneBranchesAll [pruneBranches options] runs pruneBranches in every repo under the current folder.
-# It asks once for each repo.
 pruneBranchesAll() {
 	local dir
 	for dir in */; do

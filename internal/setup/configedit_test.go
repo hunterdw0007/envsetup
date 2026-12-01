@@ -65,7 +65,6 @@ func TestChanges(t *testing.T) {
 }
 
 func TestCleanText(t *testing.T) {
-	// $(<file) drops the trailing newlines before the \r removal, so "\r\n\r" keeps one newline.
 	if got, want := cleanText("a=1\r\nb=2\r\n\r\n"), "a=1\nb=2\n"; got != want {
 		t.Errorf("cleanText = %q, want %q", got, want)
 	}

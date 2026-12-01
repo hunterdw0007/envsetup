@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// sandbox gives a test its own HOME and no XDG or ENVSETUP variables.
-// So no test can reach the real ~/.config/envsetup.
 func sandbox(t testing.TB) string {
 	t.Helper()
 	home := t.TempDir()
@@ -74,14 +72,12 @@ func TestPaths(t *testing.T) {
 		s.Installed != home+"/.local/state/envsetup/installed" {
 		t.Errorf("defaults: %+v", s)
 	}
-	// A relative XDG value does not count.
 	t.Setenv("XDG_CONFIG_HOME", "rel")
 	t.Setenv("XDG_DATA_HOME", "/data")
 	s.paths()
 	if s.State != home+"/.config/envsetup" || s.Data != "/data/envsetup" {
 		t.Errorf("XDG: state %q data %q", s.State, s.Data)
 	}
-	// An existing ~/.config/envsetup stays in use when the XDG folder has none.
 	t.Setenv("XDG_CONFIG_HOME", home+"/xdg")
 	s.paths()
 	if s.State != home+"/xdg/envsetup" {
@@ -92,7 +88,6 @@ func TestPaths(t *testing.T) {
 	if s.State != home+"/.config/envsetup" {
 		t.Errorf("old folder kept: %q", s.State)
 	}
-	// The block's ENVSETUP_STATE counts only for the same HOME.
 	t.Setenv("ENVSETUP_STATE", "/elsewhere")
 	t.Setenv("ENVSETUP_STATE_HOME", "/other-home")
 	s.paths()
@@ -143,7 +138,6 @@ func TestLoad(t *testing.T) {
 	if cfg, _ = s.Load("home", "full", s.UserConfig, true); cfg.Warning == "" {
 		t.Error("no warning for a syntax error")
 	}
-	// A background job of config.sh must not hold up the menu (review finding).
 	write("sleep 5 &\nENVSETUP_SHELL=zsh\n")
 	start := time.Now()
 	if cfg, err = s.Load("home", "full", s.UserConfig, true); err != nil || cfg.Shell != "zsh" {
@@ -163,10 +157,9 @@ func TestLoad(t *testing.T) {
 	_ = home
 }
 
-// TestSetenvDropsOldExports checks that a load drops what an earlier load of config.sh exported.
 func TestSetenvDropsOldExports(t *testing.T) {
 	sandbox(t)
-	t.Setenv("SMOKE_X", "") // restores the variable after the test
+	t.Setenv("SMOKE_X", "")
 	os.Unsetenv("SMOKE_X")
 	s := &Setup{startEnv: os.Environ()}
 	s.paths()

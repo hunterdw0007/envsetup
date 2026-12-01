@@ -85,7 +85,10 @@ lib/                 # bash: common.sh holds the installer helpers; config.sh lo
 config.example.sh    # template for ~/.config/envsetup/config.sh
 AGENTS.md            # the rules for this repo
 CHANGELOG.md         # the changes in each release (CI writes it)
+.github/scripts/comments/  # the comment check (docs/adr/0002-no-code-comments.md)
+.github/comment-baseline   # the comment lines that each file may still have
 docs/                # user docs that the README links to
+  adr/               # architecture decision records: why the code works the way it does
   tapes/             # the VHS tape and the demo GIF that the README shows
 tests/               # smoke.sh and release.sh (CI), distros/ (manual)
 shell/

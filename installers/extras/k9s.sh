@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# This script installs k9s, a terminal app for Kubernetes.
-# installers/versions.txt pins the version, for linux amd64 or arm64.
 set -euo pipefail
 
 source "$ENVSETUP_ROOT/lib/common.sh"

@@ -5,15 +5,15 @@ import "testing"
 func TestVersionCompare(t *testing.T) {
 	tests := []struct {
 		a, b string
-		want int // the sign only
+		want int
 	}{
 		{"v1.0.0", "v1.0.0", 0},
 		{"v1.10.0", "v1.9.0", 1},
 		{"v1.2.3", "v1.2.10", -1},
 		{"v2.0.0", "v10.0.0", -1},
 		{"v0.15.5", "v1.0.0", -1},
-		{"v01.0.0", "v1.0.0", -1}, // equal numbers, then plain string order
-		{"v..", "v0.0.0", 1},      // like sort -V: a dot ranks after a digit
+		{"v01.0.0", "v1.0.0", -1},
+		{"v..", "v0.0.0", 1},
 	}
 	for _, tt := range tests {
 		got := versionCompare(tt.a, tt.b)
@@ -55,7 +55,7 @@ func TestInstallerCmd(t *testing.T) {
 		{"#!/usr/bin/env bash\nenvsetup::has_cmd fzf && exit 0\n", "fzf"},
 		{"\tenvsetup::up_to_date kubectl kubectl && exit 0\n", "kubectl"},
 		{"envsetup::has_cmd a && exit 0\nenvsetup::has_cmd b && exit 0 # last wins\n", "b"},
-		{"envsetup::has_cmd fzf && exit 0", ""}, // like read, a last line without a newline does not count
+		{"envsetup::has_cmd fzf && exit 0", ""},
 		{"if envsetup::has_cmd fzf; then exit 0; fi\n", ""},
 		{"echo setup step\n", ""},
 	}

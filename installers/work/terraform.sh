@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# This script installs or updates Terraform (see envsetup::up_to_date).
-# installers/versions.txt pins the version, for linux amd64 or arm64.
-# The script checks the checksum of the download.
 set -euo pipefail
 
 source "$ENVSETUP_ROOT/lib/common.sh"

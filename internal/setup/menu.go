@@ -9,13 +9,10 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// Actions lists the menu, in order, after "Select profile (current: ...)".
-// The names are part of the API (docs/interface.md).
 var actions = []string{"Paste config", "Edit config", "Link shell config",
 	"Set up zsh + oh-my-zsh", "Configure git", "Set up SSH key", "Install packages", "Run installers",
 	"Move dotfiles to XDG dirs", "Preview everything", "Run everything", "Check status", "Uninstall", "Quit"}
 
-// MainMenu shows the menu until the user quits (envsetup::main_menu).
 func (s *Setup) MainMenu() {
 	if s.ReadState("profile", "") == "" {
 		s.UI.Print(ui.Welcome,
@@ -37,7 +34,7 @@ func (s *Setup) MainMenu() {
 		}
 		pick := ui.Option{Value: "Select profile", Label: "Select profile (current: " + label + ")"}
 		choice, ok := s.UI.Choose("", append([]ui.Option{pick}, ui.Options(actions...)...)...)
-		if !ok { // Esc or Ctrl-C
+		if !ok {
 			return
 		}
 		switch choice {
@@ -88,7 +85,6 @@ func (s *Setup) MainMenu() {
 		case choice == "Check status":
 			s.RunStep(func() error { _, err := s.Status(); return err })
 		case choice == "Uninstall":
-			// After a real uninstall, the menu has nothing left to work on.
 			if s.Uninstall() == nil && !s.DryRun {
 				return
 			}
@@ -98,9 +94,6 @@ func (s *Setup) MainMenu() {
 	}
 }
 
-// RunEverything runs each step on its own (envsetup::run_everything).
-// So a failed step does not stop the other steps.
-// The steps and their order are part of the API.
 func (s *Setup) RunEverything() {
 	for _, step := range []func() error{s.LinkShellConfig, s.ConfigureGit, s.InstallPackages, s.RunInstallers, s.SetUpSSHKey} {
 		s.RunStep(step)
@@ -110,8 +103,6 @@ func (s *Setup) RunEverything() {
 	}
 }
 
-// PickProfile asks for the profile, and for work also the mode (envsetup::pick_profile).
-// It saves nothing until both choices are made, so a cancel changes nothing.
 func (s *Setup) PickProfile() error {
 	s.UI.Print(ui.Ask, "What kind of machine is this?")
 	profile, ok := s.UI.Choose("", s.profileLabel("work"), s.profileLabel("home"))
@@ -131,7 +122,6 @@ func (s *Setup) PickProfile() error {
 	return s.SaveState("profile", profile)
 }
 
-// profileLabel describes a profile from its resolved config (envsetup::profile_label).
 func (s *Setup) profileLabel(profile string) ui.Option {
 	cfg, err := s.Load(profile, "full", s.UserConfig, true)
 	if err != nil {
@@ -157,7 +147,6 @@ func (s *Setup) profileLabel(profile string) ui.Option {
 	return ui.Option{Value: profile, Desc: summary}
 }
 
-// modeLabels describes the modes of work (envsetup::mode_labels).
 func (s *Setup) modeLabels() []ui.Option {
 	pkgs, scripts := 0, 0
 	if cfg, err := s.Load("work", "full", s.UserConfig, true); err == nil {
@@ -172,7 +161,6 @@ func (s *Setup) modeLabels() []ui.Option {
 	}
 }
 
-// installerNames turns script paths into installer names: /x/kubectl.sh -> kubectl.
 func installerNames(scripts []string) []string {
 	names := make([]string, len(scripts))
 	for i, p := range scripts {

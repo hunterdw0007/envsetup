@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# This script tests how tests/distros/run.sh reports results and sets its exit status.
-# A fake docker on PATH plays the container, so the test uses no network and no real docker.
 #
-#   tests/distros-report.sh
 #
-# Run it as a user who is not root, because root can write a read-only file.
-set -uo pipefail # no -e, so one failed check does not stop the rest
+set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T=$(mktemp -d)
@@ -28,16 +24,6 @@ if ((EUID == 0)); then
 	exit 1
 fi
 
-# The fake docker. $FAKE_RUN picks what the container does.
-#   pass        writes a PASS row for every phase and exits 0
-#   fail        writes those rows and exits 1
-#   stop        leaves summary.tsv empty and read-only, as root does with rootful Docker, and exits 1
-#   stop-all    does the same to host.tsv too, so the host cannot write any row
-#   partial     writes PASS rows, makes host.tsv read-only and exits 1
-#   unreadable  writes PASS rows to a summary.tsv that the host cannot read, and exits 0
-#   bootstrap   writes only the bootstrap row and exits 0
-#   no-pull     fails every pull, as a registry that answers 429 does
-#   half-pull   fails the pull of debian:13 only, and acts like pass for the other image
 mkdir -p "$T/bin"
 cat >"$T/bin/docker" <<'EOF'
 #!/usr/bin/env bash
@@ -82,16 +68,10 @@ unreadable)
 bootstrap) printf '%s\tbootstrap\tPASS\tok\n' "$slug" >"$d/summary.tsv" ;;
 esac
 EOF
-# run.sh waits 30 seconds between pulls, and the fake sleep skips that wait.
 printf '#!/bin/sh\n' >"$T/bin/sleep"
 chmod +x "$T/bin/docker" "$T/bin/sleep"
-# The fake container never runs envsetup, so any file stands in for the binary, and run.sh builds none.
 export ENVSETUP_BIN=$T/bin/sleep
 
-# scenario <fake> [<out>] runs run.sh for ubuntu:24.04 with that fake container.
-# <out> names the report folder, so two scenarios can share one.
-# $EXTRA names one more image to run.
-# It sets $rc, $report and $log.
 scenario() {
 	local name=$1 dir=${2:-$1}
 	echo "== $name${2:+ (in $2)}"
@@ -101,9 +81,7 @@ scenario() {
 	log=$(cat "$T/$dir.$name.log")
 	check "run.sh wrote a report" test -n "$report"
 }
-# problem <text> checks that the report lists ubuntu:24.04 under Problems with that text.
 problem() { grep -qF -- "- \`ubuntu:24.04\` $1" <<<"$report"; }
-# no_none checks that the report is not empty and does not say "None.".
 no_none() { [[ -n "$report" && "$report" != *$'\nNone.'* ]]; }
 
 scenario pass

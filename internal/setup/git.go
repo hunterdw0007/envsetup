@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-// gitKeySet reports whether entries (key=value) set key.
-// git keys are case-insensitive, so it compares them in lower case, like ${key,,}.
 func gitKeySet(entries []string, key string) bool {
 	for _, kv := range entries {
 		k, _, _ := strings.Cut(kv, "=")
@@ -19,23 +17,15 @@ func gitKeySet(entries []string, key string) bool {
 	return false
 }
 
-// gitGlobal prints a key of ~/.gitconfig with its includes, or "" (git config --global --includes <key>).
 func (s *Setup) gitGlobal(key string, quiet bool) string {
 	out, _ := output(s.Cmd("git", "config", "--global", "--includes", key), quiet)
 	return out
 }
 
-// gitUnset is for the dry run (envsetup::git_unset).
-// It is true if key would still have no value after a real run.
-// That means neither ENVSETUP_GIT_CONFIG nor ~/.gitconfig with its includes sets key.
 func (s *Setup) gitUnset(key string) bool {
 	return !gitKeySet(s.Cfg.GitConfig, key) && s.gitGlobal(key, true) == ""
 }
 
-// ConfigureGit writes ENVSETUP_GIT_CONFIG to the generated file (envsetup::configure_git).
-// ~/.gitconfig includes that file.
-// Then it asks for any missing name or email.
-// It never needs sudo, so work lite gets it too.
 func (s *Setup) ConfigureGit() error {
 	generated := s.GitFile
 	entries := s.Cfg.GitConfig
@@ -54,11 +44,6 @@ func (s *Setup) ConfigureGit() error {
 		return nil
 	}
 
-	// The step writes the file again from the start.
-	// So entries that the user removes from config.sh also go away.
-	// It writes to a temporary file first.
-	// So a bad entry leaves the last good file in place.
-	// --add keeps git's rules: the last value wins, and keys with more than one value collect them all.
 	if err := os.MkdirAll(filepath.Dir(generated), 0o777); err != nil {
 		return err
 	}
@@ -69,7 +54,7 @@ func (s *Setup) ConfigureGit() error {
 	for _, kv := range entries {
 		key, value, ok := strings.Cut(kv, "=")
 		if !ok {
-			value = kv // ${kv#*=} keeps the whole entry when it has no "="
+			value = kv
 		}
 		if err := s.Run("git", "config", "--file", tmp, "--add", key, value); err != nil {
 			return err
@@ -87,10 +72,6 @@ func (s *Setup) ConfigureGit() error {
 		s.Success("Included " + generated + " in $HOME/.gitconfig")
 	}
 
-	// --includes is needed, because the name and email may come from config.sh through the generated file.
-	// An empty answer skips the key.
-	// Esc or Ctrl-C also skips it.
-	// So ~/.gitconfig never gets an empty user.name or user.email.
 	hint := map[string]string{"name": "Your name", "email": "you@example.com"}
 	for _, key := range []string{"name", "email"} {
 		if s.gitGlobal("user."+key, true) != "" {

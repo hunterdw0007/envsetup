@@ -1,7 +1,5 @@
 package setup
 
-// This file tests the menu, RunStep and Status (issue #192).
-
 import (
 	"errors"
 	"fmt"
@@ -14,15 +12,10 @@ import (
 	"testing"
 )
 
-// menuSetup returns a Setup whose git runs for real, on a home with no envsetup yet.
-// ENVSETUP_REPO_URL names a folder that is not there, so newestRelease stays on this machine.
-// apt is the only package manager, and dpkg-query reports each package as installed.
 func menuSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	t.Setenv("ENVSETUP_REPO_URL", filepath.Join(t.TempDir(), "no-repo"))
 	t.Setenv("EDITOR", "true")
-	// Under -race, each fake waits 1 s when it exits, and Status runs one fake for each package.
-	// atexit_sleep_ms=0 drops that wait.
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	s, u, f := newTestSetup(t, profile, mode)
 	f.passThrough("git")
@@ -34,7 +27,6 @@ func menuSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	return s, u, f
 }
 
-// menuCapture returns what fn writes to the file that *std points to, such as os.Stdout.
 func menuCapture(t *testing.T, std **os.File, fn func()) string {
 	t.Helper()
 	r, w, err := os.Pipe()
@@ -54,12 +46,10 @@ func menuCapture(t *testing.T, std **os.File, fn func()) string {
 	return <-done
 }
 
-// menuLogged reports whether the fake UI logged a line that starts with prefix.
 func menuLogged(u *fakeUI, prefix string) bool {
 	return slices.ContainsFunc(u.log, func(l string) bool { return strings.HasPrefix(l, prefix) })
 }
 
-// menuCount counts the fake UI's lines that start with prefix.
 func menuCount(u *fakeUI, prefix string) int {
 	n := 0
 	for _, l := range u.log {
@@ -84,12 +74,11 @@ func menuGit(t *testing.T, args ...string) {
 	}
 }
 
-// Each menu item calls its action, and the menu opens again until Quit.
 func TestMainMenuItems(t *testing.T) {
 	for _, tc := range []struct {
 		item    string
-		answers []string // answers to the action's own questions
-		want    string   // a line that only this action logs
+		answers []string
+		want    string
 	}{
 		{"Paste config", []string{cancel}, "write: Paste your settings or shell code."},
 		{"Edit config", nil, "note: Dry run: you are editing a copy of your config."},
@@ -129,7 +118,6 @@ func TestMainMenuItems(t *testing.T) {
 	}
 }
 
-// Without a profile, the menu shows the welcome, and the actions that need a profile fail.
 func TestMainMenuNeedsProfile(t *testing.T) {
 	s, u, f := menuSetup(t, "", "")
 	items := []string{"Install packages", "Run installers", "Preview everything", "Run everything"}
@@ -147,20 +135,18 @@ func TestMainMenuNeedsProfile(t *testing.T) {
 	}
 }
 
-// Esc ends the menu, and so does a real uninstall.
 func TestMainMenuEnds(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	u.answer(cancel)
 	s.MainMenu()
 
 	u.answer("Uninstall", "yes")
-	s.MainMenu() // no Quit is left, so the menu must end by itself
+	s.MainMenu()
 	if !menuLogged(u, "plain: Left in place:") {
 		t.Errorf("Uninstall did not run:\n%s", strings.Join(u.log, "\n"))
 	}
 }
 
-// A work profile shows its mode, and a failed step leaves the menu open.
 func TestMainMenuFailedStep(t *testing.T) {
 	s, u, _ := menuSetup(t, "work", "lite")
 	menuSave(t, s, "profile", "work")
@@ -173,7 +159,6 @@ func TestMainMenuFailedStep(t *testing.T) {
 	}
 }
 
-// Preview everything is a dry run, also in a normal session, and the session stays normal after it.
 func TestPreviewEverythingWritesNothing(t *testing.T) {
 	s, u, f := menuSetup(t, "home", "full")
 	menuSave(t, s, "profile", "home")
@@ -198,7 +183,6 @@ func TestPreviewEverythingWritesNothing(t *testing.T) {
 	}
 }
 
-// A dry run of Run everything also runs Move dotfiles to XDG dirs when ENVSETUP_XDG_NINJA=1.
 func TestRunEverythingDryRun(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	before := snapshotHome(t)
@@ -258,9 +242,9 @@ func TestPickProfile(t *testing.T) {
 	}{
 		{[]string{"work", "lite"}, "work", "lite"},
 		{[]string{"home"}, "home", ""},
-		{[]string{cancel}, "home", ""},             // a cancel saves nothing
-		{[]string{"work", cancel}, "home", ""},     // also at the mode
-		{[]string{"work", "full"}, "work", "full"}, // the mode comes back
+		{[]string{cancel}, "home", ""},
+		{[]string{"work", cancel}, "home", ""},
+		{[]string{"work", "full"}, "work", "full"},
 	} {
 		u.answer(tc.answers...)
 		if err := s.PickProfile(); err != nil {
@@ -272,7 +256,6 @@ func TestPickProfile(t *testing.T) {
 	}
 }
 
-// The labels count what the resolved config holds, so a change in config.sh changes them.
 func TestProfileLabels(t *testing.T) {
 	s, _, _ := menuSetup(t, "", "")
 	label := func(p string) string { return s.profileLabel(p).Desc }
@@ -308,7 +291,6 @@ func TestProfileLabels(t *testing.T) {
 		t.Errorf("home with config.sh = %q, want %q", label("home"), want)
 	}
 
-	// A config.sh that runs exit gives a label without a summary.
 	if err := os.WriteFile(cfgFile, []byte("exit 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -317,8 +299,6 @@ func TestProfileLabels(t *testing.T) {
 	}
 }
 
-// statusReady makes every part that Status checks ok, for the home profile.
-// newestRelease finds v1.2.3 in a local repo.
 func statusReady(t *testing.T, s *Setup, f *fakes) {
 	t.Helper()
 	repo := t.TempDir()
@@ -344,7 +324,6 @@ func statusReady(t *testing.T, s *Setup, f *fakes) {
 	f.set("docker", fakeCmd{})
 }
 
-// menuStatus runs Status and returns the count of missing lines and its output.
 func menuStatus(t *testing.T, s *Setup) (int, string) {
 	t.Helper()
 	var missing int
@@ -375,7 +354,6 @@ func TestStatusOK(t *testing.T) {
 	}
 }
 
-// Each missing part gives one missing line, and the rest stays ok.
 func TestStatusMissing(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -428,8 +406,6 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// A pinned tool that envsetup installed at another version is missing.
-// Work lite checks no packages and no installers.
 func TestStatusWork(t *testing.T) {
 	s, _, f := menuSetup(t, "work", "full")
 	statusReady(t, s, f)
@@ -462,8 +438,6 @@ func TestStatusWork(t *testing.T) {
 	}
 }
 
-// Without config.sh, Status says that envsetup uses its defaults.
-// A config.sh that runs exit returns an error.
 func TestStatusConfig(t *testing.T) {
 	s, _, f := menuSetup(t, "home", "full")
 	statusReady(t, s, f)
@@ -483,7 +457,6 @@ func TestStatusConfig(t *testing.T) {
 
 func TestNewestRelease(t *testing.T) {
 	s, _, f := menuSetup(t, "home", "full")
-	// Out of reach: the repo folder is not there.
 	if got := s.newestRelease(); got != "" {
 		t.Errorf("newestRelease of a missing repo = %q", got)
 	}
@@ -491,7 +464,6 @@ func TestNewestRelease(t *testing.T) {
 		t.Errorf("no unknown release in:\n%s", out)
 	}
 
-	// Without a URL, it asks GitHub, here through a fake git.
 	s.Cfg = nil
 	t.Setenv("ENVSETUP_REPO_URL", "")
 	f.set("git", fakeCmd{Out: "a\trefs/tags/v1.9.0\na\trefs/tags/v1.10.0\n"})
@@ -505,8 +477,6 @@ func TestNewestRelease(t *testing.T) {
 	}
 }
 
-// setup.sh --status returns 0 when every part is ok, and 1 when a part is missing.
-// A config.sh that runs exit gives its exit code.
 func TestMainStatus(t *testing.T) {
 	s, _, f := menuSetup(t, "home", "full")
 	statusReady(t, s, f)

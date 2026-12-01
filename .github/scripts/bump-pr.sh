@@ -1,21 +1,6 @@
 #!/usr/bin/env bash
-# This script opens or updates the one PR that bumps installers/versions.txt.
-# It runs after bump-versions.sh writes that file in this checkout of main.
-# Then it starts the distros workflow on the PR's branch.
-# That workflow installs the work profile's tools from the new pins.
 #
-#   bump-pr.sh <changes.md>   the list that bump-versions.sh printed
 #
-# .github/workflows/bump-versions.yml runs this script every week.
-# .github/workflows/drop-eol-distros.yml runs it every month for tests/distros/run.sh.
-# That workflow sets these variables:
-#   BUMP_BRANCH  the PR's branch (default: bump-versions)
-#   BUMP_FILE    the file that the PR changes (default: installers/versions.txt)
-#   BUMP_TITLE   the PR's title and the commit's first line
-#   BUMP_BODY    a file with the PR's description, instead of the text below
-#   BUMP_COMPARE "list" to compare the list of changes, not the file (see below)
-# PUSH_TOKEN and GH_TOKEN must not be GITHUB_TOKEN.
-# A push or PR made with GITHUB_TOKEN starts no workflows, so the PR would get no CI.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -30,19 +15,12 @@ if git diff --quiet -- "$file"; then
 	echo "$file has no changes."
 	exit 0
 fi
-# The git config goes through the environment, so the token is in no file and no argument.
-# Hooks are off.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
 if [[ -n "${PUSH_TOKEN:-}" ]]; then
 	export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_1="http.$server/.extraheader"
 	GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
 	export GIT_CONFIG_VALUE_1
 fi
-# The PR may already have this change.
-# Then a push of the same change would only run CI again.
-# With BUMP_COMPARE=list, the script compares the top-level items of <changes.md>, not the file.
-# The bot's last commit on the branch holds the old list.
-# So a change to the file on main does not erase fixes that people pushed to the branch.
 same=false
 if git fetch -q origin "refs/heads/$branch" 2>/dev/null; then
 	if [[ "${BUMP_COMPARE:-}" == list ]]; then
@@ -65,8 +43,6 @@ $title
 
 $(<"$changes")
 EOF
-# Each week the branch gets a new commit on top of main, so it never falls behind main.
-# This push replaces anything that someone pushed to the branch by hand.
 git push -q --force origin "HEAD:refs/heads/$branch"
 
 body=$(mktemp)

@@ -8,7 +8,6 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-// InstallPackages installs the resolved packages with the package manager (envsetup::install_packages).
 func (s *Setup) InstallPackages() error {
 	if s.Lite() {
 		s.Warn("work (lite) does not assume sudo, so it installs no packages.")
@@ -48,9 +47,6 @@ func (s *Setup) InstallPackages() error {
 
 var rhelID = regexp.MustCompile(`^(rhel|ol)$`)
 
-// enableEPEL asks before it adds EPEL (envsetup::enable_epel).
-// RHEL and similar systems ship fewer packages.
-// fzf, ripgrep, bat, htop, neovim and about ten more listed packages come from EPEL.
 func (s *Setup) enableEPEL() error {
 	guide := "To turn on EPEL yourself, see https://docs.fedoraproject.org/en-US/epel/getting-started/"
 	id, _ := s.libOutput("envsetup::os_release", "ID")
@@ -62,8 +58,6 @@ func (s *Setup) enableEPEL() error {
 	if s.Quiet("rpm", "-q", "epel-release", "oracle-epel-release-el8", "oracle-epel-release-el9", "oracle-epel-release-el10") == nil {
 		return nil
 	}
-	// RHEL's own repos have no epel-release.
-	// envsetup does not install it from a URL, because the URL names no version.
 	if id == "rhel" {
 		s.Warn("EPEL is off. envsetup installs what the repos of RHEL have.", guide)
 		return nil
@@ -85,15 +79,12 @@ func (s *Setup) enableEPEL() error {
 		s.Warn("Couldn't turn on EPEL. envsetup installs what the repos of "+id+" have.", guide)
 		return nil
 	}
-	// Some EPEL packages need the CodeReady Builder repo.
-	// The epel-release package includes the helper that turns it on.
 	if HasCmd("crb") {
 		return s.AsRoot("crb", "enable")
 	}
 	return nil
 }
 
-// pkgInstalled reports whether the package manager has the package (envsetup::pkg_installed).
 func (s *Setup) pkgInstalled(manager, name string) bool {
 	switch manager {
 	case "apt":
@@ -112,7 +103,6 @@ func (s *Setup) pkgInstalled(manager, name string) bool {
 	return false
 }
 
-// quietOutput returns a command's stdout like $(cmd 2>/dev/null), and ignores its error.
 func (s *Setup) quietOutput(name string, args ...string) string {
 	out, _ := output(s.Cmd(name, args...), true)
 	return out

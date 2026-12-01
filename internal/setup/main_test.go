@@ -12,8 +12,6 @@ import (
 	"time"
 )
 
-// This file tests Main and the code around it: exit codes, root and version.
-
 func TestExitCode(t *testing.T) {
 	sigterm := exec.Command("sh", "-c", "kill -TERM $$").Run()
 	tests := []struct {
@@ -32,7 +30,7 @@ func TestExitCode(t *testing.T) {
 			t.Errorf("%s: exitCode = %d, want %d", tt.name, got, tt.exit)
 		}
 		if tt.err == nil {
-			continue // stepCode only gets a failure
+			continue
 		}
 		if got := stepCode(tt.err); got != tt.step {
 			t.Errorf("%s: stepCode = %d, want %d", tt.name, got, tt.step)
@@ -65,7 +63,6 @@ func TestRoot(t *testing.T) {
 	if got, err := (&Setup{}).root(); got != want || err != nil {
 		t.Errorf("root with ENVSETUP_FILES = %q, %v; want %q", got, err, want)
 	}
-	// The test binary is in a folder without lib/common.sh.
 	os.Unsetenv("ENVSETUP_FILES")
 	if got, err := (&Setup{}).root(); got != "" || err == nil {
 		t.Errorf("root with neither = %q, %v; want an error", got, err)
@@ -104,7 +101,7 @@ func TestVersion(t *testing.T) {
 		t.Errorf("calls = %q, want %q", c, want)
 	}
 
-	f.set("git", fakeCmd{Code: 128}) // not a clone
+	f.set("git", fakeCmd{Code: 128})
 	if got := s.version("v9.9.9"); got != "v9.9.9" {
 		t.Errorf("a built version: version = %q, want v9.9.9", got)
 	}
@@ -122,8 +119,6 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-// scriptUI makes Main answer from these lists, like the smoke test (internal/ui/script.go).
-// It returns the path of the log of each question.
 func scriptUI(t *testing.T, choices, confirms []string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -151,17 +146,12 @@ func scriptUI(t *testing.T, choices, confirms []string) string {
 	return filepath.Join(dir, "log")
 }
 
-// mainTest gives Main a sandbox, fake commands and a TMPDIR of its own.
-// The returned check fails the test if Main left a temporary folder.
 func mainTest(t *testing.T) (home string, f *fakes, tmpLeft func()) {
 	t.Helper()
 	home = sandbox(t)
 	t.Setenv("SHELL", "/bin/bash")
 	f = fakeCommands(t)
-	// Main reads its version from the clone, and lib/config.sh reads git/gitconfig.
 	f.realGit()
-	// --status looks up the newest release with git ls-remote.
-	// A folder that is not there keeps that call on this machine.
 	t.Setenv("ENVSETUP_REPO_URL", filepath.Join(t.TempDir(), "no-repo"))
 	t.Cleanup(func() {
 		for _, c := range f.calls() {
@@ -196,8 +186,7 @@ func TestMainDryRun(t *testing.T) {
 func TestMainStatusOption(t *testing.T) {
 	_, f, tmpLeft := mainTest(t)
 	scriptUI(t, nil, nil)
-	f.set("curl", fakeCmd{Code: 6}) // GitHub is out of reach
-	// Nothing is set up, so --status reports missing parts.
+	f.set("curl", fakeCmd{Code: 6})
 	if got := Main([]string{"--status"}, ""); got != 1 {
 		t.Errorf("Main(--status) = %d, want 1", got)
 	}
@@ -210,7 +199,6 @@ func TestMainUninstall(t *testing.T) {
 	if err := os.WriteFile(rc, []byte("mine\n"+RCBegin+"\nx\n"+RCEnd+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Remove envsetup? yes. Every later question about what you own: keep.
 	scriptUI(t, nil, []string{"yes"})
 	if got := Main([]string{"--uninstall"}, ""); got != 0 {
 		t.Errorf("Main(--uninstall) = %d, want 0", got)
@@ -220,7 +208,6 @@ func TestMainUninstall(t *testing.T) {
 	}
 	tmpLeft()
 
-	// A cancelled uninstall is not an error.
 	scriptUI(t, nil, []string{"no"})
 	if got := Main([]string{"--uninstall"}, ""); got != 0 {
 		t.Errorf("Main(--uninstall) cancelled = %d, want 0", got)
@@ -237,7 +224,6 @@ func TestMainEditConfig(t *testing.T) {
 	if !isFile(home + "/.config/envsetup/config.sh") {
 		t.Error("--edit-config did not create config.sh")
 	}
-	// A failed editor ends envsetup with the editor's own code.
 	editor := t.TempDir() + "/editor"
 	if err := os.WriteFile(editor, []byte("#!/bin/sh\nexit 7\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -264,7 +250,6 @@ func TestMainConfig(t *testing.T) {
 	}
 	tmpLeft()
 
-	// A config.sh with a syntax error fails the step, and Main ends with 1.
 	if err := os.WriteFile(extra, []byte("if\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -274,16 +259,13 @@ func TestMainConfig(t *testing.T) {
 	}
 }
 
-// TestMainLeaksNoHandler checks that Main stops its signal handler when it returns (#194).
 func TestMainLeaksNoHandler(t *testing.T) {
 	sandbox(t)
-	// The first call starts os/signal's own goroutine, which stays.
 	Main([]string{"--help"}, "")
 	before := runtime.NumGoroutine()
 	for range 5 {
 		Main([]string{"--help"}, "")
 	}
-	// A stopped handler's goroutine ends soon after Main returns.
 	deadline := time.Now().Add(2 * time.Second)
 	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
@@ -293,8 +275,6 @@ func TestMainLeaksNoHandler(t *testing.T) {
 	}
 }
 
-// TestMainSIGINT runs Main in a child process, so the signal does not stop go test.
-// The scripted menu sends SIGINT to its process group, as Ctrl-C does.
 func TestMainSIGINT(t *testing.T) {
 	if os.Getenv("ENVSETUP_TEST_SIGINT") != "" {
 		os.Exit(Main([]string{"--dry-run"}, ""))
@@ -310,7 +290,7 @@ func TestMainSIGINT(t *testing.T) {
 	}
 	c := exec.Command(exe, "-test.run=^TestMainSIGINT$")
 	c.Env = append(os.Environ(), "ENVSETUP_TEST_SIGINT=1")
-	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // its own process group
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	out, err := c.CombinedOutput()
 	if got := exitCode(err); got != 130 {
 		t.Errorf("Main after SIGINT ended with %d, want 130\n%s", got, out)

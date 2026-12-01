@@ -8,15 +8,8 @@ import (
 	"strings"
 )
 
-// This file holds "Check status" and setup.sh --status.
-// The check reads the machine and changes nothing.
-// So it needs no dry-run checks.
-// Each line starts with "ok" or "missing".
-
-// statusLines counts the missing lines (envsetup::status_line).
 type statusLines struct{ missing int }
 
-// line prints one line and counts each missing line.
 func (l *statusLines) line(kind, text string) {
 	fmt.Printf("%-8s %s\n", kind, text)
 	if kind == "missing" {
@@ -24,10 +17,6 @@ func (l *statusLines) line(kind, text string) {
 	}
 }
 
-// Status prints one line for each part of the setup (envsetup::status).
-// It returns the number of missing lines.
-// It returns an *ExitError when config.sh runs exit.
-// That ended setup.sh for --status, and only the step in the menu.
 func (s *Setup) Status() (int, error) {
 	var l statusLines
 
@@ -47,7 +36,6 @@ func (s *Setup) Status() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	// The bash version loaded the config into its own shell, like LoadConfig.
 	s.Cfg = cfg
 	s.setenv(cfg)
 	s.warned = cfg.Warning
@@ -77,7 +65,6 @@ func (s *Setup) Status() (int, error) {
 		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Configure git")
 	}
 
-	// Work lite installs nothing, and without a profile nothing is chosen yet.
 	if profile != "" && !s.Lite() {
 		s.statusPackages(&l)
 		s.statusInstallers(&l)
@@ -137,13 +124,8 @@ func (s *Setup) statusInstallers(l *statusLines) {
 	}
 }
 
-// A tool installer exits early with "envsetup::has_cmd <command> && exit 0".
-// A pinned one uses "envsetup::up_to_date <name> <command> && exit 0" instead.
-// Other installers are setup steps without a tool, so the check skips them.
 var installerCheck = regexp.MustCompilePOSIX(`^envsetup::(has_cmd|up_to_date [^ ]+) ([^ ]+) && exit 0`)
 
-// installerCmd returns the command of the last early-exit check in a script, or "".
-// Like `while read -r line`, it trims spaces and tabs, and skips a last line without a newline.
 func installerCmd(script string) string {
 	lines := strings.Split(script, "\n")
 	cmd := ""
@@ -157,11 +139,8 @@ func installerCmd(script string) string {
 
 var releaseTag = regexp.MustCompile(`refs/tags/(v[0-9]*\.[0-9]*\.[0-9]*)$`)
 
-// newestRelease prints the newest release tag in the envsetup repo (envsetup::newest_release).
-// It prints nothing when the repo is out of reach, for example offline.
 func (s *Setup) newestRelease() string {
 	url := os.Getenv("ENVSETUP_REPO_URL")
-	// The menu loaded config.sh before, and the bash version kept its variables, also those without export.
 	if s.Cfg != nil {
 		url = s.Cfg.RepoURL
 	}
@@ -175,7 +154,6 @@ func (s *Setup) newestRelease() string {
 	return newestTag(string(out))
 }
 
-// newestTag picks the highest vX.Y.Z tag from `git ls-remote` output, like `sed | sort -V | tail -n 1`.
 func newestTag(lsRemote string) string {
 	best := ""
 	for _, line := range strings.Split(lsRemote, "\n") {
@@ -186,9 +164,6 @@ func newestTag(lsRemote string) string {
 	return best
 }
 
-// versionCompare orders two strings like `sort -V` (GNU filevercmp without file suffixes).
-// Runs of digits compare as numbers, and the other characters compare in Debian's version order.
-// Equal versions fall back to plain string order, as sort does.
 func versionCompare(a, b string) int {
 	if r := verrevcmp(a, b); r != 0 {
 		return r
@@ -198,7 +173,6 @@ func versionCompare(a, b string) int {
 
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 
-// order ranks a character: digits and the end first, then letters, then everything else.
 func order(s string, i int) int {
 	switch {
 	case i >= len(s):
@@ -251,7 +225,6 @@ func verrevcmp(a, b string) int {
 	return 0
 }
 
-// setenv sets the environment that envsetup started with, plus what config.sh exported.
 func (s *Setup) setenv(c *Config) {
 	if s.startEnv != nil {
 		os.Clearenv()

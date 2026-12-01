@@ -1,14 +1,7 @@
 name: distros
 
-# This workflow runs every week, and on demand (Actions tab > distros > Run workflow).
-# It tests envsetup on many distros with real package installs.
-# That takes too long for every push.
-# See tests/distros/run.sh.
-# The report goes to the run summary and to an artifact.
-# A failed weekly run opens an issue, or comments on the open issue.
 on:
   schedule:
-    # It runs on Thursdays, apart from Monday's bump-versions run and the distros run that it starts.
     - cron: "0 6 * * 4"
   workflow_dispatch:
     inputs:
@@ -31,13 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The containers mount this checkout and run vendor installers.
-          # So keep the token out of the checkout.
-          # Every clone in the tests is local.
           persist-credentials: false
 
-      # The containers run this binary at /envsetup-bin/envsetup.
-      # run.sh mounts it from the path in ENVSETUP_BIN.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -53,7 +41,6 @@ jobs:
           DISTROS_OUT: ${{ runner.temp }}/distros-report
           JOBS: "4"
         run: |
-          # Allow only the characters of image names, because $IMAGES is split into words below.
           re='^[a-z0-9./:_ -]*$'
           [[ $IMAGES =~ $re ]] || { echo "::error::images may only contain a-z 0-9 . / : _ - and spaces"; exit 1; }
           # shellcheck disable=SC2086 # split on purpose, one image per word
@@ -75,7 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      issues: write # this job only, and it runs no repo code
+      issues: write
     steps:
       - name: Open or comment on the issue
         env:

@@ -532,3 +532,104 @@ func TestMainStatus(t *testing.T) {
 		t.Errorf("--status with exit 5 in config.sh = %d, want 5", code)
 	}
 }
+
+func TestMenuPreviews(t *testing.T) {
+	s, _, _ := menuSetup(t, "home", "full")
+	all := func(profile string) map[string]string {
+		got := map[string]string{}
+		for _, n := range menuTree {
+			for _, o := range append(s.withPreviews(menuOptions([]menuNode{n}), profile), s.withPreviews(menuOptions(n.children), profile)...) {
+				got[o.Value] = o.Preview
+			}
+		}
+		return got
+	}
+	home := all("home")
+	seen := map[string]string{}
+	for id, p := range home {
+		if p == "" || seen[p] != "" {
+			t.Errorf("%q has an empty preview or the same preview as %q: %q", id, seen[p], p)
+		}
+		seen[p] = id
+		if strings.Contains(p, "Dry run") || strings.Contains(p, "Select a profile") {
+			t.Errorf("%q: %q", id, p)
+		}
+	}
+	if len(home) != 19 {
+		t.Errorf("got %d previews, want 19", len(home))
+	}
+	pkgs := fmt.Sprintf("Installs %d packages ", len(s.Cfg.ResolvedPackages))
+	if p := home["software/packages"]; len(s.Cfg.ResolvedPackages) < 2 || !strings.Contains(p, pkgs) || strings.Contains(p, s.Cfg.ResolvedPackages[0]+",") {
+		t.Errorf("packages preview = %q, want %q and no list of names", p, pkgs)
+	}
+	if p := home["profile"]; !strings.Contains(p, "in ~/.config/envsetup.") || !strings.Contains(p, "Uninstall deletes the choice.") {
+		t.Errorf("profile preview = %q, want the state folder", p)
+	}
+	if p := home["shell/link"]; !strings.Contains(p, "No sudo, no network.") {
+		t.Errorf("bash link preview = %q", p)
+	}
+	if p := home["run"]; strings.Contains(p, "XDG") {
+		t.Errorf("run preview without ENVSETUP_XDG_NINJA = %q", p)
+	}
+	s.Cfg.Shell, s.Cfg.XDGNinja = "zsh", "1"
+	if p := all("home")["shell/link"]; strings.Contains(p, "No sudo") || !strings.Contains(p, "Set up zsh + oh-my-zsh (sudo, network).") {
+		t.Errorf("zsh link preview = %q", p)
+	}
+	if p := all("home")["run"]; !strings.Contains(p, "and Set up SSH key. Then it runs Move dotfiles to XDG dirs.") {
+		t.Errorf("run preview with ENVSETUP_XDG_NINJA=1 = %q", p)
+	}
+	for id, p := range all("home") {
+		for _, sentence := range strings.SplitAfter(p, ". ") {
+			if n := len(strings.Fields(sentence)); n > 20 {
+				t.Errorf("%q has a sentence of %d words: %q", id, n, sentence)
+			}
+		}
+	}
+	if p := home["software/installers"]; !strings.Contains(p, "Runs 1 installer.") || strings.Contains(p, "docker") {
+		t.Errorf("installers preview = %q", p)
+	}
+	if p := home["shell/link"]; !strings.Contains(p, "~/.local/share/envsetup") {
+		t.Errorf("link preview = %q, want the copy's path under ~", p)
+	}
+
+	work, err := s.Load("work", "full", s.UserConfig, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Cfg = work
+	want := fmt.Sprintf("Runs %d installers.", len(work.ResolvedInstallers))
+	if p := all("work")["software/installers"]; len(work.ResolvedInstallers) < 2 || !strings.Contains(p, want) {
+		t.Errorf("work installers preview = %q, want %q", p, want)
+	}
+
+	s.Cfg.Mode = "lite"
+	if p := all("work")["software/packages"]; p != "Work lite installs no packages, so it needs no sudo." {
+		t.Errorf("lite packages preview = %q", p)
+	}
+	if p := all("work")["shell/zsh"]; !strings.HasPrefix(p, "Work lite installs nothing") {
+		t.Errorf("lite zsh preview = %q", p)
+	}
+	if p := all("work")["run"]; !strings.Contains(p, "needs no sudo") {
+		t.Errorf("lite run preview = %q", p)
+	}
+
+	if s.Cfg, err = s.Load("", "full", s.UserConfig, true); err != nil {
+		t.Fatal(err)
+	}
+	none := all("")
+	for _, id := range []string{"preview", "run", "software", "software/packages", "software/installers"} {
+		if !strings.HasPrefix(none[id], "Select a profile first. ") {
+			t.Errorf("%q before a profile = %q", id, none[id])
+		}
+	}
+	if strings.Contains(none["profile"], "Select a profile first") {
+		t.Errorf("profile before a profile = %q", none["profile"])
+	}
+
+	s.DryRun = true
+	for id, p := range all("work") {
+		if !strings.HasPrefix(p, "Dry run: nothing changes. ") {
+			t.Errorf("%q in a dry run = %q", id, p)
+		}
+	}
+}

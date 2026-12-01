@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func match(query, text string) (score int, ok bool) {
@@ -60,6 +61,9 @@ type filterSelect struct {
 	query     []rune
 	filtering bool
 	none      bool
+	previews  map[string]string
+	width     int
+	rows      int
 }
 
 func newFilterSelect(header string, all []huh.Option[string], labels []string) *filterSelect {
@@ -130,4 +134,34 @@ func (f *filterSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
 
 func (f *filterSelect) KeyBinds() []key.Binding {
 	return append([]key.Binding{filterKey}, f.Select.KeyBinds()...)
+}
+
+const previewLines = 5
+
+func (f *filterSelect) View() string {
+	list := f.Select.View()
+	if f.previews == nil {
+		return list
+	}
+	f.rows = max(f.rows, lipgloss.Height(list))
+	hovered, _ := f.Select.Hovered()
+	box := previewStyle.Width(cmp.Or(f.width, 80)).Height(previewLines).MaxHeight(previewLines + 1)
+	return lipgloss.NewStyle().Height(f.rows).Render(list) + "\n" + box.Render(f.previews[hovered])
+}
+
+func (f *filterSelect) WithWidth(width int) huh.Field {
+	f.width = width
+	f.Select.WithWidth(width)
+	return f
+}
+
+func (f *filterSelect) WithHeight(height int) huh.Field {
+	if f.previews != nil && height-previewLines-1 >= previewLines {
+		height -= previewLines + 1
+	} else {
+		f.previews = nil
+	}
+	f.rows = 0
+	f.Select.WithHeight(height)
+	return f
 }

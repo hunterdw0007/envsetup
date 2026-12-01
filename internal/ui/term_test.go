@@ -5,8 +5,12 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -192,5 +196,86 @@ func TestFormsPrintNoErrorOnSuccess(t *testing.T) {
 	w.Close()
 	if got, _ := io.ReadAll(r); len(got) > 0 {
 		t.Errorf("the forms printed %q to stderr", got)
+	}
+}
+
+func TestChoosePreview(t *testing.T) {
+	var opts []Option
+	for _, name := range []string{"apple", "banana", "cherry", "date", "elder", "fig", "grape", "kiwi", "lemon", "mango", "quit"} {
+		opts = append(opts, Option{Value: name, Desc: "fruit", Preview: "About " + name + ": " + strings.Repeat(name+" is good. ", 40)})
+	}
+	opts[1].Preview = "Short banana text."
+	f := form(newChooser("", opts))
+	f.Init()
+	f.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	press := func(keys string) {
+		for _, r := range keys {
+			f.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		}
+	}
+	view := func() []string { return strings.Split(ansi.ReplaceAllString(f.View(), ""), "\n") }
+	first := view()
+	if len(first) > 24 {
+		t.Fatalf("the menu is %d lines high, more than 24:\n%s", len(first), strings.Join(first, "\n"))
+	}
+	top := slices.IndexFunc(first, func(l string) bool { return strings.Contains(l, "About apple:") })
+	if top < 12 {
+		t.Fatalf("the preview starts on line %d, not below the 11 items:\n%s", top, strings.Join(first, "\n"))
+	}
+	for _, tc := range []struct {
+		keys, item, preview string
+	}{
+		{"", "> apple", "About apple: apple is good."},
+		{"j", "> banana", "Short banana text."},
+		{"jj", "> date", "About date: date is good."},
+		{"/mn", "> mango", "About mango: mango is good."},
+		{"\x7f\x7fqt", "> quit", "About quit: quit is good."},
+		{"zz", "> no match", ""},
+	} {
+		press(tc.keys)
+		lines := view()
+		text := strings.Join(lines, "\n")
+		if got := strings.TrimSpace(lines[top]); !strings.Contains(text, tc.item) || !strings.HasPrefix(got, tc.preview) || (tc.preview == "") != (got == "") {
+			t.Errorf("after %q: want %q highlighted and line %d to start with %q, got %q:\n%s", tc.keys, tc.item, top, tc.preview, got, text)
+		}
+		if len(lines) != len(first) {
+			t.Errorf("after %q: the menu is %d lines high, want %d:\n%s", tc.keys, len(lines), len(first), text)
+		}
+		for _, l := range lines {
+			if w := lipgloss.Width(l); w > 80 {
+				t.Errorf("after %q: a line is %d columns wide: %q", tc.keys, w, l)
+			}
+		}
+	}
+}
+
+func TestChoosePreviewShortTerminal(t *testing.T) {
+	names := []string{"apple", "banana", "cherry", "date", "elder", "fig", "grape", "kiwi", "lemon", "mango", "quit"}
+	render := func(preview bool) string {
+		var opts []Option
+		for _, name := range names {
+			o := Option{Value: name}
+			if preview {
+				o.Preview = "About " + name
+			}
+			opts = append(opts, o)
+		}
+		f := form(newChooser("", opts))
+		f.Init()
+		f.Update(tea.WindowSizeMsg{Width: 80, Height: 10})
+		return ansi.ReplaceAllString(f.View(), "")
+	}
+	with, without := render(true), render(false)
+	if with != without || !strings.Contains(with, "> apple") || !strings.Contains(with, "kiwi") {
+		t.Errorf("on a 10-line terminal, want the list as it is without previews:\n%s\nwant:\n%s", with, without)
+	}
+}
+
+func TestChooseWithoutPreview(t *testing.T) {
+	f := form(newChooser("Pick", Options("a", "b")))
+	f.Init()
+	f.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if got := len(strings.Split(f.View(), "\n")); got > 5 {
+		t.Errorf("a list without previews is %d lines high, want no space for a preview", got)
 	}
 }

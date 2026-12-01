@@ -80,14 +80,14 @@ func (s *Setup) MainMenu() {
 		if profile == "work" {
 			label += " (" + s.Cfg.Mode + ")"
 		}
-		opts := menuOptions(menuTree)
+		opts := s.withPreviews(menuOptions(menuTree), profile)
 		opts[0].Label += " (current: " + label + ")"
 		choice, ok := s.UI.Choose("", opts...)
 		if !ok {
 			return
 		}
 		if group, isGroup := menuGroup(choice); isGroup {
-			if choice, ok = s.UI.Choose(group.name, menuOptions(group.children)...); !ok {
+			if choice, ok = s.UI.Choose(group.name, s.withPreviews(menuOptions(group.children), profile)...); !ok {
 				continue
 			}
 		}
@@ -146,6 +146,116 @@ func (s *Setup) MainMenu() {
 			return
 		}
 	}
+}
+
+func (s *Setup) withPreviews(opts []ui.Option, profile string) []ui.Option {
+	for i := range opts {
+		opts[i].Preview = s.menuPreview(opts[i].Value, profile)
+	}
+	return opts
+}
+
+func (s *Setup) menuPreview(id, profile string) string {
+	text := s.actionPreview(id, profile)
+	if s.DryRun {
+		text = "Dry run: nothing changes. " + text
+	}
+	return text
+}
+
+func (s *Setup) actionPreview(id, profile string) string {
+	pkgs := len(s.Cfg.ResolvedPackages)
+	scripts := len(s.Cfg.ResolvedInstallers)
+	needsProfile := "Select a profile first. "
+	if profile != "" {
+		needsProfile = ""
+	}
+	switch id {
+	case "profile":
+		return "Tells envsetup what kind of machine this is: home or work. " +
+			"It saves your choice in " + s.tilde(s.StateDir) + ". You can change it at any time. " +
+			"No sudo, no network. Uninstall deletes the choice."
+	case "preview":
+		return needsProfile + "Shows what Run everything would do on this machine. It changes nothing."
+	case "run":
+		steps := fmt.Sprintf("Runs Link shell config, Configure git, Install packages (%d), Run installers (%d) and Set up SSH key.", pkgs, scripts)
+		if s.Cfg.XDGNinja == "1" {
+			steps += " Then it runs Move dotfiles to XDG dirs."
+		}
+		return needsProfile + steps + " " + s.sudoNote() +
+			" It asks before it changes what may be yours. Uninstall undoes it, but keeps packages and tools."
+	case "config":
+		return "Opens Paste config and Edit config. They change your own config.sh, never this repo."
+	case "config/paste":
+		return "Adds the text that you paste to the end of config.sh, or saves it as a file in shell.d. " +
+			"It saves nothing when bash -n finds an error. No sudo, no network. Uninstall asks before it deletes config.sh."
+	case "config/edit":
+		return "Opens config.sh in $EDITOR, and creates it from config.example.sh if it is missing. " +
+			"It shows each setting that changed. No sudo, no network. Uninstall asks before it deletes config.sh."
+	case "shell":
+		return "Opens Link shell config, Set up zsh + oh-my-zsh and Move dotfiles to XDG dirs."
+	case "shell/link":
+		changes := "No sudo, no network."
+		if s.Cfg.Shell == "zsh" {
+			changes = "ENVSETUP_SHELL is zsh, so it also runs Set up zsh + oh-my-zsh (sudo, network)."
+		}
+		return "Copies shell/ to " + s.tilde(s.Data) + " and adds a block to your shell startup file, ~/.bashrc, that loads it. " +
+			changes + " Uninstall removes the block and the copy."
+	case "shell/zsh":
+		install := "Installs zsh if it is missing (sudo), and oh-my-zsh from github.com (network). "
+		if s.Lite() {
+			install = "Work lite installs nothing, so zsh must already be installed. "
+		}
+		return install + "It links the shell config into ~/.zshrc, and asks before it changes your login shell. " +
+			"Uninstall removes the block, and asks before it sets your login shell back to bash."
+	case "shell/xdg":
+		return "Downloads xdg-ninja's notes (network) and moves dotfiles out of $HOME into ~/.config, ~/.local and ~/.cache. " +
+			"It lists the moves and asks first. No sudo. Uninstall moves the dotfiles back."
+	case "git":
+		return "Opens Configure git and Set up SSH key."
+	case "git/configure":
+		return "Writes envsetup's git settings to " + s.tilde(s.GitFile) + " and includes it from ~/.gitconfig. " +
+			"It asks for your name and email. No sudo, no network. Uninstall removes the include."
+	case "git/ssh":
+		return "Creates ~/.ssh/id_ed25519 if it is missing. No sudo. " +
+			"It asks before it adds the key to GitHub with gh (network), and before it signs your commits. " +
+			"Uninstall removes the signing settings and asks before it deletes the key."
+	case "software":
+		return needsProfile + fmt.Sprintf("Opens Install packages (%d) and Run installers (%d). ", pkgs, scripts) + s.sudoNote()
+	case "software/packages":
+		if s.Lite() {
+			return "Work lite installs no packages, so it needs no sudo."
+		}
+		return needsProfile + "Installs " + plural(pkgs, "package") + " with the package manager (sudo, network). " +
+			"It skips installed packages. On RHEL and similar systems, it may ask to turn on EPEL. Uninstall keeps the packages."
+	case "software/installers":
+		if s.Lite() {
+			return "Work lite runs no installers, so it needs no sudo."
+		}
+		return needsProfile + "Runs " + plural(scripts, "installer") + ". Each one downloads a pinned tool and checks it (sudo, network). " +
+			"It skips installed tools. It asks nothing first, and Uninstall keeps the tools."
+	case "status":
+		return "Checks what envsetup set up on this machine, and shows ok or missing for each part. It changes nothing."
+	case "uninstall":
+		return "Removes the block in your shell startup files, the copy of shell/, the git include and the SSH signing settings. " +
+			"It moves back the dotfiles that envsetup moved. It asks first, and asks before it deletes what may be yours. " +
+			"It asks before it sets your login shell back to bash. It keeps packages and tools."
+	}
+	return "Closes the menu. It changes nothing."
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+func (s *Setup) sudoNote() string {
+	if s.Lite() {
+		return "Work lite skips packages and installers, so it needs no sudo."
+	}
+	return "It uses sudo and the network."
 }
 
 func (s *Setup) RunEverything() {

@@ -81,17 +81,17 @@ var desc = lipgloss.NewStyle().Foreground(grey)
 func (t term) Choose(header string, options ...Option) (string, bool) {
 	var choice string
 	opts := make([]huh.Option[string], len(options))
+	labels := make([]string, len(options))
 	for i, o := range options {
-		key := o.label()
+		labels[i] = o.label()
+		key := labels[i]
 		if o.Desc != "" {
 			key += "  " + desc.Render(o.Desc)
 		}
 		opts[i] = huh.NewOption(key, o.Value)
 	}
-	sel := huh.NewSelect[string]().Options(opts...).Value(&choice)
-	if header != "" {
-		sel = sel.Title(header)
-	}
+	sel := newFilterSelect(header, opts, labels)
+	sel.Value(&choice)
 	if !t.run(sel) {
 		return "", false
 	}

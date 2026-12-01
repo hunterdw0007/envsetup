@@ -12,7 +12,7 @@ ADRs 0003 to 0014 hold the decisions that code comments recorded before ADR 0002
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| [0001](https://github.com/hunterdw0007/envsetup/issues/229) | The menu tree and its types of item | proposed (#229) |
+| [0001](0001-menu-tree.md) | The menu tree and its types of item | proposed |
 | [0002](0002-no-code-comments.md) | No code comments | accepted |
 | [0003](0003-release-flow.md) | The release flow | accepted |
 | [0004](0004-automated-update-prs.md) | Automated update PRs | accepted |

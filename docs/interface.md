@@ -95,6 +95,39 @@ The names of these menu actions are part of the API:
 The actions that **Run everything** runs, and their order, are part of the API too.
 The [README](../README.md#use-the-menu) explains each action.
 
+### Menu path IDs (unstable)
+
+The menu is a tree.
+A group, such as **Shell**, opens a list of its actions.
+Each item in the tree has a path ID, such as `shell/link`.
+The scripted UI and the smoke test name each item by its path ID.
+
+Path IDs are not part of the API yet.
+They can change while users test the menu.
+[ADR 0015](adr/0015-unstable-menu-path-ids.md) explains why.
+
+| Path ID | Name |
+| --- | --- |
+| `profile` | **Select profile** |
+| `preview` | **Preview everything** |
+| `run` | **Run everything** |
+| `config` | **Config** (group) |
+| `config/paste` | **Paste config** |
+| `config/edit` | **Edit config** |
+| `shell` | **Shell** (group) |
+| `shell/link` | **Link shell config** |
+| `shell/zsh` | **Set up zsh + oh-my-zsh** |
+| `shell/xdg` | **Move dotfiles to XDG dirs** |
+| `git` | **Git** (group) |
+| `git/configure` | **Configure git** |
+| `git/ssh` | **Set up SSH key** |
+| `software` | **Software** (group) |
+| `software/packages` | **Install packages** |
+| `software/installers` | **Run installers** |
+| `status` | **Check status** |
+| `uninstall` | **Uninstall** |
+| `quit` | **Quit** |
+
 ## Shell config
 
 The aliases, functions and environment variables in `shell/` are part of the API.

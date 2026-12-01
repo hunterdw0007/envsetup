@@ -9,9 +9,57 @@ import (
 	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
-var actions = []string{"Paste config", "Edit config", "Link shell config",
-	"Set up zsh + oh-my-zsh", "Configure git", "Set up SSH key", "Install packages", "Run installers",
-	"Move dotfiles to XDG dirs", "Preview everything", "Run everything", "Check status", "Uninstall", "Quit"}
+type menuNode struct {
+	id, name string
+	children []menuNode
+}
+
+var menuTree = []menuNode{
+	{id: "profile", name: "Select profile"},
+	{id: "preview", name: "Preview everything"},
+	{id: "run", name: "Run everything"},
+	{id: "config", name: "Config", children: []menuNode{
+		{id: "config/paste", name: "Paste config"},
+		{id: "config/edit", name: "Edit config"},
+	}},
+	{id: "shell", name: "Shell", children: []menuNode{
+		{id: "shell/link", name: "Link shell config"},
+		{id: "shell/zsh", name: "Set up zsh + oh-my-zsh"},
+		{id: "shell/xdg", name: "Move dotfiles to XDG dirs"},
+	}},
+	{id: "git", name: "Git", children: []menuNode{
+		{id: "git/configure", name: "Configure git"},
+		{id: "git/ssh", name: "Set up SSH key"},
+	}},
+	{id: "software", name: "Software", children: []menuNode{
+		{id: "software/packages", name: "Install packages"},
+		{id: "software/installers", name: "Run installers"},
+	}},
+	{id: "status", name: "Check status"},
+	{id: "uninstall", name: "Uninstall"},
+	{id: "quit", name: "Quit"},
+}
+
+func menuOptions(nodes []menuNode) []ui.Option {
+	opts := make([]ui.Option, len(nodes))
+	for i, n := range nodes {
+		names := make([]string, len(n.children))
+		for j, c := range n.children {
+			names[j] = c.name
+		}
+		opts[i] = ui.Option{Value: n.id, Label: n.name, Desc: strings.Join(names, ", ")}
+	}
+	return opts
+}
+
+func menuGroup(id string) (menuNode, bool) {
+	for _, n := range menuTree {
+		if n.id == id && len(n.children) > 0 {
+			return n, true
+		}
+	}
+	return menuNode{}, false
+}
 
 func (s *Setup) MainMenu() {
 	if s.ReadState("profile", "") == "" {
@@ -20,7 +68,7 @@ func (s *Setup) MainMenu() {
 			"1. Select profile tells envsetup what kind of machine this is. You can change it at any time.",
 			"2. Preview everything shows the changes. It does not make them.",
 			"3. Run everything, or run the steps one at a time.",
-			"Put your own changes in Paste config or Edit config. For more, run ./setup.sh --help")
+			"Put your own changes in Paste config or Edit config, under Config. For more, run ./setup.sh --help")
 	}
 	for {
 		profile := s.ReadState("profile", "")
@@ -32,59 +80,65 @@ func (s *Setup) MainMenu() {
 		if profile == "work" {
 			label += " (" + s.Cfg.Mode + ")"
 		}
-		pick := ui.Option{Value: "Select profile", Label: "Select profile (current: " + label + ")"}
-		choice, ok := s.UI.Choose("", append([]ui.Option{pick}, ui.Options(actions...)...)...)
+		opts := menuOptions(menuTree)
+		opts[0].Label += " (current: " + label + ")"
+		choice, ok := s.UI.Choose("", opts...)
 		if !ok {
 			return
 		}
+		if group, isGroup := menuGroup(choice); isGroup {
+			if choice, ok = s.UI.Choose(group.name, menuOptions(group.children)...); !ok {
+				continue
+			}
+		}
 		switch choice {
-		case "Install packages", "Run installers", "Preview everything", "Run everything":
+		case "software/packages", "software/installers", "preview", "run":
 			if profile == "" {
 				s.Fail("Select a profile first.")
 				continue
 			}
 		}
-		switch {
-		case choice == "Select profile":
+		switch choice {
+		case "profile":
 			s.RunStep(s.PickProfile)
-		case choice == "Paste config":
+		case "config/paste":
 			if s.DryRun {
 				s.Note("Dry run: Paste config checks only the syntax of the text. It saves the text nowhere.")
 			}
 			s.RunStep(s.PasteConfig)
-		case choice == "Edit config":
+		case "config/edit":
 			if s.DryRun {
 				s.Note("Dry run: you are editing a copy of your config. Your changes last until you quit.")
 			}
 			s.RunStep(s.EditConfig)
-		case choice == "Link shell config":
+		case "shell/link":
 			s.RunStep(s.LinkShellConfig)
-		case choice == "Set up zsh + oh-my-zsh":
+		case "shell/zsh":
 			s.RunStep(s.SetUpZsh)
-		case choice == "Configure git":
-			s.RunStep(s.ConfigureGit)
-		case choice == "Set up SSH key":
-			s.RunStep(s.SetUpSSHKey)
-		case choice == "Install packages":
-			s.RunStep(s.InstallPackages)
-		case choice == "Run installers":
-			s.RunStep(s.RunInstallers)
-		case choice == "Move dotfiles to XDG dirs":
+		case "shell/xdg":
 			s.RunStep(s.XDGTidy)
-		case choice == "Preview everything":
+		case "git/configure":
+			s.RunStep(s.ConfigureGit)
+		case "git/ssh":
+			s.RunStep(s.SetUpSSHKey)
+		case "software/packages":
+			s.RunStep(s.InstallPackages)
+		case "software/installers":
+			s.RunStep(s.RunInstallers)
+		case "preview":
 			s.UI.Print(ui.Heading, "What Run everything would do for "+label+". Nothing changes:")
 			dry := s.DryRun
 			s.DryRun = true
 			s.RunEverything()
 			s.DryRun = dry
-		case choice == "Run everything":
+		case "run":
 			if s.DryRun {
 				s.UI.Print(ui.Heading, "Dry run: what Run everything would do for "+label+":")
 			}
 			s.RunEverything()
-		case choice == "Check status":
+		case "status":
 			s.RunStep(func() error { _, err := s.Status(); return err })
-		case choice == "Uninstall":
+		case "uninstall":
 			if s.Uninstall() == nil && !s.DryRun {
 				return
 			}

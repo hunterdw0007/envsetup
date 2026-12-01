@@ -81,7 +81,7 @@ setup.sh             # runs the envsetup binary from this clone; builds it with 
 cmd/envsetup/        # the binary's main package
 internal/setup/      # the menu, its actions and the options (Go)
 internal/ui/         # the menu and questions on BubbleTea (huh), and the scripted answers for the tests
-lib/                 # bash: common.sh holds the installer helpers; config.sh loads the defaults, then the user's config.sh
+lib/                 # bash: common.sh holds the installer helpers; config.sh loads the defaults, then menu.sh, then the user's config.sh
 config.example.sh    # template for ~/.config/envsetup/config.sh
 AGENTS.md            # the rules for this repo
 CHANGELOG.md         # the changes in each release (CI writes it)

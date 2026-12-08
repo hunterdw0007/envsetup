@@ -17,9 +17,47 @@ _envsetup_format_with_pipes() {
 	done
 }
 
+_envsetup_visible_length() {
+	local ansi=$'\033\\[[0-9;]*m'
+	REPLY=$1
+	while [[ "$REPLY" =~ $ansi ]]; do REPLY=${REPLY/"${BASH_REMATCH[0]}"/}; done
+	REPLY=${#REPLY}
+}
+
+_envsetup_tabulate_plain() {
+	local IFS=: REPLY row out i last
+	local -a rows=("$*") fields widths=()
+	while IFS= read -r row || [[ -n "$row" ]]; do
+		if [[ -n "$row" ]]; then rows+=("$row"); fi
+	done
+	for row in "${rows[@]}"; do
+		read -ra fields <<<"$row"
+		for i in "${!fields[@]}"; do
+			_envsetup_visible_length "${fields[i]}"
+			if ((REPLY > ${widths[i]:-0})); then widths[i]=$REPLY; fi
+		done
+	done
+	for row in "${rows[@]}"; do
+		read -ra fields <<<"$row"
+		out=''
+		last=$((${#fields[@]} - 1))
+		for i in "${!fields[@]}"; do
+			if ((i == last)); then
+				out+=${fields[i]}
+			else
+				_envsetup_visible_length "${fields[i]}"
+				printf -v out '%s%s%*s' "$out" "${fields[i]}" $((widths[i] - REPLY + 2)) ''
+			fi
+		done
+		printf '%s\n' "$out"
+	done
+}
+
 _envsetup_tabulate() {
 	local args=() heading
-	if column -C name=x </dev/null >/dev/null 2>&1; then
+	if ! command -v column >/dev/null; then
+		_envsetup_tabulate_plain "$@"
+	elif column -C name=x </dev/null >/dev/null 2>&1; then
 		for heading; do args+=(-C "name=$heading"); done
 		args[${#args[@]} - 1]+=,trunc
 		column -t -s ':' "${args[@]}"

@@ -113,6 +113,11 @@ AGENTS.md ("Where new content goes") says which file gets new content.
   It uses no color when `NO_COLOR` is set or the output is not a terminal.
 - A newer `column` from util-linux names the columns and shortens the last one.
   An older `column` cannot, so the functions print a heading row instead.
+- Some machines have no `column`, and a user without sudo cannot install it.
+  Work lite mode installs no packages, for example.
+  There, the functions align the table in plain bash, with a heading row.
+  The plain bash table does not shorten the last column.
+  It leaves out color codes when it measures a field, because they take no space on screen.
 - Each function returns git's status, not the status of the formatter at the end of the pipe.
 - `fetchAll --quiet` writes the same log each time, so old logs do not pile up.
   Uninstall removes the log.

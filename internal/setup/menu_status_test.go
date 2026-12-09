@@ -230,6 +230,133 @@ func TestRunEverythingDryRun(t *testing.T) {
 	}
 }
 
+func runSummary(t *testing.T, u *fakeUI) []string {
+	t.Helper()
+	i := slices.Index(u.log, "heading: Summary of Run everything:")
+	if i < 0 {
+		t.Fatalf("no summary in:\n%s", strings.Join(u.log, "\n"))
+	}
+	return u.log[i:]
+}
+
+func runEverythingSummary(t *testing.T, brewCode int, installer string) []string {
+	t.Helper()
+	s, u, _ := summarySetup(t, brewCode, installer)
+	s.RunEverything()
+	return runSummary(t, u)
+}
+
+func summarySetup(t *testing.T, brewCode int, installer string) (*Setup, *fakeUI, *fakes) {
+	t.Helper()
+	s, u, f := uninstallTest(t)
+	f.set("brew", fakeCmd{Code: brewCode})
+	f.remove("gh")
+	fakeKeygen(t, f)
+	tool := filepath.Join(t.TempDir(), "tool.sh")
+	writeTestFile(t, tool, "exit 0\n")
+	broken := filepath.Join(t.TempDir(), "broken.sh")
+	writeTestFile(t, broken, installer)
+	s.Cfg.ResolvedPackages = []string{"vim", "jq"}
+	s.Cfg.ResolvedInstallers = []string{tool, broken}
+	u.answer("Me", "me@example.com", "no")
+	return s, u, f
+}
+
+func TestRunEverythingSummaryPlainError(t *testing.T) {
+	s, u, f := summarySetup(t, 0, "exit 0\n")
+	f.set("id", fakeCmd{Code: 1})
+	u.answers = u.answers[:2]
+	s.RunEverything()
+	got := runSummary(t, u)
+	if want := "fail:   Set up SSH key: failed. The error is above."; !slices.Contains(got, want) {
+		t.Errorf("no %q in:\n%s", want, strings.Join(got, "\n"))
+	}
+}
+
+func TestRunEverythingSummaryTwice(t *testing.T) {
+	s, u, _ := summarySetup(t, 0, "exit 0\n")
+	s.RunEverything()
+	u.log = nil
+	s.RunEverything()
+	checkUILog(t, runSummary(t, u), []string{
+		"heading: Summary of Run everything:",
+		"success:   Link shell config: finished",
+		"success:   Configure git: finished",
+		"success:   Install packages: finished",
+		"success:   Run installers: finished",
+		"success:   Set up SSH key: finished",
+		"heading: Next steps:",
+		"plain:   - Open a new shell. It loads the new shell config.",
+	})
+}
+
+func TestPkgInstallFailedNames(t *testing.T) {
+	s, _, f := newTestSetup(t, "home", "full")
+	f.set("brew", fakeCmd{Code: 1})
+	if err := s.PkgInstall("brew", "vim", "jq"); err == nil {
+		t.Fatal("PkgInstall returned nil")
+	}
+	if want := "Couldn't install: vim jq"; s.firstFail != want {
+		t.Errorf("firstFail = %q, want %q", s.firstFail, want)
+	}
+	if got := readTestFile(t, s.Tmp+"/pkg-failed"); got != "vim jq\n" {
+		t.Errorf("pkg-failed = %q", got)
+	}
+	f.set("brew", fakeCmd{})
+	s.firstFail = ""
+	if err := s.PkgInstall("brew", "vim"); err != nil {
+		t.Fatal(err)
+	}
+	if s.firstFail != "" || exists(s.Tmp+"/pkg-failed") {
+		t.Errorf("a good install kept the failed names: %q", s.firstFail)
+	}
+}
+
+func TestRunEverythingSummaryDone(t *testing.T) {
+	checkUILog(t, runEverythingSummary(t, 0, "exit 0\n"), []string{
+		"heading: Summary of Run everything:",
+		"success:   Link shell config: finished",
+		"success:   Configure git: finished",
+		"success:   Install packages: finished",
+		"success:   Run installers: finished",
+		"success:   Set up SSH key: finished",
+		"heading: Next steps:",
+		"plain:   - Open a new shell. It loads the new shell config.",
+		"plain:   - Add your SSH key to GitHub at https://github.com/settings/keys.",
+	})
+}
+
+func TestRunEverythingSummaryFailed(t *testing.T) {
+	checkUILog(t, runEverythingSummary(t, 1, "exit 1\n"), []string{
+		"heading: Summary of Run everything:",
+		"success:   Link shell config: finished",
+		"success:   Configure git: finished",
+		"fail:   Install packages: failed. Couldn't install: vim jq",
+		"fail:   Run installers: failed. Installers failed: broken.sh",
+		"success:   Set up SSH key: finished",
+		"heading: Next steps:",
+		"plain:   - Open a new shell. It loads the new shell config.",
+		"plain:   - Add your SSH key to GitHub at https://github.com/settings/keys.",
+		"plain:   - Fix each failed action. Then run each one again from the menu.",
+	})
+}
+
+func TestRunEverythingSummaryDryRun(t *testing.T) {
+	s, u, _ := menuSetup(t, "work", "lite")
+	s.DryRun = true
+	s.Cfg.XDGNinja = "1"
+	s.RunEverything()
+	checkUILog(t, runSummary(t, u), []string{
+		"heading: Summary of Run everything:",
+		"note:   Link shell config: would run",
+		"note:   Configure git: would run",
+		"warn:   Install packages: skipped",
+		"warn:   Run installers: skipped",
+		"note:   Set up SSH key: would run",
+		"note:   Move dotfiles to XDG dirs: would run",
+	})
+}
+
 func TestRunStep(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	exitErr := exec.Command("false").Run()

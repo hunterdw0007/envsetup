@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -259,12 +260,80 @@ func (s *Setup) sudoNote() string {
 }
 
 func (s *Setup) RunEverything() {
-	for _, step := range []func() error{s.LinkShellConfig, s.ConfigureGit, s.InstallPackages, s.RunInstallers, s.SetUpSSHKey} {
-		s.RunStep(step)
+	type step struct {
+		id   string
+		run  func() error
+		skip bool
+	}
+	steps := []step{
+		{"shell/link", s.LinkShellConfig, false},
+		{"git/configure", s.ConfigureGit, false},
+		{"software/packages", s.InstallPackages, s.Lite()},
+		{"software/installers", s.RunInstallers, s.Lite()},
+		{"git/ssh", s.SetUpSSHKey, false},
 	}
 	if s.Cfg.XDGNinja == "1" {
-		s.RunStep(s.XDGTidy)
+		steps = append(steps, step{"shell/xdg", s.XDGTidy, false})
 	}
+	s.nextSteps = nil
+	type row struct {
+		kind ui.Kind
+		text string
+	}
+	var rows []row
+	failed := false
+	for _, st := range steps {
+		var err error
+		var reason string
+		s.RunStep(func() error {
+			s.firstFail = ""
+			err = st.run()
+			reason = s.firstFail
+			return err
+		})
+		name := menuName(st.id)
+		switch {
+		case err != nil:
+			if !errors.Is(err, ErrFailed) || reason == "" {
+				reason, _, _ = strings.Cut(err.Error(), "\n")
+			}
+			rows = append(rows, row{ui.Fail, name + ": failed. " + reason})
+			failed = true
+		case st.skip:
+			rows = append(rows, row{ui.Warn, name + ": skipped"})
+		case s.DryRun:
+			rows = append(rows, row{ui.Note, name + ": would run"})
+		default:
+			rows = append(rows, row{ui.Success, name + ": done"})
+			if st.id == "shell/link" {
+				s.nextSteps = append(s.nextSteps, "Open a new shell. It loads the new shell config.")
+			}
+		}
+	}
+	s.UI.Print(ui.Heading, "Summary of Run everything:")
+	for _, r := range rows {
+		s.UI.Print(r.kind, "  "+r.text)
+	}
+	if failed {
+		s.nextSteps = append(s.nextSteps, "Fix each failed step. Then run it again from the menu.")
+	}
+	if len(s.nextSteps) > 0 {
+		s.UI.Print(ui.Heading, "Next steps:")
+		for _, n := range s.nextSteps {
+			s.UI.Print(ui.Plain, "  - "+n)
+		}
+	}
+}
+
+func menuName(id string) string {
+	for _, n := range menuTree {
+		for _, c := range append([]menuNode{n}, n.children...) {
+			if c.id == id {
+				return c.name
+			}
+		}
+	}
+	return id
 }
 
 func (s *Setup) PickProfile() error {

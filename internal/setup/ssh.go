@@ -77,6 +77,7 @@ func (s *Setup) SetUpSSHKey() error {
 	} else {
 		pub, _ := os.ReadFile(key + ".pub")
 		s.Say("Add this public key at "+url+":", strings.TrimRight(string(pub), "\n"))
+		s.nextSteps = append(s.nextSteps, "Add your SSH key to GitHub at "+url+".")
 	}
 
 	if s.gitSigns() {

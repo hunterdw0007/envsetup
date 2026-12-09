@@ -1278,6 +1278,9 @@ check "  ...then one at a time" [ "$(grep -c '^apt-get install -y [^ ]*$' "$SMOK
 check "  ...and named the one that failed" grep -qF "Couldn't install: smoke-conflict" "$h/setup.out"
 check "said the step didn't finish" grep -qF "That step didn't finish" "$SMOKE_LOG"
 check "still ran the installers after it" grep -qF "Running kubectl.sh" "$SMOKE_LOG"
+check "the summary names the package that failed" grep -qxF "gum style --foreground 1   Install packages: failed. Couldn't install: smoke-conflict" "$SMOKE_LOG"
+check "  ...shows done for the other steps" [ "$(grep -cE '^gum style --foreground 2   (Link shell config|Configure git|Run installers|Set up SSH key): done$' "$SMOKE_LOG")" = 4 ]
+check "  ...and lists the next steps" grep -qxF "gum style   - Fix each failed step. Then run it again from the menu." "$SMOKE_LOG"
 ((failures)) && show "$h/setup.out"
 
 echo "== ENVSETUP_PACKAGES, ENVSETUP_INSTALLER_DIRS and XDG_STATE_HOME, with one action at a time"

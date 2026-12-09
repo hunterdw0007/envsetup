@@ -230,6 +230,77 @@ func TestRunEverythingDryRun(t *testing.T) {
 	}
 }
 
+func runSummary(t *testing.T, u *fakeUI) []string {
+	t.Helper()
+	i := slices.Index(u.log, "heading: Summary of Run everything:")
+	if i < 0 {
+		t.Fatalf("no summary in:\n%s", strings.Join(u.log, "\n"))
+	}
+	return u.log[i:]
+}
+
+func runEverythingSummary(t *testing.T, brewCode int, installer string) []string {
+	t.Helper()
+	s, u, f := uninstallTest(t)
+	f.set("brew", fakeCmd{Code: brewCode})
+	f.remove("gh")
+	fakeKeygen(t, f)
+	tool := filepath.Join(t.TempDir(), "tool.sh")
+	writeTestFile(t, tool, "exit 0\n")
+	broken := filepath.Join(t.TempDir(), "broken.sh")
+	writeTestFile(t, broken, installer)
+	s.Cfg.ResolvedPackages = []string{"vim", "jq"}
+	s.Cfg.ResolvedInstallers = []string{tool, broken}
+	u.answer("Me", "me@example.com", "no")
+	s.RunEverything()
+	return runSummary(t, u)
+}
+
+func TestRunEverythingSummaryDone(t *testing.T) {
+	checkUILog(t, runEverythingSummary(t, 0, "exit 0\n"), []string{
+		"heading: Summary of Run everything:",
+		"success:   Link shell config: done",
+		"success:   Configure git: done",
+		"success:   Install packages: done",
+		"success:   Run installers: done",
+		"success:   Set up SSH key: done",
+		"heading: Next steps:",
+		"plain:   - Open a new shell. It loads the new shell config.",
+		"plain:   - Add your SSH key to GitHub at https://github.com/settings/keys.",
+	})
+}
+
+func TestRunEverythingSummaryFailed(t *testing.T) {
+	checkUILog(t, runEverythingSummary(t, 1, "exit 1\n"), []string{
+		"heading: Summary of Run everything:",
+		"success:   Link shell config: done",
+		"success:   Configure git: done",
+		"fail:   Install packages: failed. Couldn't install: vim jq",
+		"fail:   Run installers: failed. Installers failed: broken.sh",
+		"success:   Set up SSH key: done",
+		"heading: Next steps:",
+		"plain:   - Open a new shell. It loads the new shell config.",
+		"plain:   - Add your SSH key to GitHub at https://github.com/settings/keys.",
+		"plain:   - Fix each failed step. Then run it again from the menu.",
+	})
+}
+
+func TestRunEverythingSummaryDryRun(t *testing.T) {
+	s, u, _ := menuSetup(t, "work", "lite")
+	s.DryRun = true
+	s.Cfg.XDGNinja = "1"
+	s.RunEverything()
+	checkUILog(t, runSummary(t, u), []string{
+		"heading: Summary of Run everything:",
+		"note:   Link shell config: would run",
+		"note:   Configure git: would run",
+		"warn:   Install packages: skipped",
+		"warn:   Run installers: skipped",
+		"note:   Set up SSH key: would run",
+		"note:   Move dotfiles to XDG dirs: would run",
+	})
+}
+
 func TestRunStep(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	exitErr := exec.Command("false").Run()

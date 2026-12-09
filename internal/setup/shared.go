@@ -1,6 +1,8 @@
 package setup
 
 import (
+	"errors"
+	"io"
 	"os"
 	"strings"
 )
@@ -71,7 +73,15 @@ func (s *Setup) PkgName(manager, pkg string) string {
 }
 
 func (s *Setup) PkgInstall(manager string, pkgs ...string) error {
-	return s.Lib("envsetup::pkg_install", append([]string{manager}, pkgs...)...).Run()
+	var stderr strings.Builder
+	c := s.Lib("envsetup::pkg_install", append([]string{manager}, pkgs...)...)
+	c.Stderr = io.MultiWriter(os.Stderr, &stderr)
+	err := c.Run()
+	if _, failed, found := strings.Cut(stderr.String(), "Couldn't install: "); err != nil && found {
+		failed, _, _ = strings.Cut(failed, "\n")
+		return errors.Join(errors.New("Couldn't install: "+failed), err)
+	}
+	return err
 }
 
 func (s *Setup) Pin(name string) (string, error) {

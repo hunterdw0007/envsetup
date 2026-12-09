@@ -4,6 +4,12 @@ Every release of envsetup, newest first, with what changed in it. CI writes each
 from the commits on `main` when it releases them (see "Releases" in AGENTS.md), so
 don't edit this file by hand.
 
+## v2.0.7 (2026-12-09)
+
+### Fixes
+
+- print the git function tables without column (#250)
+
 ## v2.0.6 (2026-12-09)
 
 ### Fixes

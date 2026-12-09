@@ -30,7 +30,7 @@ The name, the meaning and the default of each setting are part of the API.
 | `ENVSETUP_MODE` | `full`. For `work`, the mode from the menu: `full` or `lite`. | The mode of this machine. `config.sh` reads it. |
 | `ENVSETUP_PACKAGES` | `packages/common.txt` + `packages/<profile>.txt` | The packages that **Install packages** installs. |
 | `ENVSETUP_GIT_CONFIG` | `git/gitconfig`, as `key=value`. | The git settings that **Configure git** writes. Later entries win. |
-| `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>` | The folders of scripts that **Run installers** runs. |
+| `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>`, + `installers/` in the config repo if it has one | The folders of scripts that **Run installers** runs. |
 | `ENVSETUP_EXTRAS` | Empty. | The tools from `installers/extras/` that **Run installers** also installs. |
 | `ENVSETUP_SKIP` | Empty. | The packages and installers to skip. |
 | `ENVSETUP_SHELL` | `bash` | The value `zsh` also sets up zsh + oh-my-zsh. |
@@ -52,7 +52,7 @@ These variables change what the command does:
 | `ENVSETUP_VERSION` | Selects a release, a branch or a commit. A branch or a commit needs Go. |
 | `ENVSETUP_REPO_URL` | Sets the repo URL. A release then downloads its binary from that repo's GitHub releases. |
 | `ENVSETUP_DOWNLOAD_URL` | Sets the URL that holds `<tag>/envsetup-linux-<arch>` and `<tag>/SHA256SUMS`. A repo that is not on GitHub needs it. |
-| `ENVSETUP_CONFIG_REPO` | Gets `config.sh` from the user's own git repo. |
+| `ENVSETUP_CONFIG_REPO` | Gets `config.sh`, `shell.d/` and `installers/` from the user's own git repo. |
 
 The command passes its options to `setup.sh`, for example `bash -s -- --dry-run`.
 
@@ -158,6 +158,7 @@ These paths are part of the API:
 | Path | What it holds |
 | --- | --- |
 | `~/.config/envsetup`, or `$XDG_CONFIG_HOME/envsetup` | The user's files, such as `config.sh`, `menu.sh` and `shell.d`. Its path is `$ENVSETUP_STATE`. |
+| `$ENVSETUP_STATE/repo` | The clone of `ENVSETUP_CONFIG_REPO`. envsetup uses its `config.sh`, `shell.d/` and `installers/`. envsetup runs this code with the user's rights. |
 | `~/.local/share/envsetup`, or `$XDG_DATA_HOME/envsetup` | The copy of `shell/` that new shells load, and its `version` file. |
 | `~/.local/state/envsetup/installed`, or `$XDG_STATE_HOME/envsetup/installed` | The tools that envsetup installed. |
 

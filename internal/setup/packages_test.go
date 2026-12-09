@@ -412,6 +412,76 @@ func TestRunInstallers(t *testing.T) {
 	}
 }
 
+func TestRunInstallersFromConfigRepo(t *testing.T) {
+	for _, tc := range []struct{ profile, mode string }{{"home", "full"}, {"work", "full"}, {"work", "lite"}} {
+		t.Run(tc.profile+"/"+tc.mode, func(t *testing.T) {
+			s, u, f := newTestSetup(t, tc.profile, tc.mode)
+			f.passThrough("git")
+			if len(s.Cfg.InstallerDirs) != 2 {
+				t.Fatalf("InstallerDirs without a clone = %q, want the two defaults", s.Cfg.InstallerDirs)
+			}
+			dir := s.Clone + "/installers"
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mine := fakeInstaller(t, dir, "mine.sh", 0)
+			writeTestFile(t, s.UserConfig, "ENVSETUP_SKIP=("+strings.Join(installerNames(s.Cfg.ResolvedInstallers), " ")+")\n")
+			cfg, err := s.Load(tc.profile, tc.mode, s.UserConfig, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.Cfg = cfg
+			if !slices.Equal(cfg.InstallerDirs[2:], []string{dir}) || !slices.Equal(cfg.ResolvedInstallers, []string{mine}) {
+				t.Fatalf("InstallerDirs = %q, ResolvedInstallers = %q, want %s last", cfg.InstallerDirs, cfg.ResolvedInstallers, dir)
+			}
+
+			before := snapshotHome(t)
+			s.DryRun = true
+			if err := s.RunInstallers(); err != nil {
+				t.Fatal(err)
+			}
+			if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
+				t.Errorf("dry run wrote %q", d)
+			}
+			s.DryRun = false
+			if err := s.RunInstallers(); err != nil {
+				t.Fatal(err)
+			}
+			ran, _ := os.ReadFile(dir + "/ran")
+			if s.Lite() {
+				if len(ran) > 0 || !pkgLogged(u, "runs no installers") {
+					t.Errorf("lite ran %q, log %q", ran, u.log)
+				}
+				return
+			}
+			if string(ran) != "mine.sh\n" || !pkgLogged(u, "would run 1 installer scripts, and each one skips a tool that is already installed: mine") {
+				t.Errorf("ran %q, log %q", ran, u.log)
+			}
+		})
+	}
+}
+
+func TestResolvedInstallersOnce(t *testing.T) {
+	s, _, f := newTestSetup(t, "home", "full")
+	f.passThrough("git")
+	dir := s.Clone + "/installers"
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := fakeInstaller(t, dir, "mine.sh", 0)
+	writeTestFile(t, s.UserConfig, `ENVSETUP_INSTALLER_DIRS+=("$ENVSETUP_STATE/repo/installers")`+"\n")
+	cfg, err := s.Load("home", "full", s.UserConfig, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.InstallerDirs[2:], []string{dir, dir}) {
+		t.Fatalf("InstallerDirs = %q, want %s twice", cfg.InstallerDirs, dir)
+	}
+	if n := strings.Count(strings.Join(cfg.ResolvedInstallers, "\n"), mine); n != 1 {
+		t.Errorf("ResolvedInstallers = %q, want %s once", cfg.ResolvedInstallers, mine)
+	}
+}
+
 func TestRunInstallersPinned(t *testing.T) {
 	s, u, f := newTestSetup(t, "work", "full")
 	f.set("kubectl", fakeCmd{})

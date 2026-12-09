@@ -244,7 +244,7 @@ alias k=kubectl                                    # any other shell config work
 | `ENVSETUP_XDG_NINJA` | `0`. The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. | Run everything |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The `envsetup` command in your shell |
 | aliases, environment variables, functions, `PS1` | `shell/` | Every new shell, after the defaults |
-| shell files in your config repo's `shell.d` | Empty. See [Shell files and installers in your repo](docs/customizing.md#shell-files-and-installers-in-your-repo). | Every new interactive shell, after `config.sh` |
+| shell files in your config repo's `shell.d` | Empty. See [Shell files and installers in your config repo](docs/customizing.md#shell-files-and-installers-in-your-config-repo). | Every new interactive shell, after `config.sh` |
 | your own shell files in `~/.config/envsetup/shell.d` | Empty. See [Your own shell files](docs/shell.md#your-own-shell-files). | Every new interactive shell, last |
 
 A change to shell config takes effect in the next new shell.

@@ -43,13 +43,13 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 - A dry run only describes the clone and the link.
   A dry-run edit changes a copy of `config.sh`, not the clone.
 
-### Shell files and installers in your repo
+### Shell files and installers in your config repo
 
-Your repo can hold more than `config.sh`.
+Your config repo can hold more than `config.sh`.
 envsetup uses these paths in the clone.
 Each path is optional.
 
-| Path in your repo | What envsetup does with it |
+| Path in your config repo | What envsetup does with it |
 | --- | --- |
 | `config.sh` | Links `~/.config/envsetup/config.sh` to it. |
 | `shell.d/` | New interactive shells load its files, after `config.sh`. |
@@ -61,17 +61,20 @@ Each path is optional.
 - The local `~/.config/envsetup/shell.d` loads last.
   So a file there can change a setting for one machine.
 - envsetup adds `installers/` to the default `ENVSETUP_INSTALLER_DIRS`.
-  A dry run lists its installers.
+  Once the clone exists, a dry run lists its installers.
   `work` in lite mode runs no installers.
 - `--status` lists each of these folders that envsetup uses.
 - New shells read the clone from disk.
   They never pull it.
-- Your `config.sh` may already load these folders.
-  In that case, delete those lines, or the files load twice.
+- Your `config.sh` may already add the clone's `installers/` to `ENVSETUP_INSTALLER_DIRS`.
+  envsetup still runs each installer once.
+- Your `config.sh` may already source the files in the clone's `shell.d/`.
+  Delete those lines.
+  Otherwise new shells load those files twice.
 
-envsetup runs the code in your repo with your rights.
+envsetup runs the code in your config repo with your rights.
 envsetup does not check that code.
-So point `ENVSETUP_CONFIG_REPO` only at a repo that you control.
+So point `ENVSETUP_CONFIG_REPO` only at a config repo that you control.
 
 ## Popular packages
 
@@ -111,5 +114,5 @@ Add these tools with `ENVSETUP_EXTRAS`.
 
 You can keep your own installer scripts in a folder outside this repo.
 Add that folder to `ENVSETUP_INSTALLER_DIRS` in `config.sh`.
-Or put the scripts in the `installers/` folder of [your config repo](#shell-files-and-installers-in-your-repo).
+Or put the scripts in the `installers/` folder of [your config repo](#shell-files-and-installers-in-your-config-repo).
 [CONTRIBUTING.md](../CONTRIBUTING.md#add-an-installer) explains how to write an installer.

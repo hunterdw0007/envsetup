@@ -33,6 +33,7 @@ fi
 
 if [[ $- == *i* ]]; then
 	for _envsetup_d in "$ENVSETUP_STATE/repo/shell.d" "$ENVSETUP_STATE/shell.d"; do
+		[[ -d "$_envsetup_d" ]] || continue
 		_envsetup_ext=bash
 		if [[ -n "${ZSH_VERSION:-}" ]]; then
 			_envsetup_ext=zsh

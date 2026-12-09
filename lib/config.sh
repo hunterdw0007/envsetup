@@ -99,6 +99,7 @@ envsetup::resolved_packages() {
 
 envsetup::resolved_installers() {
 	local dir script name scripts=()
+	local -A seen=()
 	for dir in "${ENVSETUP_INSTALLER_DIRS[@]}"; do
 		scripts+=("$dir"/*.sh)
 	done
@@ -111,7 +112,8 @@ envsetup::resolved_installers() {
 		fi
 	done
 	for script in "${scripts[@]}"; do
-		[[ -f "$script" ]] || continue
+		[[ -f "$script" && -z "${seen[$script]:-}" ]] || continue
+		seen[$script]=1
 		name=${script##*/}
 		envsetup::skipped "${name%.sh}" || echo "$script"
 	done

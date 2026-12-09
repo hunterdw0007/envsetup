@@ -38,7 +38,7 @@ Each new interactive shell loads the files in name order:
 The files load after `config.sh`, so they can use its variables.
 Your config repo can have a `shell.d` folder too.
 Its files load before the files in the local folder.
-[docs/customizing.md](customizing.md#shell-files-and-installers-in-your-repo) explains it.
+[docs/customizing.md](customizing.md#shell-files-and-installers-in-your-config-repo) explains it.
 A non-interactive shell loads none of them.
 So `ssh host cmd` stays fast.
 A file with an error does not stop the other files.

@@ -461,6 +461,27 @@ func TestRunInstallersFromConfigRepo(t *testing.T) {
 	}
 }
 
+func TestResolvedInstallersOnce(t *testing.T) {
+	s, _, f := newTestSetup(t, "home", "full")
+	f.passThrough("git")
+	dir := s.Clone + "/installers"
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := fakeInstaller(t, dir, "mine.sh", 0)
+	writeTestFile(t, s.UserConfig, `ENVSETUP_INSTALLER_DIRS+=("$ENVSETUP_STATE/repo/installers")`+"\n")
+	cfg, err := s.Load("home", "full", s.UserConfig, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.InstallerDirs[2:], []string{dir, dir}) {
+		t.Fatalf("InstallerDirs = %q, want %s twice", cfg.InstallerDirs, dir)
+	}
+	if n := strings.Count(strings.Join(cfg.ResolvedInstallers, "\n"), mine); n != 1 {
+		t.Errorf("ResolvedInstallers = %q, want %s once", cfg.ResolvedInstallers, mine)
+	}
+}
+
 func TestRunInstallersPinned(t *testing.T) {
 	s, u, f := newTestSetup(t, "work", "full")
 	f.set("kubectl", fakeCmd{})

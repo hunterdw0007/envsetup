@@ -51,7 +51,7 @@ func (t term) Eprint(k Kind, lines ...string) { t.print(os.Stderr, k, lines) }
 
 func keyMap() *huh.KeyMap {
 	km := huh.NewDefaultKeyMap()
-	km.Quit.SetKeys("esc", "ctrl+c")
+	km.Quit.SetKeys(menuKeys.Cancel.Keys()...)
 	km.Select.Filter.SetKeys()
 	km.Text.Submit.SetHelp("enter", "save")
 	return km
@@ -107,6 +107,13 @@ func newChooser(header string, options []Option) *filterSelect {
 }
 
 func (t term) Choose(header string, options ...Option) (string, bool) {
+	if isTree(options) && os.Getenv("TERM") != "dumb" {
+		return t.miller(header, options)
+	}
+	return Walk(t.list, header, options)
+}
+
+func (t term) list(header string, options ...Option) (string, bool) {
 	var choice string
 	sel := newChooser(header, options)
 	sel.Value(&choice)

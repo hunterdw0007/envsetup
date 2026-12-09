@@ -60,6 +60,13 @@ func gumLine(o Option) string {
 }
 
 func (s script) Choose(header string, options ...Option) (string, bool) {
+	if isTree(options) {
+		header = ""
+	}
+	return Walk(s.list, header, options)
+}
+
+func (s script) list(header string, options ...Option) (string, bool) {
 	args := []string{"choose"}
 	if header != "" {
 		args = append(args, "--header", header)

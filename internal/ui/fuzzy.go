@@ -51,8 +51,6 @@ func rank(query string, texts []string) []int {
 	return idx
 }
 
-var filterKey = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter"))
-
 type filterSelect struct {
 	*huh.Select[string]
 	header    string
@@ -72,15 +70,18 @@ func newFilterSelect(header string, all []huh.Option[string], labels []string) *
 	return f
 }
 
-func (f *filterSelect) retitle() {
-	title := f.header
-	if f.filtering {
-		if title != "" {
-			title += "  "
-		}
-		title += "/" + string(f.query)
+func filterTitle(header string, filtering bool, query []rune) string {
+	if !filtering {
+		return header
 	}
-	f.Select.Title(cmp.Or(title, " "))
+	if header != "" {
+		header += "  "
+	}
+	return header + "/" + string(query)
+}
+
+func (f *filterSelect) retitle() {
+	f.Select.Title(cmp.Or(filterTitle(f.header, f.filtering, f.query), " "))
 }
 
 func (f *filterSelect) apply() {
@@ -101,7 +102,7 @@ func (f *filterSelect) apply() {
 
 func (f *filterSelect) handle(k tea.KeyPressMsg) bool {
 	if !f.filtering {
-		if !key.Matches(k, filterKey) {
+		if !key.Matches(k, menuKeys.Filter) {
 			return false
 		}
 		f.filtering = true
@@ -133,7 +134,7 @@ func (f *filterSelect) Update(msg tea.Msg) (huh.Model, tea.Cmd) {
 }
 
 func (f *filterSelect) KeyBinds() []key.Binding {
-	return append([]key.Binding{filterKey}, f.Select.KeyBinds()...)
+	return append([]key.Binding{menuKeys.Filter}, f.Select.KeyBinds()...)
 }
 
 const previewLines = 5

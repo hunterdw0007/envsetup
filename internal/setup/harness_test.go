@@ -314,6 +314,17 @@ func (u *fakeUI) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	}
 }
 
+func (u *fakeUI) ConfirmList(header string, lines []ui.Line, prompt string) (bool, bool) {
+	u.t.Helper()
+	u.log = append(u.log, "screen: "+header)
+	for _, l := range lines {
+		for _, text := range strings.Split(l.Text, "\n") {
+			u.log = append(u.log, "screen "+kindNames[l.Kind]+": "+text)
+		}
+	}
+	return u.Confirm(prompt, true)
+}
+
 func (u *fakeUI) Input(placeholder, header string) (string, bool) {
 	u.t.Helper()
 	a := u.next("input: " + header)

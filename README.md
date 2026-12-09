@@ -24,6 +24,7 @@ The menu uses [BubbleTea](https://github.com/charmbracelet/bubbletea).
 - You choose each action from a menu. Nothing changes until you select an action.
 - The `work` and `home` profiles fit different machines. The `lite` mode needs no sudo.
 - A dry run (`--dry-run` or **Preview everything**) shows each change and makes none.
+- Each action that changes the machine lists its changes first. It makes them only after you select Yes.
 - **Uninstall** removes what envsetup added, except packages and tools.
 - Installers pin the version of each release that they download. They check each file before they use it. You can also pin a release.
 - Your own changes live in `~/.config/envsetup`. Updates never change them.

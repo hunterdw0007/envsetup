@@ -253,11 +253,13 @@ func (s *Setup) XDGTidy() error {
 		s.Say("No dotfiles to move.")
 		return nil
 	}
+	shown := true
 	for _, it := range moves {
 		line := "move " + s.tilde(it.old) + " to " + s.tilde(it.new)
 		if it.variable != "" {
 			line += " and export " + it.variable
 		}
+		shown = shown && s.onScreen(line)
 		if s.DryRun {
 			s.Would(line)
 		} else {
@@ -267,8 +269,10 @@ func (s *Setup) XDGTidy() error {
 	if s.DryRun {
 		return nil
 	}
-	if yes, _ := s.UI.Confirm("Move these "+strconv.Itoa(len(moves))+" dotfiles? Uninstall moves them back.", false); !yes {
-		return nil
+	if !shown {
+		if yes, _ := s.UI.Confirm("Move these "+strconv.Itoa(len(moves))+" dotfiles? Uninstall moves them back.", false); !yes {
+			return nil
+		}
 	}
 
 	_ = os.MkdirAll(filepath.Dir(s.xdgMoves()), 0o777)

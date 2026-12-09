@@ -259,6 +259,15 @@ envsetup is a Go program: `cmd/envsetup`, `internal/setup` and `internal/ui`.
   In a dry run, it describes the change with `s.Would` instead.
   The smoke test's dry-run scenarios take a snapshot of `$HOME` and fail on any write.
   So the smoke test catches a missing check.
+- Each menu action that changes the machine shows a screen of its changes first (issue #56).
+  The user accepts or declines the changes on that screen.
+  `Setup.confirmed` (`internal/setup/confirm.go`) runs the action as a dry run and collects its output.
+  It shows the collected lines with `ui.ConfirmList`, then runs the action again after a Yes.
+  A new action that changes the machine must add its changes to this screen.
+  So wrap it in `s.confirmed` in `MainMenu`, and describe each change with `s.Would`.
+  List names, paths and old and new values, not only counts.
+  A dry run must not ask a question that the real run asks again.
+  Describe the question with `s.Would("ask ...")` instead.
 - envsetup may write something new outside this repo, such as a file, an rc-file line or a git setting.
   `Uninstall` (`internal/setup/uninstall.go`) must also remove it.
   The smoke test's uninstall scenarios must check the removal.

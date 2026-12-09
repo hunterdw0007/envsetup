@@ -94,7 +94,7 @@ func TestMainMenuItems(t *testing.T) {
 		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
 		{[]string{"run"}, nil, "heading: Dry run: what Run everything would do for home:"},
 		{[]string{"status"}, nil, ""},
-		{[]string{"uninstall"}, []string{"no"}, "confirm: Remove envsetup from this machine?"},
+		{[]string{"uninstall"}, nil, "plain: Left in place:"},
 	} {
 		t.Run(strings.Join(tc.path, ">"), func(t *testing.T) {
 			s, u, _ := menuSetup(t, "home", "full")
@@ -190,7 +190,7 @@ func TestMainMenuEnds(t *testing.T) {
 	u.answer(cancel)
 	s.MainMenu()
 
-	u.answer("uninstall", "yes")
+	u.answer("uninstall")
 	s.MainMenu()
 	if !menuLogged(u, "plain: Left in place:") {
 		t.Errorf("Uninstall did not run:\n%s", strings.Join(u.log, "\n"))

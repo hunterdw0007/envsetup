@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -26,16 +27,58 @@ func (s *Setup) gitUnset(key string) bool {
 	return !gitKeySet(s.Cfg.GitConfig, key) && s.gitGlobal(key, true) == ""
 }
 
+const gitShown = 5
+
+func (s *Setup) gitMine() map[string][]string {
+	out, _ := output(s.Cmd("git", "config", "--global", "--includes", "--show-origin", "--list"), true)
+	mine := map[string][]string{}
+	for _, line := range splitLines(out) {
+		origin, kv, _ := strings.Cut(line, "\t")
+		if origin == "file:"+s.GitFile {
+			continue
+		}
+		key, value, _ := strings.Cut(kv, "=")
+		key = strings.ToLower(key)
+		mine[key] = append(mine[key], value)
+	}
+	return mine
+}
+
+func (s *Setup) listGitSettings(entries []string) {
+	mine := s.gitMine()
+	shown, hidden := 0, 0
+	for _, kv := range entries {
+		key, value, _ := strings.Cut(kv, "=")
+		old, set := mine[strings.ToLower(key)]
+		switch {
+		case set && !slices.Contains(old, value):
+			s.Warn("    ~ " + key + ": " + strings.Join(old, ", ") + " → " + value + " (overrides your ~/.gitconfig)")
+		case shown == gitShown:
+			hidden++
+		case set:
+			s.Note("    = " + key + " = " + value + " (the same in your ~/.gitconfig)")
+			shown++
+		default:
+			s.Note("    + " + key + " = " + value)
+			shown++
+		}
+	}
+	if hidden > 0 {
+		s.Note("    +" + strconv.Itoa(hidden) + " more")
+	}
+}
+
 func (s *Setup) ConfigureGit() error {
 	generated := s.GitFile
 	entries := s.Cfg.GitConfig
 	if s.DryRun {
 		n := strconv.Itoa(len(entries))
 		if s.GitIncluded() {
-			s.Would("rewrite " + generated + " (" + n + " git settings)")
+			s.Would("rewrite " + generated + " (" + n + " git settings):")
 		} else {
-			s.Would("write " + n + " git settings to " + generated + " and include it from ~/.gitconfig")
+			s.Would("write " + n + " git settings to " + generated + " and include it from ~/.gitconfig:")
 		}
+		s.listGitSettings(entries)
 		for _, key := range []string{"name", "email"} {
 			if s.gitUnset("user." + key) {
 				s.Would("ask for your git user." + key)

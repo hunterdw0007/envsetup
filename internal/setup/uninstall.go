@@ -21,19 +21,18 @@ func fileHasLine(file, line string) bool {
 }
 
 func (s *Setup) Uninstall() error {
-	state, gitconfig, key := s.State, s.GitFile, s.Home+"/.ssh/id_ed25519"
-	failed := false
-	var kept []string
 	s.UI.Print(ui.Heading, "Uninstall removes what envsetup added.",
 		"That is its block in your shell startup files, the copy of its shell config,",
 		"its git include and its saved choices.",
 		"Uninstall also moves back any dotfiles that envsetup moved.",
 		"The packages and tools that envsetup installed stay.")
-	if yes, _ := s.UI.Confirm("Remove envsetup from this machine?", false); !yes {
-		s.Say("Uninstall removed nothing.")
-		return ErrCancelled
-	}
+	return s.confirmedAs("Remove envsetup from this machine?", s.uninstall)()
+}
 
+func (s *Setup) uninstall() error {
+	state, gitconfig, key := s.State, s.GitFile, s.Home+"/.ssh/id_ed25519"
+	failed := false
+	var kept []string
 	chshByUs := isFile(s.ChshMarker)
 	keyByUs := isFile(s.SSHMarker)
 	for _, rc := range []string{s.Home + "/.bashrc", s.Home + "/.zshrc"} {

@@ -338,7 +338,7 @@ func (s *Setup) addShellFile(text string) error {
 			return ErrFailed
 		}
 	}
-	if s.DryRun {
+	if s.DryRun && !s.planning {
 		s.Warn("A dry run does not run the text. It checks only the syntax.",
 			"A real run also checks that the text runs to its end.")
 	}
@@ -414,8 +414,10 @@ func (s *Setup) addConfig(text string) error {
 	}
 	if s.DryRun {
 		s.Would("add the text to the end of config.sh")
-		s.Warn("A dry run does not run the text. It checks only the syntax.",
-			"A real run also checks that config.sh runs to its end.", "Then it shows the changed settings.")
+		if !s.planning {
+			s.Warn("A dry run does not run the text. It checks only the syntax.",
+				"A real run also checks that config.sh runs to its end.", "Then it shows the changed settings.")
+		}
 		return nil
 	}
 	before := s.SettingsOf(s.UserConfig)

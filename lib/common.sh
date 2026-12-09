@@ -252,5 +252,6 @@ envsetup::pkg_install() {
 	done
 	((${#failed[@]} == 0)) && return 0
 	echo "Couldn't install: ${failed[*]}" >&2
+	if [[ -n "${ENVSETUP_TMP:-}" ]]; then echo "${failed[*]}" >"$ENVSETUP_TMP/pkg-failed"; fi
 	return 1
 }

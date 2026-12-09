@@ -77,7 +77,8 @@ ADR 0001 decisions 4 and 5 set the columns and the keys.
   A narrower terminal shows the current list, with the preview below it.
   The header then holds the content of the left column: the profile and the path of groups.
   #225 added this layout.
-- The preview has the same height for every item in a list, so the list does not move.
+- The preview has the same height for every item in a list.
+  So the list does not move when the cursor moves.
 - The help line wraps on a narrow terminal, so it still lists every key.
 - A short terminal drops the help line first, then the header.
   The row with the cursor always shows.

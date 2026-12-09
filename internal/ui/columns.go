@@ -200,7 +200,7 @@ func (c *columns) title(header string) string {
 func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDesc bool, height, width int) string {
 	height = max(height, 1)
 	if len(vis) == 0 {
-		return desc.Render("no match")
+		return clip(desc.Render("no match"), width)
 	}
 	lines := make([]string, len(vis))
 	for n, i := range vis {
@@ -218,10 +218,13 @@ func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDes
 }
 
 func clip(s string, width int) string {
-	if lipgloss.Width(s) <= width {
+	switch {
+	case lipgloss.Width(s) <= width:
 		return s
+	case width < 2:
+		return strings.Repeat("…", max(width, 0))
 	}
-	return lipgloss.NewStyle().MaxWidth(max(width-1, 0)).Render(s) + "…"
+	return lipgloss.NewStyle().MaxWidth(width-1).Render(s) + "…"
 }
 
 func labelWidth(options []Option) int {
@@ -294,7 +297,7 @@ func (c *columns) narrow(keys string) string {
 	col := c.current()
 	listWant := min(len(col.options), 3)
 	footer := "\n\n" + keys
-	avail := c.height - 1 - lipgloss.Height(footer) + 1
+	avail := c.height - lipgloss.Height(footer)
 	if avail < listWant {
 		footer = ""
 		avail = c.height - 1

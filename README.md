@@ -79,7 +79,7 @@ The left column shows the parent list, or your profile and mode at the top level
 The middle column shows the current list.
 The right column shows what the highlighted item does, and the actions of a group.
 On a narrower terminal, the menu shows the current list, with what the highlighted item does below it.
-The header then names your profile and the group that you are in.
+The header then names your profile, your mode and the group that you are in.
 
 - Press j and k, or the up and down arrows, to move.
 - Press l, the right arrow or enter to open a group or run an action.

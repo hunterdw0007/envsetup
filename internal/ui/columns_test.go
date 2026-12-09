@@ -129,16 +129,15 @@ func TestColumnsNarrow(t *testing.T) {
 }
 
 func TestColumnsShortTerminal(t *testing.T) {
-	for _, size := range [][2]int{{120, 3}, {120, 1}, {80, 2}, {80, 1}} {
+	for _, size := range [][2]int{{120, 4}, {120, 3}, {120, 1}, {80, 2}, {80, 1}} {
 		c := newColumns("Profile: home", tree())
 		drive(c, "j", "j")
-		c.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
-		if view := ansi.ReplaceAllString(c.View().Content, ""); !strings.Contains(view, "> Quit") {
-			t.Errorf("at %dx%d, want the cursor on Quit:\n%s", size[0], size[1], view)
+		if lines := screen(t, c, size[0], size[1]); row(lines, "> Quit") == "" {
+			t.Errorf("at %dx%d, want the cursor on Quit:\n%s", size[0], size[1], strings.Join(lines, "\n"))
 		}
 		drive(c, "k", "l", "j")
-		if view := ansi.ReplaceAllString(c.View().Content, ""); !strings.Contains(view, "> Set up zsh") {
-			t.Errorf("at %dx%d, want the cursor on Set up zsh:\n%s", size[0], size[1], view)
+		if lines := screen(t, c, size[0], size[1]); row(lines, "> Set up zsh") == "" {
+			t.Errorf("at %dx%d, want the cursor on Set up zsh:\n%s", size[0], size[1], strings.Join(lines, "\n"))
 		}
 	}
 }
@@ -158,7 +157,11 @@ func TestColumnsHelpWrapsOnNarrowTerminal(t *testing.T) {
 				t.Errorf("at %d columns, the help has no %q:\n%s", width, item, strings.Join(lines[start:], "\n"))
 			}
 		}
-		if wantLines := map[bool]int{true: 1, false: 2}[width >= 80]; width >= 60 && len(lines)-start != wantLines {
+		wantLines := 1
+		if width < 80 {
+			wantLines = 2
+		}
+		if width >= 60 && len(lines)-start != wantLines {
 			t.Errorf("at %d columns, the help is %d lines, want %d", width, len(lines)-start, wantLines)
 		}
 	}
@@ -187,15 +190,18 @@ func keysOK(c *columns, lines []string) bool {
 	return row(lines, "> "+o.label()) != ""
 }
 
-func TestColumnsNarrowPreviewHeightIsFixed(t *testing.T) {
-	c := newColumns("Profile: home", tree())
-	first := screen(t, c, 60, 30)
-	for range tree() {
-		drive(c, "j")
-		if lines := screen(t, c, 60, 30); len(lines) != len(first) {
-			t.Errorf("the menu is %d lines high, want %d as on the first item:\n%s", len(lines), len(first), strings.Join(lines, "\n"))
+func TestColumnsHeightIsFixed(t *testing.T) {
+	for _, width := range []int{60, 120} {
+		c := newColumns("Profile: home", tree())
+		first := screen(t, c, width, 30)
+		for _, k := range []string{"j", "j", "j", "/", "q", "z", "backspace", "backspace"} {
+			drive(c, k)
+			if lines := screen(t, c, width, 30); len(lines) != len(first) {
+				t.Errorf("at %d columns after %q, the menu is %d lines high, want %d as on the first item:\n%s", width, k, len(lines), len(first), strings.Join(lines, "\n"))
+			}
 		}
 	}
+	c := newColumns("Profile: home", tree())
 	c.stack[0].cursor = 1
 	lines := screen(t, c, 60, 30)
 	if i, j := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Opens Link shell config") }), slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "Set up zsh" }); i < 0 || j <= i {
@@ -222,8 +228,14 @@ func TestClipEndsWithEllipsis(t *testing.T) {
 	if got := clip("Select profile", 8); got != "Select …" {
 		t.Errorf("clip = %q, want %q", got, "Select …")
 	}
-	if got := clip("Quit", 8); got != "Quit" {
-		t.Errorf("clip = %q, want %q", got, "Quit")
+	for _, tc := range []struct {
+		text  string
+		width int
+		want  string
+	}{{"Quit", 8, "Quit"}, {"Quit", 2, "Q…"}, {"Quit", 1, "…"}, {"Quit", 0, ""}, {"Quit", -1, ""}} {
+		if got := clip(tc.text, tc.width); got != tc.want {
+			t.Errorf("clip(%q, %d) = %q, want %q", tc.text, tc.width, got, tc.want)
+		}
 	}
 }
 

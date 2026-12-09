@@ -14,6 +14,7 @@ type Config struct {
 
 	Packages      []string
 	GitConfig     []string
+	GitSkip       []string
 	InstallerDirs []string
 	Extras        []string
 	Skip          []string
@@ -44,7 +45,7 @@ readarray -d '' _ENV_AFTER < <(env -0)
 readarray -t RESOLVED_PACKAGES < <(envsetup::resolved_packages)
 readarray -t RESOLVED_INSTALLERS < <(envsetup::resolved_installers 2>/dev/null)
 INSTALLERS_ERR=$(envsetup::resolved_installers 2>&1 >/dev/null)
-for _envsetup_name in ENVSETUP_PACKAGES ENVSETUP_GIT_CONFIG ENVSETUP_INSTALLER_DIRS ENVSETUP_EXTRAS ENVSETUP_SKIP \
+for _envsetup_name in ENVSETUP_PACKAGES ENVSETUP_GIT_CONFIG ENVSETUP_GIT_SKIP ENVSETUP_INSTALLER_DIRS ENVSETUP_EXTRAS ENVSETUP_SKIP \
 	ENVSETUP_SHELL ENVSETUP_XDG_NINJA ENVSETUP_RENAMED ENVSETUP_CONFIG_WARNED RESOLVED_PACKAGES RESOLVED_INSTALLERS \
 	INSTALLERS_ERR ENVSETUP_REPO_URL _ENV_BEFORE _ENV_AFTER; do
 	_envsetup_dump "$_envsetup_name"
@@ -83,7 +84,7 @@ func (s *Setup) Load(profile, mode, file string, quiet bool) (*Config, error) {
 	}
 	return &Config{
 		Profile: profile, Mode: mode,
-		Packages: vals["ENVSETUP_PACKAGES"], GitConfig: vals["ENVSETUP_GIT_CONFIG"],
+		Packages: vals["ENVSETUP_PACKAGES"], GitConfig: vals["ENVSETUP_GIT_CONFIG"], GitSkip: vals["ENVSETUP_GIT_SKIP"],
 		InstallerDirs: vals["ENVSETUP_INSTALLER_DIRS"], Extras: vals["ENVSETUP_EXTRAS"], Skip: vals["ENVSETUP_SKIP"],
 		Shell: first("ENVSETUP_SHELL"), XDGNinja: first("ENVSETUP_XDG_NINJA"), Renamed: vals["ENVSETUP_RENAMED"],
 		RepoURL:          first("ENVSETUP_REPO_URL"),

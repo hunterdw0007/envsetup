@@ -29,11 +29,13 @@ var menuTree = []menuNode{
 	}},
 	{id: "git", name: "Git", children: []menuNode{
 		{id: "git/configure", name: "Configure git"},
+		{id: "git/settings", name: "Git settings"},
 		{id: "git/ssh", name: "Set up SSH key"},
 	}},
 	{id: "software", name: "Software", children: []menuNode{
 		{id: "software/packages", name: "Install packages"},
 		{id: "software/installers", name: "Run installers"},
+		{id: "software/extras", name: "Extras"},
 	}},
 	{id: "status", name: "Check status"},
 	{id: "uninstall", name: "Uninstall"},
@@ -79,7 +81,7 @@ func (s *Setup) MainMenu() {
 			return
 		}
 		switch choice {
-		case "software/packages", "software/installers", "preview", "run":
+		case "software/packages", "software/installers", "software/extras", "preview", "run":
 			if profile == "" {
 				s.Fail("Select a profile first.")
 				continue
@@ -106,12 +108,16 @@ func (s *Setup) MainMenu() {
 			s.RunStep(s.confirmed(s.XDGTidy))
 		case "git/configure":
 			s.RunStep(s.confirmed(s.ConfigureGit))
+		case "git/settings":
+			s.RunStep(s.ToggleGitSettings)
 		case "git/ssh":
 			s.RunStep(s.confirmed(s.SetUpSSHKey))
 		case "software/packages":
 			s.RunStep(s.confirmed(s.InstallPackages))
 		case "software/installers":
 			s.RunStep(s.confirmed(s.RunInstallers))
+		case "software/extras":
+			s.RunStep(s.ToggleExtras)
 		case "preview":
 			s.UI.Print(ui.Heading, "What Run everything would do for "+label+". Nothing changes:")
 			dry := s.DryRun
@@ -192,16 +198,20 @@ func (s *Setup) actionPreview(id, profile string) string {
 		return "Downloads xdg-ninja's notes (network) and moves dotfiles out of $HOME into ~/.config, ~/.local and ~/.cache. " +
 			"It lists the moves and asks first. No sudo. Uninstall moves the dotfiles back."
 	case "git":
-		return "Opens Configure git and Set up SSH key."
+		return "Opens Configure git, Git settings and Set up SSH key."
 	case "git/configure":
 		return "Writes envsetup's git settings to " + s.tilde(s.GitFile) + " and includes it from ~/.gitconfig. " +
 			"It asks for your name and email. No sudo, no network. Uninstall removes the include."
+	case "git/settings":
+		return "Turns each of the " + plural(len(gitKeys(s.Cfg.GitConfig)), "git setting") + " that Configure git writes on or off. " +
+			"Off now: " + orNone(s.Cfg.GitSkip) + ". It saves the settings that are off as ENVSETUP_GIT_SKIP in menu.sh. " +
+			"Run Configure git to apply them. No sudo, no network."
 	case "git/ssh":
 		return "Creates ~/.ssh/id_ed25519 if it is missing. No sudo. " +
 			"It asks before it adds the key to GitHub with gh (network), and before it signs your commits. " +
 			"Uninstall removes the signing settings and asks before it deletes the key."
 	case "software":
-		return needsProfile + fmt.Sprintf("Opens Install packages (%d) and Run installers (%d). ", pkgs, scripts) + s.sudoNote()
+		return needsProfile + fmt.Sprintf("Opens Install packages (%d), Run installers (%d) and Extras. ", pkgs, scripts) + s.sudoNote()
 	case "software/packages":
 		if s.Lite() {
 			return "Work lite installs no packages, so it needs no sudo."
@@ -214,6 +224,9 @@ func (s *Setup) actionPreview(id, profile string) string {
 		}
 		return needsProfile + "Runs " + plural(scripts, "installer") + ". Each one downloads a pinned tool and checks it (sudo, network). " +
 			"It skips installed tools. It lists the installers and asks first. Uninstall keeps the tools."
+	case "software/extras":
+		return needsProfile + "Turns each of the " + plural(len(s.extraNames()), "extra") + " in installers/extras on or off. On now: " + orNone(s.Cfg.Extras) + ". " +
+			"It saves them as ENVSETUP_EXTRAS in menu.sh. Run installers installs the extras that are on (sudo, network)."
 	case "status":
 		return "Checks what envsetup set up on this machine, and shows ok or missing for each part. It changes nothing."
 	case "uninstall":
@@ -222,6 +235,13 @@ func (s *Setup) actionPreview(id, profile string) string {
 			"It asks before it sets your login shell back to bash. It keeps packages and tools."
 	}
 	return "Closes the menu. It changes nothing."
+}
+
+func orNone(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 func plural(n int, word string) string {

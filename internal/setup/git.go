@@ -8,14 +8,50 @@ import (
 	"strings"
 )
 
+func gitKey(key string) string {
+	first, last := strings.Index(key, "."), strings.LastIndex(key, ".")
+	if first < 0 {
+		return strings.ToLower(key)
+	}
+	return strings.ToLower(key[:first]) + key[first:last] + strings.ToLower(key[last:])
+}
+
 func gitKeySet(entries []string, key string) bool {
 	for _, kv := range entries {
 		k, _, _ := strings.Cut(kv, "=")
-		if strings.ToLower(k) == strings.ToLower(key) {
+		if gitKey(k) == gitKey(key) {
 			return true
 		}
 	}
 	return false
+}
+
+func gitMultiValued(key string) bool {
+	k := gitKey(key)
+	return k == "credential.helper" || strings.HasPrefix(k, "url.") && strings.HasSuffix(k, ".insteadof") ||
+		strings.HasPrefix(k, "remote.") && strings.HasSuffix(k, ".fetch")
+}
+
+type gitMark int
+
+const (
+	gitNew gitMark = iota
+	gitSame
+	gitAdds
+	gitOverrides
+)
+
+func gitCompare(mine map[string][]string, key, value string) (gitMark, string) {
+	old, set := mine[gitKey(key)]
+	switch {
+	case !set:
+		return gitNew, ""
+	case slices.Contains(old, value):
+		return gitSame, ""
+	case gitMultiValued(key):
+		return gitAdds, strings.Join(old, ", ")
+	}
+	return gitOverrides, strings.Join(old, ", ")
 }
 
 func (s *Setup) gitGlobal(key string, quiet bool) string {
@@ -38,8 +74,7 @@ func (s *Setup) gitMine() map[string][]string {
 			continue
 		}
 		key, value, _ := strings.Cut(kv, "=")
-		key = strings.ToLower(key)
-		mine[key] = append(mine[key], value)
+		mine[gitKey(key)] = append(mine[gitKey(key)], value)
 	}
 	return mine
 }
@@ -49,13 +84,15 @@ func (s *Setup) listGitSettings(entries []string) {
 	shown, hidden := 0, 0
 	for _, kv := range entries {
 		key, value, _ := strings.Cut(kv, "=")
-		old, set := mine[strings.ToLower(key)]
+		mark, old := gitCompare(mine, key, value)
 		switch {
-		case set && !slices.Contains(old, value):
-			s.Warn("    ~ " + key + ": " + strings.Join(old, ", ") + " → " + value + " (overrides your ~/.gitconfig)")
+		case mark == gitOverrides:
+			s.Warn("    ~ " + key + ": " + old + " → " + value + " (overrides your ~/.gitconfig)")
+		case mark == gitAdds:
+			s.Warn("    + " + key + " = " + value + " (adds to " + old + " in your ~/.gitconfig)")
 		case shown == gitShown:
 			hidden++
-		case set:
+		case mark == gitSame:
 			s.Note("    = " + key + " = " + value + " (the same in your ~/.gitconfig)")
 			shown++
 		default:
@@ -70,7 +107,10 @@ func (s *Setup) listGitSettings(entries []string) {
 
 func (s *Setup) ConfigureGit() error {
 	generated := s.GitFile
-	entries := s.Cfg.GitConfig
+	entries := slices.DeleteFunc(slices.Clone(s.Cfg.GitConfig), func(kv string) bool {
+		key, _, _ := strings.Cut(kv, "=")
+		return gitKeySet(s.Cfg.GitSkip, key)
+	})
 	if s.DryRun {
 		n := strconv.Itoa(len(entries))
 		if s.GitIncluded() {

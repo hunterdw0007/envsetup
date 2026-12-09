@@ -45,6 +45,14 @@ func (p *planUI) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	return false, true
 }
 
+func (p *planUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string) {
+	if !p.planning {
+		return p.UI.Toggle(header, items, on, actions...)
+	}
+	p.Print(ui.Note, wouldPrefix+"ask: "+header)
+	return on, ""
+}
+
 func (p *planUI) reply(key string, ask func() (string, bool)) (string, bool) {
 	if a, ok := p.answers[key]; ok && !p.planning {
 		delete(p.answers, key)

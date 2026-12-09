@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
 const screenHeader = "screen: envsetup would make these changes:"
@@ -136,5 +138,43 @@ func TestConfirmDryRunAsksNothing(t *testing.T) {
 	}
 	if menuLogged(u, "screen") || menuLogged(u, "confirm: ") || !menuLogged(u, "note:   would copy shell/") {
 		t.Errorf("a dry run asked to accept, or listed no change:\n%s", strings.Join(u.log, "\n"))
+	}
+}
+
+func TestGitMultiValuedKeysAdd(t *testing.T) {
+	if got := gitKey("URL.Git@Host:.InsteadOf"); got != "url.Git@Host:.insteadof" {
+		t.Errorf("gitKey = %q, want the subsection kept as it is", got)
+	}
+	s, u, _ := gitTest(t, "home", "full")
+	writeTestFile(t, s.Home+"/.gitconfig", "[credential]\n\thelper = store\n[url \"git@host:\"]\n\tinsteadOf = https://host/\n[url \"GIT@host:\"]\n\tpushInsteadOf = x\n")
+	s.Cfg.GitConfig = []string{"credential.helper=cache", "url.git@host:.insteadof=h:", "url.git@host:.pushinsteadof=y", "Credential.Helper=store"}
+	s.DryRun = true
+	if err := s.ConfigureGit(); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"warn:     + credential.helper = cache (adds to store in your ~/.gitconfig)",
+		"warn:     + url.git@host:.insteadof = h: (adds to https://host/ in your ~/.gitconfig)",
+		"note:     + url.git@host:.pushinsteadof = y",
+		"note:     = Credential.Helper = store (the same in your ~/.gitconfig)",
+	} {
+		if !slices.Contains(u.log, want) {
+			t.Errorf("no %q in:\n%s", want, strings.Join(u.log, "\n"))
+		}
+	}
+	if items := s.gitSettings(); items[0].Label != "credential.helper (adds to ~/.gitconfig)" {
+		t.Errorf("the toggle list marks credential.helper as %q", items[0].Label)
+	}
+}
+
+func TestPlanAsksNoToggle(t *testing.T) {
+	u := newFakeUI(t)
+	p := &planUI{UI: u, planning: true, answers: map[string]answer{}}
+	got, action := p.Toggle("Extras", []ui.Option{{Value: "a"}, {Value: "b"}}, []string{"a"}, ui.Option{Value: "run"})
+	if !slices.Equal(got, []string{"a"}) || action != "" || len(u.log) > 0 {
+		t.Errorf("Toggle in the plan = %q, %q; log %q; want no change, no action and no question", got, action, u.log)
+	}
+	if len(p.lines) != 1 || p.lines[0].Text != "  would ask: Extras" {
+		t.Errorf("plan lines = %+v", p.lines)
 	}
 }

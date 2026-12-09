@@ -455,7 +455,7 @@ func syntaxError(err, file string) string {
 	return strings.ReplaceAll(err, file+":", "line ")
 }
 
-var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Installer dirs"}
+var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Git skip", "Installer dirs"}
 
 func (s *Setup) showChanges(before, after string) {
 	if after == "" {

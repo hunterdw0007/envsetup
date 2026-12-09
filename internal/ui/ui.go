@@ -53,6 +53,7 @@ type UI interface {
 	ConfirmList(header string, lines []Line, prompt string) (yes, cancelled bool)
 	Input(placeholder, header string) (text string, ok bool)
 	Write(header string) (text string, ok bool)
+	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string)
 }
 
 func New() UI {
@@ -68,4 +69,14 @@ func join(parts ...[]string) string {
 		all = append(all, p...)
 	}
 	return strings.Join(all, " ")
+}
+
+func onValues(items []Option, on map[string]bool) []string {
+	var values []string
+	for _, o := range items {
+		if on[o.Value] {
+			values = append(values, o.Value)
+		}
+	}
+	return values
 }

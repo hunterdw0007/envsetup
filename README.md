@@ -100,8 +100,9 @@ Press esc to go back from a group.
 
 With `ENVSETUP_SHELL=zsh`, **Link shell config** also runs **Set up zsh + oh-my-zsh**.
 If one action fails, **Run everything** continues with the next action.
-At the end, a summary shows each action as done, failed or skipped.
-A failed action shows its first error line.
+At the end, a summary shows each action as finished, failed or skipped.
+A dry run shows "would run" in place of "finished".
+A failed action shows its first error line, if envsetup has one.
 The summary also lists the next steps, such as "Open a new shell".
 You can also run each action alone from the menu.
 Work lite skips **Install packages** and **Run installers**.

@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -294,8 +293,8 @@ func (s *Setup) RunEverything() {
 		name := menuName(st.id)
 		switch {
 		case err != nil:
-			if !errors.Is(err, ErrFailed) || reason == "" {
-				reason, _, _ = strings.Cut(err.Error(), "\n")
+			if reason == "" {
+				reason = "The error is above."
 			}
 			rows = append(rows, row{ui.Fail, name + ": failed. " + reason})
 			failed = true
@@ -304,7 +303,7 @@ func (s *Setup) RunEverything() {
 		case s.DryRun:
 			rows = append(rows, row{ui.Note, name + ": would run"})
 		default:
-			rows = append(rows, row{ui.Success, name + ": done"})
+			rows = append(rows, row{ui.Success, name + ": finished"})
 			if st.id == "shell/link" {
 				s.nextSteps = append(s.nextSteps, "Open a new shell. It loads the new shell config.")
 			}
@@ -315,7 +314,7 @@ func (s *Setup) RunEverything() {
 		s.UI.Print(r.kind, "  "+r.text)
 	}
 	if failed {
-		s.nextSteps = append(s.nextSteps, "Fix each failed step. Then run it again from the menu.")
+		s.nextSteps = append(s.nextSteps, "Fix each failed action. Then run each one again from the menu.")
 	}
 	if len(s.nextSteps) > 0 {
 		s.UI.Print(ui.Heading, "Next steps:")

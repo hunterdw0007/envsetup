@@ -97,6 +97,7 @@ func (s *Setup) SetUpSSHKey() error {
 		s.Success("Added the key to your GitHub account as a signing key")
 	} else {
 		s.Warn(`Add the public key as a signing key at ` + url + ` (key type "Signing Key")`)
+		s.nextSteps = append(s.nextSteps, "Add your SSH key to GitHub as a signing key at "+url+".")
 	}
 	return nil
 }

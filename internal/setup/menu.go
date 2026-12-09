@@ -40,25 +40,17 @@ var menuTree = []menuNode{
 	{id: "quit", name: "Quit"},
 }
 
-func menuOptions(nodes []menuNode) []ui.Option {
+func (s *Setup) menuOptions(nodes []menuNode, profile string) []ui.Option {
 	opts := make([]ui.Option, len(nodes))
 	for i, n := range nodes {
 		names := make([]string, len(n.children))
 		for j, c := range n.children {
 			names[j] = c.name
 		}
-		opts[i] = ui.Option{Value: n.id, Label: n.name, Desc: strings.Join(names, ", ")}
+		opts[i] = ui.Option{Value: n.id, Label: n.name, Desc: strings.Join(names, ", "),
+			Preview: s.menuPreview(n.id, profile), Children: s.menuOptions(n.children, profile)}
 	}
 	return opts
-}
-
-func menuGroup(id string) (menuNode, bool) {
-	for _, n := range menuTree {
-		if n.id == id && len(n.children) > 0 {
-			return n, true
-		}
-	}
-	return menuNode{}, false
 }
 
 func (s *Setup) MainMenu() {
@@ -80,16 +72,11 @@ func (s *Setup) MainMenu() {
 		if profile == "work" {
 			label += " (" + s.Cfg.Mode + ")"
 		}
-		opts := s.withPreviews(menuOptions(menuTree), profile)
+		opts := s.menuOptions(menuTree, profile)
 		opts[0].Label += " (current: " + label + ")"
-		choice, ok := s.UI.Choose("", opts...)
+		choice, ok := s.UI.Choose("Profile: "+label, opts...)
 		if !ok {
 			return
-		}
-		if group, isGroup := menuGroup(choice); isGroup {
-			if choice, ok = s.UI.Choose(group.name, s.withPreviews(menuOptions(group.children), profile)...); !ok {
-				continue
-			}
 		}
 		switch choice {
 		case "software/packages", "software/installers", "preview", "run":
@@ -146,13 +133,6 @@ func (s *Setup) MainMenu() {
 			return
 		}
 	}
-}
-
-func (s *Setup) withPreviews(opts []ui.Option, profile string) []ui.Option {
-	for i := range opts {
-		opts[i].Preview = s.menuPreview(opts[i].Value, profile)
-	}
-	return opts
 }
 
 func (s *Setup) menuPreview(id, profile string) string {

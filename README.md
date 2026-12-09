@@ -74,7 +74,17 @@ For example, `work` shows how many packages it installs and which installers it 
 
 The menu groups the other actions by area.
 Select a group to see its actions.
-Press esc to go back from a group.
+On a terminal of 110 columns or more, the menu shows three columns.
+The left column shows the parent list, or your profile and mode at the top level.
+The middle column shows the current list.
+The right column shows what the highlighted item does, and the actions of a group.
+On a narrower terminal, the menu shows the current list, with what the highlighted item does below it.
+
+- Press j and k, or the up and down arrows, to move.
+- Press l, the right arrow or enter to open a group or run an action.
+- Press h, the left arrow or esc to go back from a group.
+- Press / to filter the current list.
+- Press esc at the top level, or ctrl+c anywhere, to close the menu.
 
 | Item | Actions |
 | --- | --- |

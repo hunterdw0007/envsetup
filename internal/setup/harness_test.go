@@ -284,6 +284,11 @@ func (u *fakeUI) Eprint(k ui.Kind, lines ...string) { u.Print(k, lines...) }
 
 func (u *fakeUI) Choose(header string, options ...ui.Option) (string, bool) {
 	u.t.Helper()
+	return ui.Walk(u.list, header, options)
+}
+
+func (u *fakeUI) list(header string, options ...ui.Option) (string, bool) {
+	u.t.Helper()
 	a := u.next("choose: " + header)
 	if a == cancel {
 		return "", false

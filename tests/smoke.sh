@@ -371,6 +371,17 @@ check "  ...shows the kube context" [ "$(prompt_var "$h" /tmp context)" = "smoke
 git init -q -b smoke-branch "$h/repo"
 check "  ...and the git branch" [ "$(prompt_var "$h" "$h/repo" git)" = " smoke-branch" ]
 check "bash gets the functions" [ "$(in_shell "$h" bash 'type -t fetchAll')" = function ]
+git init -q -b main "$h/repos/a" && git -C "$h/repos/a" -c user.name=s -c user.email=s@s commit -q --allow-empty -m 1 && git -C "$h/repos/a" tag 1.2.3
+git init -q -b feature-branch "$h/repos/longer-name" && git -C "$h/repos/longer-name" -c user.name=s -c user.email=s@s commit -q --allow-empty -m 1
+git -C "$h/repos/longer-name" config branch.feature-branch.description 'Smoke test'
+table=$(
+	printf '%-13s%-17s%-12s%s\n' Repository Tracking 'Latest Tag' Description
+	printf '%-13s%-17s%s\n' a main 1.2.3
+	printf '%-13s%-17s%-12s%s\n' longer-name feature-branch '' 'Smoke test'
+)
+check "(the test image has no column)" [ -z "$(command -v column)" ]
+check "  ...but branchAll still prints an aligned table (#174)" [ "$(in_shell "$h" bash 'cd ~/repos && branchAll')" = "$table" ]
+check "  ...which leaves out color codes when it aligns" [ "$(in_shell "$h" bash 'printf "\033[1ma\033[0m:b\nlong:c\n" | _envsetup_tabulate H1 H2')" = "$(printf '%s\n' 'H1    H2' $'\033[1ma\033[0m     b' 'long  c')" ]
 check "bash gets the work aliases" [ "$(in_shell "$h" bash 'alias kc')" = "alias kc='kubectl'" ]
 check "bash starts without errors" [ ! -s "$h/shell.err" ]
 [ -s "$h/shell.err" ] && show "$h/shell.err"

@@ -47,7 +47,7 @@ type UI interface {
 	Confirm(prompt string, defaultNo bool) (yes, cancelled bool)
 	Input(placeholder, header string) (text string, ok bool)
 	Write(header string) (text string, ok bool)
-	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string, ok bool)
+	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string)
 }
 
 func New() UI {

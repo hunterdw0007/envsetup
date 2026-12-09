@@ -30,7 +30,7 @@ var menuKeys = menuKeyMap{
 	Cancel: key.NewBinding(key.WithKeys("esc", "ctrl+c"), key.WithHelp("esc/ctrl+c", "cancel")),
 
 	Toggle:  key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "toggle")),
-	Save:    key.NewBinding(key.WithKeys("enter", "left", "h"), key.WithHelp("enter/←/h", "save")),
+	Save:    key.NewBinding(key.WithKeys("enter", "left", "h", "esc", "ctrl+c"), key.WithHelp("enter/←/h/esc", "save and go back")),
 	Run:     key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "run")),
 	Actions: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "actions")),
 }

@@ -1,12 +1,15 @@
 package ui
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"testing/iotest"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -43,32 +46,34 @@ func TestToggleKeys(t *testing.T) {
 		actions []Option
 		on      []string
 		action  string
-		saved   bool
 		acting  bool
 		done    bool
 	}{
-		{keys: []string{" ", "enter"}, on: []string{"a", "b"}, saved: true, done: true},
-		{keys: []string{"j", " ", "h"}, saved: true, done: true},
-		{keys: []string{"down", "down", " ", "up", " ", "left"}, on: []string{"c"}, saved: true, done: true},
-		{keys: []string{" ", " ", " ", "enter"}, on: []string{"a", "b"}, saved: true, done: true},
+		{keys: []string{" ", "enter"}, on: []string{"a", "b"}, done: true},
+		{keys: []string{"j", " ", "h"}, done: true},
+		{keys: []string{"down", "down", " ", "up", " ", "left"}, on: []string{"c"}, done: true},
+		{keys: []string{" ", " ", " ", "enter"}, on: []string{"a", "b"}, done: true},
 		{keys: []string{" ", "esc"}, on: []string{"a", "b"}, done: true},
 		{keys: []string{" ", "ctrl+c"}, on: []string{"a", "b"}, done: true},
 		{keys: []string{"l", "right", "r", "x"}, on: []string{"b"}},
-		{keys: []string{"k", " ", "r"}, actions: []Option{runAction}, on: []string{"a", "b"}, action: "run", saved: true, done: true},
-		{keys: []string{"x"}, actions: []Option{runAction}, on: []string{"b"}, saved: true, acting: true, done: true},
+		{keys: []string{"k", " ", "r"}, actions: []Option{runAction}, on: []string{"a", "b"}, action: "run", done: true},
+		{keys: []string{"x"}, actions: []Option{runAction}, on: []string{"b"}, acting: true, done: true},
 		{keys: []string{"/", "g", "a", "m", " "}, on: []string{"b", "c"}},
 		{keys: []string{"/", "h", "j", "k", "l", "r", "x"}, on: []string{"b"}},
-		{keys: []string{"/", "g", "backspace", "backspace", "j", " ", "enter"}, saved: true, done: true},
-		{keys: []string{"/", "z", "z", " ", "enter"}, on: []string{"b"}, saved: true, done: true},
+		{keys: []string{"/", "g", "backspace", "backspace", "j", " ", "enter"}, done: true},
+		{keys: []string{"/", "z", "z", " ", "enter"}, on: []string{"b"}, done: true},
+		{keys: []string{"/", "g", "esc", " "}, on: []string{"b", "c"}},
+		{keys: []string{"/", "g", "esc", "esc"}, on: []string{"b"}, done: true},
+		{keys: []string{"/", "g", " ", "ctrl+c"}, on: []string{"b", "c"}, done: true},
 	} {
 		m := newToggles("Extras", toggleItems(), []string{"b"}, tc.actions)
 		for _, k := range tc.keys {
 			m.Update(keyPress(k))
 		}
 		got := onValues(m.items, m.on)
-		if !slices.Equal(got, tc.on) || m.action != tc.action || m.saved != tc.saved || m.acting != tc.acting || m.done != tc.done {
-			t.Errorf("keys %q: got (on %q, action %q, saved %v, acting %v, done %v), want (%q, %q, %v, %v, %v)",
-				tc.keys, got, m.action, m.saved, m.acting, m.done, tc.on, tc.action, tc.saved, tc.acting, tc.done)
+		if !slices.Equal(got, tc.on) || m.action != tc.action || m.acting != tc.acting || m.done != tc.done {
+			t.Errorf("keys %q: got (on %q, action %q, acting %v, done %v), want (%q, %q, %v, %v)",
+				tc.keys, got, m.action, m.acting, m.done, tc.on, tc.action, tc.acting, tc.done)
 		}
 	}
 }
@@ -89,7 +94,7 @@ func TestToggleWide(t *testing.T) {
 		t.Errorf("space did not turn beta off:\n%s", text)
 	}
 	help := lines[len(lines)-1]
-	for _, want := range []string{"↑/k up", "↓/j down", "space toggle", "/ filter", "enter/←/h save", "r run", "x actions", "esc/ctrl+c cancel"} {
+	for _, want := range []string{"↑/k up", "↓/j down", "space toggle", "/ filter", "r run", "x actions", "enter/←/h/esc save and go back"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help line has no %q: %q", want, help)
 		}
@@ -112,6 +117,10 @@ func TestToggleNarrow(t *testing.T) {
 		t.Errorf("want the filter in the title and beta first:\n%s", strings.Join(lines, "\n"))
 	}
 	m.Update(keyPress("esc"))
+	if lines := toggleScreen(t, m, 80, 24); lines[0] != "Git settings" || row(lines, "> ○ beta 2.0") == "" {
+		t.Errorf("esc did not close only the filter, with the cursor still on beta:\n%s", strings.Join(lines, "\n"))
+	}
+	m.Update(keyPress("esc"))
 	if m.View().Content != "" {
 		t.Errorf("a closed list still draws: %q", m.View().Content)
 	}
@@ -122,7 +131,7 @@ func TestToggleHelpWraps(t *testing.T) {
 		m := newToggles("Extras", toggleItems(), nil, []Option{runAction})
 		lines := toggleScreen(t, m, size[0], size[1])
 		text := strings.Join(lines, "\n")
-		for _, want := range []string{"> ○ alpha 1.0", "Installs alpha.", "space toggle", "enter/←/h save", "r run", "x actions", "esc/ctrl+c cancel"} {
+		for _, want := range []string{"> ○ alpha 1.0", "Installs alpha.", "space toggle", "r run", "x actions", "enter/←/h/esc save and go back"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("at %dx%d, no %q:\n%s", size[0], size[1], want, text)
 			}
@@ -135,17 +144,54 @@ func TestTermToggle(t *testing.T) {
 		keys   string
 		on     []string
 		action string
-		ok     bool
 	}{
-		{" \r", []string{"a", "b"}, "", true},
-		{"j h", nil, "", true},
-		{" \x1b", nil, "", false},
-		{"jj r", []string{"b", "c"}, "run", true},
+		{" \r", []string{"a", "b"}, ""},
+		{"j h", nil, ""},
+		{" \x1b", []string{"a", "b"}, ""},
+		{"jj r", []string{"b", "c"}, "run"},
 	} {
-		on, action, ok := keys(tc.keys).Toggle("Extras", toggleItems(), []string{"b"}, runAction)
-		if !slices.Equal(on, tc.on) || action != tc.action || ok != tc.ok {
-			t.Errorf("keys %q: got (%q, %q, %v), want (%q, %q, %v)", tc.keys, on, action, ok, tc.on, tc.action, tc.ok)
+		on, action := keys(tc.keys).Toggle("Extras", toggleItems(), []string{"b"}, runAction)
+		if !slices.Equal(on, tc.on) || action != tc.action {
+			t.Errorf("keys %q: got (%q, %q), want (%q, %q)", tc.keys, on, action, tc.on, tc.action)
 		}
+	}
+	t.Setenv("TERM", "dumb")
+	var out bytes.Buffer
+	tm := term{in: iotest.OneByteReader(strings.NewReader("1\n2\n0\n")), out: &out}
+	if on, action := tm.Toggle("Extras", toggleItems(), []string{"b"}, runAction); !slices.Equal(on, []string{"a"}) || action != "" {
+		t.Errorf("Toggle on a dumb terminal: got (%q, %q), want ([a], \"\")", on, action)
+	}
+	if text := ansi.ReplaceAllString(out.String(), ""); !strings.Contains(text, "Extras") || !strings.Contains(text, "gamma 3.0") {
+		t.Errorf("the plain list drew no header or no items:\n%s", text)
+	}
+}
+
+func TestScriptToggleEscKeepsTheSet(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SMOKE_LOG", dir+"/log")
+	t.Setenv("SMOKE_CHOICES", dir+"/choices")
+	write(t, dir+"/choices", "ESC\n")
+	for range 2 {
+		if on, action := New().Toggle("Extras", toggleItems(), []string{"c", "a", "zeta"}, runAction); !slices.Equal(on, []string{"a", "c"}) || action != "" {
+			t.Errorf("ESC or no answer: got (%q, %q), want ([a c], \"\")", on, action)
+		}
+	}
+}
+
+func TestScriptToggleSignal(t *testing.T) {
+	if os.Getenv("UI_TOGGLE_SIGNAL") != "" {
+		New().Toggle("Extras", toggleItems(), nil)
+		return
+	}
+	dir := t.TempDir()
+	write(t, dir+"/choices", "SIGTERM\n")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestScriptToggleSignal$")
+	cmd.Env = append(os.Environ(), "UI_TOGGLE_SIGNAL=1", "SMOKE_CHOICES="+dir+"/choices", "SMOKE_LOG="+dir+"/log")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
+		t.Errorf("SIGTERM as an answer: err %v, want a stop by SIGTERM", err)
 	}
 }
 

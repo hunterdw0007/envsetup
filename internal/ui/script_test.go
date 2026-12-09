@@ -93,9 +93,9 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", toggleItems(), []string{"c", "a"})) },
 		},
 		{
-			name: "toggle: ESC or no answer leaves without saving", choices: "ESC\n",
-			args: []string{"choose", "--no-limit", "--header", "Extras", "alpha 1.0  first", "beta 2.0", "gamma 3.0"},
-			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", toggleItems(), nil)) },
+			name: "toggle with an unknown signal", choices: "SIGFOO\n",
+			args: []string{"choose", "--no-limit", "--header", "Extras", "SIGFOO"},
+			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", Options("SIGFOO"), nil)) },
 		},
 		{
 			name: "confirm yes", confirms: "yes\n",
@@ -229,15 +229,15 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 
 func pick(text string, ok bool) result { return result{text, ok} }
 
-func toggled(on []string, action string, ok bool) result {
+func toggled(on []string, action string) result {
 	text := strings.Join(on, ",")
-	if text == "" && ok {
+	if text == "" {
 		text = "NONE"
 	}
 	if action != "" {
 		text += " | " + action
 	}
-	return result{text, ok}
+	return result{text, true}
 }
 
 func confirm(t *testing.T, u UI, prompt string, defaultNo, wantCancel bool) result {

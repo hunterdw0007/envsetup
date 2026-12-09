@@ -54,6 +54,18 @@ func TestExtrasRuns(t *testing.T) {
 		t.Errorf("extras preview = %q", p)
 	}
 
+	u.answer("")
+	if err := s.ToggleExtras(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_EXTRAS=()\n"; got != want {
+		t.Errorf("all extras off: menu.sh:\n%s\nwant:\n%s", got, want)
+	}
+	u.answer("k9s,lazygit")
+	if err := s.ToggleExtras(); err != nil {
+		t.Fatal(err)
+	}
+
 	before := snapshotHome(t)
 	u.log = nil
 	u.answer("k9s,lazygit", cancel)
@@ -92,7 +104,7 @@ func TestExtrasConfigWins(t *testing.T) {
 	if exists(s.MenuFile()) {
 		t.Error("envsetup saved a toggle that config.sh overrides")
 	}
-	note := "note: config.sh sets ENVSETUP_EXTRAS, and config.sh wins over the menu. So envsetup saves no change here."
+	note := "note: config.sh loads after menu.sh, so its value wins."
 	warn := "warn: envsetup saved nothing, because config.sh sets ENVSETUP_EXTRAS. Change it with Edit config, under Config."
 	if menuCount(u, note) != 2 || menuCount(u, warn) != 1 || !slices.Contains(u.log, "toggle: Extras [uv]") {
 		t.Errorf("want two notes, one warning and uv on:\n%s", strings.Join(u.log, "\n"))
@@ -165,6 +177,14 @@ func TestGitSettingsRuns(t *testing.T) {
 		t.Errorf("the second run changed %q", d)
 	}
 
+	u.answer(strings.Join(gitKeys(s.Cfg.GitConfig), ","))
+	if err := s.ToggleGitSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_GIT_SKIP=()\n"; got != want {
+		t.Errorf("all git settings on: menu.sh:\n%s\nwant:\n%s", got, want)
+	}
+
 	u.answer("yes", "no")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
@@ -205,5 +225,34 @@ func TestGitSettingsMarkOverrides(t *testing.T) {
 	}
 	if !strings.Contains(items[0].Preview, "overrides false in your ~/.gitconfig") {
 		t.Errorf("preview = %q", items[0].Preview)
+	}
+}
+
+func TestTogglesKeepUnlistedValues(t *testing.T) {
+	s, u, f := newTestSetup(t, "home", "full")
+	f.realGit()
+	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_EXTRAS=(gone k9s)\nENVSETUP_GIT_SKIP=(Alias.AA my.own)\n")
+	s.LoadConfig("home", "full")
+	u.answer("k9s,uv")
+	if err := s.ToggleExtras(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(u.log, "toggle: Extras [k9s]") || !slices.Equal(s.Cfg.Extras, []string{"k9s", "uv", "gone"}) {
+		t.Errorf("extras = %q, want k9s, uv and the unlisted gone:\n%s", s.Cfg.Extras, strings.Join(u.log, "\n"))
+	}
+	keys := gitKeys(s.Cfg.GitConfig)
+	u.answer(cancel)
+	if err := s.ToggleGitSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if want := "toggle: Git settings [" + allGitKeysBut(s, "alias.aa") + "]"; u.log[len(u.log)-1] != want {
+		t.Errorf("Alias.AA in ENVSETUP_GIT_SKIP did not turn alias.aa off: %q", u.log[len(u.log)-1])
+	}
+	u.answer(strings.Join(keys, ","))
+	if err := s.ToggleGitSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(s.Cfg.GitSkip, []string{"my.own"}) {
+		t.Errorf("GitSkip = %q, want only the unlisted my.own", s.Cfg.GitSkip)
 	}
 }

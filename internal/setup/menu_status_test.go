@@ -729,7 +729,7 @@ func TestMenuPreviews(t *testing.T) {
 	if p := home["software/extras"]; len(s.extraNames()) < 2 || !strings.HasPrefix(p, extras) {
 		t.Errorf("extras preview = %q, want %q", p, extras)
 	}
-	git := fmt.Sprintf("Turns each of the %d git settings that Configure git writes on or off. 0 settings off now. ", len(gitKeys(s.Cfg.GitConfig)))
+	git := fmt.Sprintf("Turns each of the %d git settings that Configure git writes on or off. Off now: none. ", len(gitKeys(s.Cfg.GitConfig)))
 	if p := home["git/settings"]; len(s.Cfg.GitConfig) < 2 || !strings.HasPrefix(p, git) {
 		t.Errorf("git settings preview = %q, want %q", p, git)
 	}

@@ -326,11 +326,11 @@ func (u *fakeUI) Write(header string) (string, bool) {
 	return a, a != cancel
 }
 
-func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string, bool) {
+func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string) {
 	u.t.Helper()
 	a := u.next("toggle: " + header + " [" + strings.Join(on, ",") + "]")
 	if a == cancel {
-		return nil, "", false
+		return on, ""
 	}
 	picks, action, _ := strings.Cut(a, " | ")
 	var result []string
@@ -347,7 +347,7 @@ func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions .
 	if action != "" && !slices.ContainsFunc(actions, func(o ui.Option) bool { return o.Value == action }) {
 		u.t.Fatalf("answer %q is not an action of %q: %+v", action, header, actions)
 	}
-	return result, action, true
+	return result, action
 }
 
 func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {

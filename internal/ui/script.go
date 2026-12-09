@@ -81,16 +81,20 @@ func (s script) list(header string, options ...Option) (string, bool) {
 	if answer == "" || answer == "ESC" {
 		return "", false
 	}
-	if sig, ok := map[string]syscall.Signal{"SIGINT": syscall.SIGINT, "SIGTERM": syscall.SIGTERM, "SIGHUP": syscall.SIGHUP}[answer]; ok {
-		_ = syscall.Kill(0, sig)
-		select {}
-	}
+	signal(answer)
 	value, found := pickValue(answer, options)
 	if !found {
 		fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an option of: %s\n", answer, strings.Join(lines, " | "))
 		os.Exit(2)
 	}
 	return value, true
+}
+
+func signal(answer string) {
+	if sig, ok := map[string]syscall.Signal{"SIGINT": syscall.SIGINT, "SIGTERM": syscall.SIGTERM, "SIGHUP": syscall.SIGHUP}[answer]; ok {
+		_ = syscall.Kill(0, sig)
+		select {}
+	}
 }
 
 func pickValue(answer string, options []Option) (string, bool) {
@@ -146,7 +150,7 @@ func (s script) Write(header string) (string, bool) {
 	return strings.TrimRight(v, "\n"), true
 }
 
-func (s script) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string, bool) {
+func (s script) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
 	lines := make([]string, len(items))
 	var selected []string
 	for i, o := range items {
@@ -161,11 +165,15 @@ func (s script) Toggle(header string, items []Option, on []string, actions ...Op
 	}
 	s.log(args, lines)
 	answer := pop(os.Getenv("SMOKE_CHOICES"))
+	signal(answer)
+	picked := map[string]bool{}
 	if answer == "" || answer == "ESC" {
-		return nil, "", false
+		for _, v := range on {
+			picked[v] = true
+		}
+		return onValues(items, picked), ""
 	}
 	picks, action, _ := strings.Cut(answer, " | ")
-	picked := map[string]bool{}
 	for _, p := range strings.Split(picks, ",") {
 		value, found := pickValue(p, items)
 		if !found && p != "NONE" {
@@ -181,5 +189,5 @@ func (s script) Toggle(header string, items []Option, on []string, actions ...Op
 			os.Exit(2)
 		}
 	}
-	return onValues(items, picked), action, true
+	return onValues(items, picked), action
 }

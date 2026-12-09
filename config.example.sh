@@ -113,7 +113,8 @@
 # 	"http.sslCAInfo=$HOME/.config/corp-ca-bundle.crt"
 # )
 # The default of ENVSETUP_GIT_SKIP is empty.
-# List any git setting by its key, and "Configure git" leaves it out.
+# List any git setting by its key, such as alias.aa.
+# "Configure git" leaves out each key in this list.
 # "Git settings" in the menu saves this list for you.
 # ENVSETUP_GIT_SKIP=(alias.aa credential.helper)
 

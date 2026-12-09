@@ -204,7 +204,7 @@ func (s *Setup) actionPreview(id, profile string) string {
 			"It asks for your name and email. No sudo, no network. Uninstall removes the include."
 	case "git/settings":
 		return "Turns each of the " + plural(len(gitKeys(s.Cfg.GitConfig)), "git setting") + " that Configure git writes on or off. " +
-			plural(len(s.Cfg.GitSkip), "setting") + " off now. It saves the settings that are off as ENVSETUP_GIT_SKIP in menu.sh. " +
+			"Off now: " + orNone(s.Cfg.GitSkip) + ". It saves the settings that are off as ENVSETUP_GIT_SKIP in menu.sh. " +
 			"Run Configure git to apply them. No sudo, no network."
 	case "git/ssh":
 		return "Creates ~/.ssh/id_ed25519 if it is missing. No sudo. " +
@@ -225,11 +225,7 @@ func (s *Setup) actionPreview(id, profile string) string {
 		return needsProfile + "Runs " + plural(scripts, "installer") + ". Each one downloads a pinned tool and checks it (sudo, network). " +
 			"It skips installed tools. It asks nothing first, and Uninstall keeps the tools."
 	case "software/extras":
-		on := "none"
-		if len(s.Cfg.Extras) > 0 {
-			on = strings.Join(s.Cfg.Extras, ", ")
-		}
-		return needsProfile + "Turns each of the " + plural(len(s.extraNames()), "extra") + " in installers/extras on or off. On now: " + on + ". " +
+		return needsProfile + "Turns each of the " + plural(len(s.extraNames()), "extra") + " in installers/extras on or off. On now: " + orNone(s.Cfg.Extras) + ". " +
 			"It saves them as ENVSETUP_EXTRAS in menu.sh. Run installers installs the extras that are on (sudo, network)."
 	case "status":
 		return "Checks what envsetup set up on this machine, and shows ok or missing for each part. It changes nothing."
@@ -239,6 +235,13 @@ func (s *Setup) actionPreview(id, profile string) string {
 			"It asks before it sets your login shell back to bash. It keeps packages and tools."
 	}
 	return "Closes the menu. It changes nothing."
+}
+
+func orNone(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 func plural(n int, word string) string {

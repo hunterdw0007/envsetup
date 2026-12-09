@@ -3,9 +3,11 @@ package ui
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 )
 
 type toggles struct {
@@ -13,7 +15,7 @@ type toggles struct {
 	items, actions []Option
 	on             map[string]bool
 	action         string
-	saved, acting  bool
+	acting         bool
 }
 
 func newToggles(header string, items []Option, on []string, actions []Option) *toggles {
@@ -44,9 +46,13 @@ func (t *toggles) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (t *toggles) press(k tea.KeyPressMsg) tea.Cmd {
 	switch {
-	case key.Matches(k, menuKeys.Cancel):
-		t.done = true
-		return tea.Quit
+	case t.filtering && k.String() == "esc":
+		col := t.current()
+		if vis := visible(col.options, t.query); col.cursor < len(vis) {
+			col.cursor = vis[col.cursor]
+		}
+		t.query, t.filtering = nil, false
+		return nil
 	case key.Matches(k, menuKeys.Toggle):
 		if o, ok := t.hovered(); ok {
 			t.on[o.Value] = !t.on[o.Value]
@@ -63,7 +69,7 @@ func (t *toggles) press(k tea.KeyPressMsg) tea.Cmd {
 	default:
 		return nil
 	}
-	t.saved, t.done = true, true
+	t.done = true
 	return tea.Quit
 }
 
@@ -71,37 +77,49 @@ func (t *toggles) View() tea.View {
 	if t.done {
 		return tea.NewView("")
 	}
-	bindings := []key.Binding{menuKeys.Up, menuKeys.Down, menuKeys.Toggle, menuKeys.Filter, menuKeys.Save}
+	bindings := []key.Binding{menuKeys.Up, menuKeys.Down, menuKeys.Toggle, menuKeys.Filter}
 	if len(t.actions) > 0 {
 		bindings = append(bindings, menuKeys.Run, menuKeys.Actions)
 	}
-	keys := helpLines(t.width, append(bindings, menuKeys.Cancel))
+	bindings = append(bindings, menuKeys.Save)
+	keys := helpLines(t.width, bindings)
 	if t.width < wideWidth || t.height < minWideHeight {
 		return tea.NewView(t.narrow(keys))
 	}
 	return tea.NewView(t.wide() + "\n\n" + keys)
 }
 
-func (t term) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string, bool) {
+func (t term) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
+	if os.Getenv("TERM") == "dumb" {
+		return t.plainToggle(header, items, on), ""
+	}
 	m := newToggles(header, items, on, actions)
 	for {
-		m.done, m.saved, m.acting, m.action = false, false, false, ""
+		m.done, m.acting, m.action = false, false, ""
 		opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
 		if t.in != nil {
 			opts = append(opts, tea.WithInput(t.in))
 		}
 		if _, err := tea.NewProgram(m, opts...).Run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			return nil, "", false
-		}
-		if !m.saved {
-			return nil, "", false
 		}
 		if !m.acting {
-			return onValues(items, m.on), m.action, true
+			return onValues(items, m.on), m.action
 		}
 		if action, ok := t.list(header, actions...); ok {
-			return onValues(items, m.on), action, true
+			return onValues(items, m.on), action
 		}
 	}
+}
+
+func (t term) plainToggle(header string, items []Option, on []string) []string {
+	opts := make([]huh.Option[string], len(items))
+	for i, o := range items {
+		opts[i] = huh.NewOption(o.label(), o.Value).Selected(slices.Contains(on, o.Value))
+	}
+	var picked []string
+	if !t.run(huh.NewMultiSelect[string]().Title(header).Options(opts...).Value(&picked)) {
+		return on
+	}
+	return picked
 }

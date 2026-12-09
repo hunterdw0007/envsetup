@@ -93,10 +93,12 @@ The header then names your profile, your mode and the group that you are in.
 It marks a setting whose value overrides a different value in your `~/.gitconfig`.
 
 - Press space to turn the highlighted item on or off.
-- Press enter, h or the left arrow to save and go back.
+- Press enter, h, the left arrow, esc or ctrl+c to save and go back.
 - Press r to save and run the list's action: **Run installers** or **Configure git**.
 - Press x to save and pick the action from a list.
-- Press esc or ctrl+c to go back without saving.
+- Press / to filter the list. Press esc to close the filter.
+
+Every way out of the list saves, so no change is lost.
 
 The list saves `ENVSETUP_EXTRAS` or `ENVSETUP_GIT_SKIP` in `menu.sh`.
 If your `config.sh` sets the same setting, `config.sh` wins.

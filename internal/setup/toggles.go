@@ -22,8 +22,26 @@ func (s *Setup) ToggleExtras() error {
 		items[i] = ui.Option{Value: name, Label: strings.TrimSpace(name + " " + pin),
 			Preview: "Run installers installs " + name + " " + pin + " from installers/extras/" + name + ".sh. It checks the download (sudo, network)."}
 	}
-	return s.toggleList("ENVSETUP_EXTRAS", "Extras", items, s.Cfg.Extras, false,
+	on := itemValues(items, func(v string) bool { return slices.Contains(s.Cfg.Extras, v) })
+	save := func(on []string) []string { return slices.Concat(on, unlisted(s.Cfg.Extras, items)) }
+	return s.toggleList("ENVSETUP_EXTRAS", "Extras", items, on, save,
 		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
+}
+
+func itemValues(items []ui.Option, keep func(string) bool) []string {
+	var values []string
+	for _, o := range items {
+		if keep(o.Value) {
+			values = append(values, o.Value)
+		}
+	}
+	return values
+}
+
+func unlisted(saved []string, items []ui.Option) []string {
+	return slices.DeleteFunc(slices.Clone(saved), func(v string) bool {
+		return slices.ContainsFunc(items, func(o ui.Option) bool { return strings.EqualFold(o.Value, v) })
+	})
 }
 
 func (s *Setup) gitSettings() []ui.Option {
@@ -61,43 +79,31 @@ func gitKeys(entries []string) []string {
 }
 
 func (s *Setup) ToggleGitSettings() error {
-	return s.toggleList("ENVSETUP_GIT_SKIP", "Git settings", s.gitSettings(), s.Cfg.GitSkip, true,
+	items := s.gitSettings()
+	on := itemValues(items, func(key string) bool { return !gitKeySet(s.Cfg.GitSkip, key) })
+	save := func(on []string) []string {
+		off := itemValues(items, func(key string) bool { return !slices.Contains(on, key) })
+		return slices.Concat(off, unlisted(s.Cfg.GitSkip, items))
+	}
+	return s.toggleList("ENVSETUP_GIT_SKIP", "Git settings", items, on, save,
 		ui.Option{Value: "git/configure", Label: "Configure git"}, s.ConfigureGit)
 }
 
-func (s *Setup) toggleList(setting, header string, items []ui.Option, saved []string, savesOff bool, action ui.Option, run func() error) error {
-	var on []string
-	for _, o := range items {
-		if slices.Contains(saved, o.Value) != savesOff {
-			on = append(on, o.Value)
-		}
-	}
+func (s *Setup) toggleList(setting, header string, items []ui.Option, on []string, save func(on []string) []string, action ui.Option, run func() error) error {
 	mine := s.configSets(setting)
 	if mine {
-		s.Note("config.sh sets " + setting + ", and config.sh wins over the menu. So envsetup saves no change here.")
+		s.Note("config.sh sets "+setting+".", "config.sh loads after menu.sh, so its value wins.", "So envsetup saves no change here.")
 	}
 	if s.DryRun {
 		s.Note("Dry run: envsetup keeps your choices until you quit. It saves them nowhere.")
 	}
-	result, act, ok := s.UI.Toggle(header, items, on, action)
-	if !ok {
-		return nil
-	}
+	result, act := s.UI.Toggle(header, items, on, action)
 	switch {
 	case slices.Equal(result, on):
 	case mine:
 		s.Warn("envsetup saved nothing, because config.sh sets " + setting + ". Change it with Edit config, under Config.")
 	default:
-		values := result
-		if savesOff {
-			values = nil
-			for _, o := range items {
-				if !slices.Contains(result, o.Value) {
-					values = append(values, o.Value)
-				}
-			}
-		}
-		if err := s.SaveMenu(setting, values...); err != nil {
+		if err := s.SaveMenu(setting, save(result)...); err != nil {
 			return err
 		}
 		s.LoadConfig(s.Cfg.Profile, s.Cfg.Mode)

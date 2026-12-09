@@ -32,19 +32,22 @@ fi
 [[ -f "$ENVSETUP_STATE/config.sh" ]] && source "$ENVSETUP_STATE/config.sh"
 
 if [[ $- == *i* ]]; then
-	_envsetup_ext=bash
-	if [[ -n "${ZSH_VERSION:-}" ]]; then
-		_envsetup_ext=zsh
-		eval '_envsetup_files=("$ENVSETUP_STATE/shell.d"/*(N))'
-	else
-		_envsetup_files=("$ENVSETUP_STATE/shell.d"/*)
-	fi
-	for _envsetup_f in "${_envsetup_files[@]}"; do
-		if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") ]]; then
-			# shellcheck disable=SC1090 # the user's own files
-			source "$_envsetup_f"
+	for _envsetup_d in "$ENVSETUP_STATE/repo/shell.d" "$ENVSETUP_STATE/shell.d"; do
+		[[ -d "$_envsetup_d" ]] || continue
+		_envsetup_ext=bash
+		if [[ -n "${ZSH_VERSION:-}" ]]; then
+			_envsetup_ext=zsh
+			eval '_envsetup_files=("$_envsetup_d"/*(N))'
+		else
+			_envsetup_files=("$_envsetup_d"/*)
 		fi
+		for _envsetup_f in "${_envsetup_files[@]}"; do
+			if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") ]]; then
+				# shellcheck disable=SC1090 # the user's own files
+				source "$_envsetup_f"
+			fi
+		done
 	done
 fi
 
-unset _envsetup_files _envsetup_f _envsetup_ext
+unset _envsetup_files _envsetup_f _envsetup_ext _envsetup_d

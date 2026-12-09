@@ -14,6 +14,9 @@ envsetup::load_config() {
 		"$ENVSETUP_ROOT/packages/common.txt" "$ENVSETUP_ROOT/packages/$ENVSETUP_PROFILE.txt" 2>/dev/null)
 	readarray -t ENVSETUP_GIT_CONFIG < <(git config --file "$ENVSETUP_ROOT/git/gitconfig" --list)
 	ENVSETUP_INSTALLER_DIRS=("$ENVSETUP_ROOT/installers/common" "$ENVSETUP_ROOT/installers/$ENVSETUP_PROFILE")
+	if [[ -d "$ENVSETUP_CONFIG_CLONE/installers" ]]; then
+		ENVSETUP_INSTALLER_DIRS+=("$ENVSETUP_CONFIG_CLONE/installers")
+	fi
 	ENVSETUP_EXTRAS=()
 	ENVSETUP_SKIP=()
 	ENVSETUP_SHELL=bash
@@ -96,6 +99,7 @@ envsetup::resolved_packages() {
 
 envsetup::resolved_installers() {
 	local dir script name scripts=()
+	local -A seen=()
 	for dir in "${ENVSETUP_INSTALLER_DIRS[@]}"; do
 		scripts+=("$dir"/*.sh)
 	done
@@ -108,7 +112,8 @@ envsetup::resolved_installers() {
 		fi
 	done
 	for script in "${scripts[@]}"; do
-		[[ -f "$script" ]] || continue
+		[[ -f "$script" && -z "${seen[$script]:-}" ]] || continue
+		seen[$script]=1
 		name=${script##*/}
 		envsetup::skipped "${name%.sh}" || echo "$script"
 	done

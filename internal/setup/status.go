@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -65,8 +66,14 @@ func (s *Setup) Status() (int, error) {
 		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Configure git")
 	}
 
+	if isDir(s.Clone + "/shell.d") {
+		l.line("ok", "new shells load the files in "+s.Clone+"/shell.d")
+	}
 	if profile != "" && !s.Lite() {
 		s.statusPackages(&l)
+		if slices.Contains(cfg.InstallerDirs, s.Clone+"/installers") {
+			l.line("ok", "Run installers runs the scripts in "+s.Clone+"/installers")
+		}
 		s.statusInstallers(&l)
 	}
 

@@ -471,6 +471,27 @@ func TestStatusWork(t *testing.T) {
 	}
 }
 
+func TestStatusConfigRepo(t *testing.T) {
+	s, _, f := menuSetup(t, "home", "full")
+	statusReady(t, s, f)
+	for _, dir := range []string{"shell.d", "installers"} {
+		if err := os.MkdirAll(s.Clone+"/"+dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shellLine := "ok       new shells load the files in " + s.Clone + "/shell.d"
+	installersLine := "ok       Run installers runs the scripts in " + s.Clone + "/installers"
+	missing, out := menuStatus(t, s)
+	if missing != 0 || !strings.Contains(out, shellLine) || !strings.Contains(out, installersLine) {
+		t.Errorf("Status = %d missing, want both clone folders:\n%s", missing, out)
+	}
+
+	writeTestFile(t, s.UserConfig, "ENVSETUP_INSTALLER_DIRS=()\n")
+	if _, out = menuStatus(t, s); !strings.Contains(out, shellLine) || strings.Contains(out, installersLine) {
+		t.Errorf("Status lists the clone's installers that config.sh removed:\n%s", out)
+	}
+}
+
 func TestStatusConfig(t *testing.T) {
 	s, _, f := menuSetup(t, "home", "full")
 	statusReady(t, s, f)

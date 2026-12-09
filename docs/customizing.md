@@ -43,6 +43,36 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 - A dry run only describes the clone and the link.
   A dry-run edit changes a copy of `config.sh`, not the clone.
 
+### Shell files and installers in your repo
+
+Your repo can hold more than `config.sh`.
+envsetup uses these paths in the clone.
+Each path is optional.
+
+| Path in your repo | What envsetup does with it |
+| --- | --- |
+| `config.sh` | Links `~/.config/envsetup/config.sh` to it. |
+| `shell.d/` | New interactive shells load its files, after `config.sh`. |
+| `installers/` | **Run installers** runs its `*.sh` files. |
+
+- The files in `shell.d/` follow the [rules of the local `shell.d`](shell.md#your-own-shell-files).
+  A `.sh` file loads in bash and zsh.
+  A `.bash` or `.zsh` file loads in one shell only.
+- The local `~/.config/envsetup/shell.d` loads last.
+  So a file there can change a setting for one machine.
+- envsetup adds `installers/` to the default `ENVSETUP_INSTALLER_DIRS`.
+  A dry run lists its installers.
+  `work` in lite mode runs no installers.
+- `--status` lists each of these folders that envsetup uses.
+- New shells read the clone from disk.
+  They never pull it.
+- Your `config.sh` may already load these folders.
+  In that case, delete those lines, or the files load twice.
+
+envsetup runs the code in your repo with your rights.
+envsetup does not check that code.
+So point `ENVSETUP_CONFIG_REPO` only at a repo that you control.
+
 ## Popular packages
 
 Most distros' package managers have the tools that people add.
@@ -81,4 +111,5 @@ Add these tools with `ENVSETUP_EXTRAS`.
 
 You can keep your own installer scripts in a folder outside this repo.
 Add that folder to `ENVSETUP_INSTALLER_DIRS` in `config.sh`.
+Or put the scripts in the `installers/` folder of [your config repo](#shell-files-and-installers-in-your-repo).
 [CONTRIBUTING.md](../CONTRIBUTING.md#add-an-installer) explains how to write an installer.

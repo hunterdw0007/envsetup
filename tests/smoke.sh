@@ -721,6 +721,16 @@ check "  ...and names the broken file" grep -qF 40-broken.sh "$h/shell.err"
 check "zsh loads .sh and .zsh files in name order, after config.sh" [ "$(in_shell "$h" zsh 'printf %s "$mine"')" = cfgazc ]
 check "  ...and names the broken file" grep -qF 40-broken.sh "$h/shell.err"
 check "a non-interactive bash loads no file from shell.d" [ "$(not_interactive "$h" 'printf %s "$mine"')" = cfg ]
+r=$h/.config/envsetup/repo/shell.d
+mkdir -p "$r"
+echo 'mine+=R; who=repo' >"$r/90-repo.sh"
+echo 'mine+=B' >"$r/90-repo.bash"
+echo 'mine+=Z' >"$r/90-repo.zsh"
+echo 'who=local' >"$d/90-who.sh"
+check "bash loads the clone's shell.d after config.sh and before the local shell.d" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = cfgBRabc ]
+check "zsh loads the clone's shell.d after config.sh and before the local shell.d" [ "$(in_shell "$h" zsh 'printf %s "$mine"')" = cfgRZazc ]
+check "a file in the local shell.d overrides the clone's shell.d" [ "$(in_shell "$h" bash 'printf %s "$who"')" = local ]
+rm -rf "$h/.config/envsetup/repo" "$d/90-who.sh"
 SMOKE_WRITE='mine+=p' SMOKE_INPUT=60-pasted check "Paste config, shell file: exited 0" run_menu "$h" config config/paste shell quit
 check "  ...saved the text as 60-pasted.sh" [ "$(cat "$d/60-pasted.sh" 2>/dev/null)" = 'mine+=p' ]
 check "  ...and the next new shell loads it" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = cfgabcp ]

@@ -51,7 +51,7 @@ These variables change what the command does:
 | `ENVSETUP_REPO_URL` | Sets the repo URL, for example an SSH URL. |
 | `ENVSETUP_DOWNLOAD_URL` | Sets where the release binaries are, for a repo that is not on GitHub. |
 | `ENVSETUP_VERSION` | Selects a release. See [Select a release](docs/install.md#select-a-release). |
-| `ENVSETUP_CONFIG_REPO` | Gets `config.sh` from your own git repo. See [Use config.sh on other machines](docs/customizing.md#use-configsh-on-other-machines). |
+| `ENVSETUP_CONFIG_REPO` | Gets `config.sh`, shell files and installers from your own git repo. See [Use config.sh on other machines](docs/customizing.md#use-configsh-on-other-machines). |
 
 [docs/install.md](docs/install.md) explains updates, releases, dry runs and an install without curl.
 
@@ -236,7 +236,7 @@ alias k=kubectl                                    # any other shell config work
 | Setting | Default | Used by |
 | --- | --- | --- |
 | `ENVSETUP_PACKAGES` | `packages/common.txt` + `packages/<profile>.txt` | Install packages |
-| `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>` | Run installers |
+| `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>`, + `installers/` in your config repo if it has one | Run installers |
 | `ENVSETUP_EXTRAS` | Empty. Lists tools from `installers/extras/` to install. | Run installers |
 | `ENVSETUP_SKIP` | Empty. Lists packages and installers to skip. | Install packages, Run installers |
 | `ENVSETUP_SHELL` | `bash`. The value `zsh` also sets up zsh + oh-my-zsh. | Link shell config |
@@ -244,10 +244,13 @@ alias k=kubectl                                    # any other shell config work
 | `ENVSETUP_XDG_NINJA` | `0`. The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. | Run everything |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The `envsetup` command in your shell |
 | aliases, environment variables, functions, `PS1` | `shell/` | Every new shell, after the defaults |
-| your own shell files in `~/.config/envsetup/shell.d` | Empty. See [Your own shell files](docs/shell.md#your-own-shell-files). | Every new interactive shell, after `config.sh` |
+| shell files in your config repo's `shell.d` | Empty. See [Shell files and installers in your repo](docs/customizing.md#shell-files-and-installers-in-your-repo). | Every new interactive shell, after `config.sh` |
+| your own shell files in `~/.config/envsetup/shell.d` | Empty. See [Your own shell files](docs/shell.md#your-own-shell-files). | Every new interactive shell, last |
 
 A change to shell config takes effect in the next new shell.
 A change to an `ENVSETUP_*` setting takes effect the next time you run its action.
+envsetup runs the code in your config repo with your rights.
+So point `ENVSETUP_CONFIG_REPO` only at a repo that you control.
 [docs/customizing.md](docs/customizing.md) lists popular tools and explains where `config.sh` lives.
 
 ## Uninstall

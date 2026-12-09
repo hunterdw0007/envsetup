@@ -9,6 +9,8 @@
 # ENVSETUP_CONFIG_REPO=me/dotfiles is short for github.com/me/dotfiles.
 # envsetup clones the repo into ~/.config/envsetup/repo and links this file to it.
 # Each later run asks to pull the repo again.
+# New shells also load the repo's shell.d, and "Run installers" runs the repo's installers.
+# envsetup runs that code with your rights, so use only a repo that you control.
 # This file then lives in that clone, so commit and push your edits there.
 # New shells load the copy of shell/ in ~/.local/share/envsetup.
 # Put your own changes in this file, not in that copy.

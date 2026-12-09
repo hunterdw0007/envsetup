@@ -112,16 +112,16 @@ func TestColumnsWide(t *testing.T) {
 func TestColumnsNarrow(t *testing.T) {
 	c := newColumns("Profile: home", tree())
 	lines := screen(t, c, 80, 24)
-	if lines[0] != "Profile: home" || !strings.HasPrefix(lines[1], "> Select profile") || !strings.Contains(lines[2], "Shell  Link shell config, Set up zsh") {
-		t.Errorf("want the header, then the list with descriptions:\n%s", strings.Join(lines, "\n"))
+	if lines[0] != "Profile: home" || !strings.HasPrefix(lines[1], "> Select profile") || strings.TrimSpace(lines[2]) != "Shell" {
+		t.Errorf("want the header, then the list without descriptions:\n%s", strings.Join(lines, "\n"))
 	}
 	if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Tells envsetup") }); i <= 3 {
 		t.Errorf("want the preview below the list:\n%s", strings.Join(lines, "\n"))
 	}
 	drive(c, "j", "l")
 	lines = screen(t, c, 80, 24)
-	if lines[0] != "Shell" || !strings.HasPrefix(lines[1], "> Link shell config") || row(lines, "Copies shell/") == "" {
-		t.Errorf("want the group name, its children and a preview:\n%s", strings.Join(lines, "\n"))
+	if lines[0] != "Profile: home › Shell" || !strings.HasPrefix(lines[1], "> Link shell config") || row(lines, "Copies shell/") == "" {
+		t.Errorf("want the profile and the group in the header, then the children and a preview:\n%s", strings.Join(lines, "\n"))
 	}
 	if short := screen(t, c, 80, 6); row(short, "Copies shell/") != "" || row(short, "> Link shell config") == "" {
 		t.Errorf("on a 6-line terminal, want the list without a preview:\n%s", strings.Join(short, "\n"))
@@ -143,10 +143,87 @@ func TestColumnsShortTerminal(t *testing.T) {
 	}
 }
 
-func TestColumnsHelpFitsNarrowTerminal(t *testing.T) {
-	lines := screen(t, newColumns("Profile: home", tree()), 60, 24)
-	if help := lines[len(lines)-1]; !strings.HasPrefix(help, "↑/k up") {
-		t.Errorf("the last line is not the help line: %q", help)
+var helpItems = []string{"↑/k up", "↓/j down", "→/l/enter open", "←/h back", "/ filter", "esc/ctrl+c cancel"}
+
+func TestColumnsHelpWrapsOnNarrowTerminal(t *testing.T) {
+	for _, width := range []int{120, 80, 60, 40, 20} {
+		lines := screen(t, newColumns("Profile: home", tree()), width, 30)
+		start := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "↑/k up") })
+		if start < 0 {
+			t.Fatalf("at %d columns, no help line:\n%s", width, strings.Join(lines, "\n"))
+		}
+		help := strings.Join(lines[start:], " • ")
+		for _, item := range helpItems {
+			if !strings.Contains(help, item) {
+				t.Errorf("at %d columns, the help has no %q:\n%s", width, item, strings.Join(lines[start:], "\n"))
+			}
+		}
+		if wantLines := map[bool]int{true: 1, false: 2}[width >= 80]; width >= 60 && len(lines)-start != wantLines {
+			t.Errorf("at %d columns, the help is %d lines, want %d", width, len(lines)-start, wantLines)
+		}
+	}
+}
+
+func TestColumnsNarrowEveryHeight(t *testing.T) {
+	for _, width := range []int{80, 60, 40} {
+		for height := 1; height <= 30; height++ {
+			for _, keys := range [][]string{nil, {"j", "j"}, {"j", "l", "j"}, {"/", "z", "z"}} {
+				c := newColumns("Profile: home", tree())
+				drive(c, keys...)
+				lines := screen(t, c, width, height)
+				if !keysOK(c, lines) {
+					t.Errorf("at %dx%d after %q, the cursor row is missing:\n%s", width, height, keys, strings.Join(lines, "\n"))
+				}
+			}
+		}
+	}
+}
+
+func keysOK(c *columns, lines []string) bool {
+	o, ok := c.hovered()
+	if !ok {
+		return row(lines, "no match") != ""
+	}
+	return row(lines, "> "+o.label()) != ""
+}
+
+func TestColumnsNarrowPreviewHeightIsFixed(t *testing.T) {
+	c := newColumns("Profile: home", tree())
+	first := screen(t, c, 60, 30)
+	for range tree() {
+		drive(c, "j")
+		if lines := screen(t, c, 60, 30); len(lines) != len(first) {
+			t.Errorf("the menu is %d lines high, want %d as on the first item:\n%s", len(lines), len(first), strings.Join(lines, "\n"))
+		}
+	}
+	c.stack[0].cursor = 1
+	lines := screen(t, c, 60, 30)
+	if i, j := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Opens Link shell config") }), slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "Set up zsh" }); i < 0 || j <= i {
+		t.Errorf("want the group's children below its preview:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestColumnsResize(t *testing.T) {
+	c := newColumns("Profile: home", tree())
+	drive(c, "j", "l")
+	for _, tc := range []struct {
+		width int
+		title string
+	}{{120, "Shell"}, {80, "Profile: home › Shell"}, {120, "Shell"}, {60, "Profile: home › Shell"}} {
+		lines := screen(t, c, tc.width, 24)
+		wide := strings.Contains(row(lines, "> Link shell config"), "Select profile")
+		if lines[0] != tc.title || wide != (tc.width >= wideWidth) {
+			t.Errorf("at %d columns, want the title %q and three columns %v:\n%s", tc.width, tc.title, tc.width >= wideWidth, strings.Join(lines, "\n"))
+		}
+	}
+}
+
+func TestClipEndsWithEllipsis(t *testing.T) {
+	if got := clip("Select profile", 8); got != "Select …" {
+		t.Errorf("clip = %q, want %q", got, "Select …")
+	}
+	if got := clip("Quit", 8); got != "Quit" {
+		t.Errorf("clip = %q, want %q", got, "Quit")
 	}
 }
 
@@ -219,11 +296,9 @@ func TestColumnsScroll(t *testing.T) {
 
 func TestColumnsHelpListsEveryKey(t *testing.T) {
 	lines := screen(t, newColumns("", tree()), 120, 30)
-	for _, b := range []struct{ keys, help string }{
-		{"↑/k", "up"}, {"↓/j", "down"}, {"→/l/enter", "open"}, {"←/h", "back"}, {"/", "filter"}, {"esc/ctrl+c", "cancel"},
-	} {
-		if !strings.Contains(lines[len(lines)-1], b.keys+" "+b.help) {
-			t.Errorf("the help line has no %q: %q", b.keys+" "+b.help, lines[len(lines)-1])
+	for _, item := range helpItems {
+		if !strings.Contains(lines[len(lines)-1], item) {
+			t.Errorf("the help line has no %q: %q", item, lines[len(lines)-1])
 		}
 	}
 }

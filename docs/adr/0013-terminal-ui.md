@@ -69,11 +69,19 @@ ADR 0001 decisions 4 and 5 set the columns and the keys.
 - Inside a group, esc goes back one column.
   At the top level, esc closes the menu.
   Ctrl-C closes the menu from any column.
-- The right column shows the whole preview of a group, then its children.
+- For a group, the right column shows its whole preview, then its children.
   A summary of one line cut words in half.
+  The one-column layout shows the same text below the list.
 - A terminal of 110 columns or more shows three columns.
   At that width, the longest label, "Select profile (current: work (full))", fits whole.
   A narrower terminal shows the current list, with the preview below it.
+  The header then holds the content of the left column: the profile and the path of groups.
+  #225 added this layout.
+- The preview has the same height for every item in a list, so the list does not move.
+- The help line wraps on a narrow terminal, so it still lists every key.
+- A short terminal drops the help line first, then the header.
+  The row with the cursor always shows.
+  A terminal under 8 lines uses the one-column layout, even when it is wide.
 - The header of a tree names the profile and the mode for the left column.
   The scripted UI does not log it, because gum has no left column.
 - `ui.Walk` asks for a tree one list at a time.

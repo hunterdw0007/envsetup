@@ -28,8 +28,11 @@ if [[ $- == *i* ]]; then
 fi
 # shellcheck source=/dev/null # envsetup writes this file
 [[ -f "$ENVSETUP_STATE/menu.sh" ]] && source "$ENVSETUP_STATE/menu.sh"
-# shellcheck source=/dev/null # the user's own file
-[[ -f "$ENVSETUP_STATE/config.sh" ]] && source "$ENVSETUP_STATE/config.sh"
+if [[ -f "$ENVSETUP_STATE/config.sh" ]] && ! [[ " ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " == *" config.sh "* &&
+	"$ENVSETUP_STATE/config.sh" -ef "$ENVSETUP_STATE/repo/config.sh" ]]; then
+	# shellcheck source=/dev/null # the user's own file
+	source "$ENVSETUP_STATE/config.sh"
+fi
 
 if [[ $- == *i* ]]; then
 	for _envsetup_d in "$ENVSETUP_STATE/repo/shell.d" "$ENVSETUP_STATE/shell.d"; do
@@ -42,7 +45,8 @@ if [[ $- == *i* ]]; then
 			_envsetup_files=("$_envsetup_d"/*)
 		fi
 		for _envsetup_f in "${_envsetup_files[@]}"; do
-			if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") ]]; then
+			if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") &&
+				" ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " != *" ${_envsetup_f#"$ENVSETUP_STATE/repo/"} "* ]]; then
 				# shellcheck disable=SC1090 # the user's own files
 				source "$_envsetup_f"
 			fi

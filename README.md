@@ -110,7 +110,7 @@ A dry run keeps your choices until you quit.
 | **Select profile** | |
 | **Preview everything** | |
 | **Run everything** | |
-| **Config** | **Paste config**, **Edit config** |
+| **Config** | **Paste config**, **Edit config**, **Config repo** |
 | **Shell** | **Link shell config**, **Set up zsh + oh-my-zsh**, **Move dotfiles to XDG dirs** |
 | **Git** | **Configure git**, **Git settings**, **Set up SSH key** |
 | **Software** | **Install packages**, **Run installers**, **Extras** |
@@ -144,6 +144,8 @@ Work lite skips **Install packages** and **Run installers**.
   It can also save the text as a new file of your own shell code.
   See [Customize](#customize).
 - **Edit config** opens your `config.sh` in an editor.
+- **Config repo** clones your own config repo, or turns each file in it on or off.
+  See [docs/customizing.md](docs/customizing.md#use-configsh-on-other-machines).
 - **Set up zsh + oh-my-zsh** installs zsh and [oh-my-zsh](https://ohmyz.sh).
   It can also make zsh your login shell.
 - **Move dotfiles to XDG dirs** moves dotfiles out of `$HOME`.
@@ -277,6 +279,8 @@ alias k=kubectl                                    # any other shell config work
 | `ENVSETUP_GIT_SKIP` | Empty. Lists git settings to leave out, by key, such as `alias.aa`. | Configure git |
 | `ENVSETUP_XDG_NINJA` | `0`. The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. | Run everything |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The `envsetup` command in your shell |
+| `ENVSETUP_CONFIG_REPO_SKIP` | Empty. Lists files in your config repo to leave out, such as `shell.d/work.sh`. | Every new shell, Run installers |
+| `ENVSETUP_CONFIG_REPO_PUSH` | `0`. The value `1` pushes your config repo after each commit that envsetup makes. | Config repo |
 | aliases, environment variables, functions, `PS1` | `shell/` | Every new shell, after the defaults |
 | shell files in your config repo's `shell.d` | Empty. See [Shell files and installers in your config repo](docs/customizing.md#shell-files-and-installers-in-your-config-repo). | Every new interactive shell, after `config.sh` |
 | your own shell files in `~/.config/envsetup/shell.d` | Empty. See [Your own shell files](docs/shell.md#your-own-shell-files). | Every new interactive shell, last |

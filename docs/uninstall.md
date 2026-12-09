@@ -27,6 +27,8 @@ If you set `ENVSETUP_CONFIG_REPO`, uninstall asks "Keep ~/.config/envsetup/repo?
 The default answer keeps it.
 If you delete the repo but keep `config.sh`, uninstall keeps a copy of the repo's `config.sh`.
 Uninstall keeps `config.sh.bak`, your old `config.sh`, and lists it at the end.
+`menu.sh` works the same way: uninstall copies it out of a repo that it deletes.
+Uninstall keeps `menu.sh.bak` and lists it at the end.
 Uninstall removes an empty `shell.d` folder.
 If `shell.d` has files, uninstall asks "Keep ~/.config/envsetup/shell.d?".
 The default answer keeps it.

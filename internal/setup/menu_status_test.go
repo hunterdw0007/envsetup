@@ -722,8 +722,8 @@ func TestMenuPreviews(t *testing.T) {
 			t.Errorf("%q: %q", id, p)
 		}
 	}
-	if len(home) != 21 {
-		t.Errorf("got %d previews, want 21", len(home))
+	if len(home) != 22 {
+		t.Errorf("got %d previews, want 22", len(home))
 	}
 	extras := fmt.Sprintf("Turns each of the %d extras in installers/extras on or off. On now: none. ", len(s.extraNames()))
 	if p := home["software/extras"]; len(s.extraNames()) < 2 || !strings.HasPrefix(p, extras) {

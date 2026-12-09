@@ -1306,6 +1306,30 @@ check "  ...warned" grep -qF "Couldn't clone $W/no-such-repo" "$SMOKE_LOG"
 check "  ...and still reached the menu" grep -q '^gum choose Select profile' "$SMOKE_LOG"
 ((failures)) && show "$h/setup.out"
 
+echo "== Config repo: set up the repo from the menu and turn a file off (#245)"
+mr=$W/menu-repo
+git init -q -b main "$mr"
+mkdir -p "$mr/shell.d"
+echo 'mine+=A' >"$mr/shell.d/a.sh"
+echo 'mine+=B' >"$mr/shell.d/b.sh"
+git -C "$mr" add -A
+git -C "$mr" -c user.name=smoke -c user.email=smoke@example.com commit -q -m files
+h=$(new_home)
+st=$h/.config/envsetup
+SMOKE_INPUT=$mr check "Config repo with a local path: exited 0" run_menu "$h" profile home shell shell/link config config/repo quit
+check "  ...cloned the repo" same_commit "$mr" "$st/repo"
+check "  ...and linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
+check "bash loads both files in the repo's shell.d" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = AB ]
+CONFIRMS=(no yes)
+GIT_AUTHOR_NAME=smoke GIT_AUTHOR_EMAIL=smoke@example.com GIT_COMMITTER_NAME=smoke GIT_COMMITTER_EMAIL=smoke@example.com \
+	check "turn shell.d/b.sh off and commit: exited 0" run_menu "$h" config config/repo shell.d/a.sh quit
+CONFIRMS=()
+check "  ...listed each file in the repo" grep -qF "gum choose --no-limit --header Config repo --selected shell.d/a.sh,shell.d/b.sh shell.d/a.sh shell.d/b.sh" "$SMOKE_LOG"
+check "  ...saved it in the repo's menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/repo/menu.sh"
+check "  ...committed menu.sh" [ -z "$(git -C "$st/repo" status --porcelain)" ]
+check "a real bash no longer loads shell.d/b.sh" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = A ]
+((failures)) && show "$h/setup.out"
+
 echo "== a package that can't be installed doesn't stop the rest"
 h=$(new_home)
 mkdir -p "$h/.config/envsetup"

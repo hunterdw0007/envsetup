@@ -26,8 +26,16 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 - A local repo needs an absolute path, such as `/srv/dotfiles`.
 - A URL without a scheme uses https.
   An SSH URL such as `git@github.com:me/dotfiles.git` works too.
+- You can also select **Config repo** under **Config** in the menu.
+  When no clone exists, it asks for the URL.
+  The short forms above work there too.
 - envsetup clones the repo into `~/.config/envsetup/repo` before the menu opens.
 - Then `config.sh` becomes a symlink to the `config.sh` in the repo.
+- `menu.sh` becomes a symlink to the `menu.sh` in the repo, too.
+  So every machine that uses the repo gets the same menu choices.
+  If the repo has no `menu.sh`, envsetup moves your `menu.sh` into the repo.
+  If the repo has its own `menu.sh`, the repo's choices win.
+  envsetup then moves your `menu.sh` to `menu.sh.bak`.
 - You may already have a `config.sh`.
   Then envsetup asks "Keep …?" first.
   The default answer keeps your file.
@@ -35,6 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
   If you keep your file, later runs do not ask to pull.
 - Each later run asks to pull the repo before the menu opens.
   Later runs do not need `ENVSETUP_CONFIG_REPO`.
+  After a pull, envsetup lists the new and changed files.
 - Your `config.sh` then lives in the clone.
   Commit and push your edits there.
   Otherwise a later pull can fail.
@@ -42,6 +51,27 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
   The menu still opens.
 - A dry run only describes the clone and the link.
   A dry-run edit changes a copy of `config.sh`, not the clone.
+- `--status` reports changes in the clone that are not committed.
+
+### Turn files in your config repo on or off
+
+Once the clone exists, **Config repo** opens a list.
+The list has an item for `config.sh` and for each file in `shell.d/` and `installers/`.
+envsetup does not load or run a file that is off.
+
+- The list saves the files that are off in `ENVSETUP_CONFIG_REPO_SKIP`, in `menu.sh`.
+  A file that a pull brings is not in that list, so it starts on.
+- `menu.sh` lives in the repo.
+  So a file that is off is off on every machine that uses the repo.
+- The item **Push after each commit** sets `ENVSETUP_CONFIG_REPO_PUSH`.
+  It is off by default.
+- A change to the repo's `menu.sh` leads to one question when you leave the list: commit it?
+  Every list that saves to `menu.sh` asks this, such as **Extras**.
+  The default answer is No.
+- With `ENVSETUP_CONFIG_REPO_PUSH=1`, envsetup pushes after the commit.
+  A failed push keeps the commit and shows a warning.
+- A dry run describes the commit and the push.
+  It commits and pushes nothing.
 
 ### Shell files and installers in your config repo
 
@@ -52,6 +82,7 @@ Each path is optional.
 | Path in your config repo | What envsetup does with it |
 | --- | --- |
 | `config.sh` | Links `~/.config/envsetup/config.sh` to it. |
+| `menu.sh` | Links `~/.config/envsetup/menu.sh` to it. The menu saves its choices there. |
 | `shell.d/` | New interactive shells load its files, after `config.sh`. |
 | `installers/` | **Run installers** runs its `*.sh` files. |
 

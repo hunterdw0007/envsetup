@@ -12,7 +12,10 @@ import (
 )
 
 func (s *Setup) SyncConfigRepo() error {
-	url := configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO"))
+	return s.syncConfigRepo(configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO")))
+}
+
+func (s *Setup) syncConfigRepo(url string) error {
 	repo, link := s.Clone, s.State+"/config.sh"
 	switch {
 	case isDir(repo + "/.git"):
@@ -30,25 +33,36 @@ func (s *Setup) SyncConfigRepo() error {
 		if s.DryRun {
 			s.Would("ask to pull " + repo)
 		} else if yes, _ := s.UI.Confirm("Pull your config repo ("+repo+") before the menu opens?", false); yes {
+			head, _ := output(s.Cmd("git", "-C", repo, "rev-parse", "HEAD"), true)
 			if s.Run("git", "-C", repo, "pull", "-q", "--ff-only") != nil {
 				s.Warn("Couldn't pull " + repo + ". Commit and push your edits there, or undo them. envsetup uses the config.sh that it has.")
+			} else {
+				s.listPulled(head)
 			}
 		}
 	case url != "":
 		if s.DryRun {
 			s.Would("clone " + url + " into " + repo)
 			s.Would("link " + link + " to " + repo + "/config.sh")
+			s.Would("link " + s.State + "/menu.sh to " + repo + "/menu.sh")
 			return nil
 		}
 		if s.Run("git", "clone", "-q", "--", url, repo) != nil {
-			s.Warn("Couldn't clone " + url + ". Check ENVSETUP_CONFIG_REPO, then run setup again. The menu opens without your repo.")
+			s.Warn("Couldn't clone " + url + ". Check the URL, then try again. envsetup goes on without your repo.")
 			return nil
 		}
 		s.Success("Cloned " + url + " into " + repo)
 	default:
 		return nil
 	}
+	if err := s.linkRepoConfig(); err != nil {
+		return err
+	}
+	return s.linkRepoMenu()
+}
 
+func (s *Setup) linkRepoConfig() error {
+	repo, link := s.Clone, s.State+"/config.sh"
 	if !isFile(repo + "/config.sh") {
 		s.Warn(repo + " has no config.sh, so envsetup links none.")
 		return nil

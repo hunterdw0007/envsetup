@@ -1,0 +1,188 @@
+package setup
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/hunterdw0007/envsetup/internal/ui"
+)
+
+const repoPush = "ENVSETUP_CONFIG_REPO_PUSH"
+
+func (s *Setup) ConfigRepo() error {
+	if isDir(s.Clone + "/.git") {
+		return s.toggleConfigRepo()
+	}
+	url, ok := s.UI.Input("github.com/me/dotfiles", "The URL of your config repo. envsetup clones it into "+s.Clone+".")
+	if url = strings.TrimSpace(url); !ok || url == "" {
+		return nil
+	}
+	return s.syncConfigRepo(configRepoURL(url))
+}
+
+func (s *Setup) configRepoPreview() string {
+	if !isDir(s.Clone + "/.git") {
+		return "Asks for the URL of your config repo and clones it into " + s.tilde(s.Clone) + " (network). " +
+			"It links config.sh and menu.sh to the clone, so every machine that uses the repo gets the same choices. " +
+			"No sudo. Uninstall asks before it deletes the clone."
+	}
+	return "Turns each of the " + plural(len(s.configRepoItems())-1, "file") + " in " + s.tilde(s.Clone) + " on or off. " +
+		"Off now: " + orNone(s.Cfg.RepoSkip) + ". It saves them as ENVSETUP_CONFIG_REPO_SKIP in menu.sh. " +
+		"It offers to commit a change to menu.sh. No sudo."
+}
+
+func (s *Setup) linkRepoMenu() error {
+	link, target := s.State+"/menu.sh", s.Clone+"/menu.sh"
+	switch {
+	case readlink(link) == target:
+		return nil
+	case s.DryRun:
+		s.Would("link " + link + " to " + target)
+		return nil
+	case !exists(link):
+	case !exists(target):
+		if err := os.Rename(link, target); err != nil {
+			return err
+		}
+		s.Success("Moved your menu choices to " + target)
+	case exists(link + ".bak"):
+		s.Warn(link + ".bak already exists, so envsetup keeps " + link + " as it is.")
+		return nil
+	default:
+		if err := os.Rename(link, link+".bak"); err != nil {
+			return err
+		}
+		s.Warn("Your config repo has its own menu.sh, so envsetup uses its choices.", "Your old choices are in "+link+".bak.")
+	}
+	if err := os.Symlink(target, link); err != nil {
+		return err
+	}
+	s.Success("Linked " + link + " to " + target)
+	return nil
+}
+
+func (s *Setup) listPulled(head string) {
+	out, _ := output(s.Cmd("git", "-C", s.Clone, "diff", "--name-status", "--no-renames", head, "HEAD"), true)
+	var added, changed []string
+	for _, line := range strings.Split(out, "\n") {
+		switch status, file, _ := strings.Cut(line, "\t"); status {
+		case "A":
+			added = append(added, file)
+		case "M":
+			changed = append(changed, file)
+		}
+	}
+	if len(added) > 0 {
+		s.Say("New files from the pull: " + strings.Join(added, ", ") + ". They start on.")
+	}
+	if len(changed) > 0 {
+		s.Say("Changed files from the pull: " + strings.Join(changed, ", ") + ".")
+	}
+}
+
+func (s *Setup) configRepoItems() []ui.Option {
+	var items []ui.Option
+	for _, pattern := range []string{"config.sh", "shell.d/*.sh", "shell.d/*.bash", "shell.d/*.zsh", "installers/*.sh"} {
+		files, _ := filepath.Glob(s.Clone + "/" + pattern)
+		for _, f := range files {
+			if !isFile(f) {
+				continue
+			}
+			file := strings.TrimPrefix(f, s.Clone+"/")
+			use := "New shells load " + file + "."
+			switch {
+			case file == "config.sh":
+				use = "envsetup and new shells load config.sh."
+			case strings.HasPrefix(file, "installers/"):
+				use = "Run installers runs " + file + "."
+			}
+			items = append(items, ui.Option{Value: file, Preview: use + " Off skips it on every machine that uses the repo."})
+		}
+	}
+	return append(items, ui.Option{Value: repoPush, Label: "Push after each commit",
+		Preview: "After envsetup commits menu.sh, it pushes the commit (network). It saves this choice as " + repoPush + "."})
+}
+
+func (s *Setup) toggleConfigRepo() error {
+	items := s.configRepoItems()
+	on := itemValues(items, func(v string) bool {
+		if v == repoPush {
+			return s.Cfg.RepoPush == "1"
+		}
+		return !slices.Contains(s.Cfg.RepoSkip, v)
+	})
+	if s.DryRun {
+		s.Note("Dry run: envsetup keeps your choices until you quit. It saves them nowhere.")
+	}
+	result, _ := s.UI.Toggle("Config repo", items, on)
+	if slices.Equal(result, on) {
+		return nil
+	}
+	skip := slices.Concat(itemValues(items, func(v string) bool { return v != repoPush && !slices.Contains(result, v) }),
+		unlisted(s.Cfg.RepoSkip, items))
+	push := "0"
+	if slices.Contains(result, repoPush) {
+		push = "1"
+	}
+	if !slices.Equal(skip, s.Cfg.RepoSkip) {
+		if err := s.saveRepoSetting("ENVSETUP_CONFIG_REPO_SKIP", skip...); err != nil {
+			return err
+		}
+	}
+	if push != s.Cfg.RepoPush {
+		if err := s.saveRepoSetting(repoPush, push); err != nil {
+			return err
+		}
+	}
+	s.LoadConfig(s.Cfg.Profile, s.Cfg.Mode)
+	return nil
+}
+
+func (s *Setup) saveRepoSetting(name string, values ...string) error {
+	if s.configSets(name) {
+		s.Warn("envsetup saved nothing for " + name + ", because config.sh sets it. Change it with Edit config, under Config.")
+		return nil
+	}
+	return s.SaveMenu(name, values...)
+}
+
+func (s *Setup) OfferMenuCommit(before []byte) error {
+	repo := s.Clone
+	if readlink(s.State+"/menu.sh") != repo+"/menu.sh" {
+		return nil
+	}
+	if after, _ := os.ReadFile(s.MenuFile()); bytes.Equal(before, after) {
+		return nil
+	}
+	if s.DryRun {
+		s.Would("ask to commit menu.sh in " + repo)
+		if s.Cfg.RepoPush == "1" {
+			s.Would("push the commit")
+		}
+		return nil
+	}
+	if out, _ := output(s.Cmd("git", "-C", repo, "status", "--porcelain", "--", "menu.sh"), true); out == "" {
+		return nil
+	}
+	if yes, _ := s.UI.Confirm("Commit the change to menu.sh in your config repo ("+repo+")?", true); !yes {
+		return nil
+	}
+	if s.Run("git", "-C", repo, "add", "--", "menu.sh") != nil ||
+		s.Run("git", "-C", repo, "commit", "-q", "-m", "Update the menu choices", "--", "menu.sh") != nil {
+		s.Fail("Couldn't commit menu.sh in " + repo + ".")
+		return ErrFailed
+	}
+	s.Success("Committed menu.sh in " + repo)
+	if s.Cfg.RepoPush != "1" {
+		return nil
+	}
+	if s.Run("git", "-C", repo, "push", "-q") != nil {
+		s.Warn("Couldn't push "+repo+". The commit stays there.", "Push it yourself, or the next pull may fail.")
+		return nil
+	}
+	s.Success("Pushed menu.sh from " + repo)
+	return nil
+}

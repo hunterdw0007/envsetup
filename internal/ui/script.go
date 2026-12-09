@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -143,4 +144,42 @@ func (s script) Write(header string) (string, bool) {
 		return "", false
 	}
 	return strings.TrimRight(v, "\n"), true
+}
+
+func (s script) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string, bool) {
+	lines := make([]string, len(items))
+	var selected []string
+	for i, o := range items {
+		lines[i] = gumLine(o)
+		if slices.Contains(on, o.Value) {
+			selected = append(selected, lines[i])
+		}
+	}
+	args := []string{"choose", "--no-limit", "--header", header}
+	if len(selected) > 0 {
+		args = append(args, "--selected", strings.Join(selected, ","))
+	}
+	s.log(args, lines)
+	answer := pop(os.Getenv("SMOKE_CHOICES"))
+	if answer == "" || answer == "ESC" {
+		return nil, "", false
+	}
+	picks, action, _ := strings.Cut(answer, " | ")
+	picked := map[string]bool{}
+	for _, p := range strings.Split(picks, ",") {
+		value, found := pickValue(p, items)
+		if !found && p != "NONE" {
+			fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an item of: %s\n", p, strings.Join(lines, " | "))
+			os.Exit(2)
+		}
+		picked[value] = found
+	}
+	if action != "" {
+		var found bool
+		if action, found = pickValue(action, actions); !found {
+			fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an action of %s\n", answer, header)
+			os.Exit(2)
+		}
+	}
+	return onValues(items, picked), action, true
 }

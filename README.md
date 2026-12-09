@@ -87,6 +87,22 @@ The header then names your profile, your mode and the group that you are in.
 - Press / to filter the current list.
 - Press esc at the top level, or ctrl+c anywhere, to close the menu.
 
+**Extras** and **Git settings** open a list of items that you turn on or off.
+**Extras** shows each tool from `installers/extras/` with its pinned version.
+**Git settings** shows each git setting that **Configure git** writes.
+It marks a setting whose value overrides a different value in your `~/.gitconfig`.
+
+- Press space to turn the highlighted item on or off.
+- Press enter, h or the left arrow to save and go back.
+- Press r to save and run the list's action: **Run installers** or **Configure git**.
+- Press x to save and pick the action from a list.
+- Press esc or ctrl+c to go back without saving.
+
+The list saves `ENVSETUP_EXTRAS` or `ENVSETUP_GIT_SKIP` in `menu.sh`.
+If your `config.sh` sets the same setting, `config.sh` wins.
+The list then says so and saves nothing.
+A dry run keeps your choices until you quit.
+
 | Item | Actions |
 | --- | --- |
 | **Select profile** | |
@@ -94,8 +110,8 @@ The header then names your profile, your mode and the group that you are in.
 | **Run everything** | |
 | **Config** | **Paste config**, **Edit config** |
 | **Shell** | **Link shell config**, **Set up zsh + oh-my-zsh**, **Move dotfiles to XDG dirs** |
-| **Git** | **Configure git**, **Set up SSH key** |
-| **Software** | **Install packages**, **Run installers** |
+| **Git** | **Configure git**, **Git settings**, **Set up SSH key** |
+| **Software** | **Install packages**, **Run installers**, **Extras** |
 | **Check status** | |
 | **Uninstall** | |
 | **Quit** | |
@@ -256,6 +272,7 @@ alias k=kubectl                                    # any other shell config work
 | `ENVSETUP_SKIP` | Empty. Lists packages and installers to skip. | Install packages, Run installers |
 | `ENVSETUP_SHELL` | `bash`. The value `zsh` also sets up zsh + oh-my-zsh. | Link shell config |
 | `ENVSETUP_GIT_CONFIG` | `git/gitconfig`, as `key=value`. Later entries win. | Configure git |
+| `ENVSETUP_GIT_SKIP` | Empty. Lists git settings to leave out, by key, such as `alias.aa`. | Configure git |
 | `ENVSETUP_XDG_NINJA` | `0`. The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. | Run everything |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The `envsetup` command in your shell |
 | aliases, environment variables, functions, `PS1` | `shell/` | Every new shell, after the defaults |

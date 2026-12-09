@@ -19,6 +19,7 @@ envsetup::load_config() {
 	fi
 	ENVSETUP_EXTRAS=()
 	ENVSETUP_SKIP=()
+	ENVSETUP_GIT_SKIP=()
 	ENVSETUP_SHELL=bash
 	ENVSETUP_XDG_NINJA=0
 
@@ -120,7 +121,7 @@ envsetup::resolved_installers() {
 }
 
 ENVSETUP_SETTINGS=(Packages:PACKAGES Extras:EXTRAS Skip:SKIP Shell:SHELL "XDG ninja:XDG_NINJA"
-	"Git config:GIT_CONFIG" "Installer dirs:INSTALLER_DIRS")
+	"Git config:GIT_CONFIG" "Git skip:GIT_SKIP" "Installer dirs:INSTALLER_DIRS")
 
 envsetup::settings_of() {
 	(

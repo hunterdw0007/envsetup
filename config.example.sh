@@ -56,6 +56,7 @@
 # Ubuntu LTS and Fedora do not package these popular tools.
 # "Run installers" installs them from each project's own releases.
 # The extras are starship, lazygit, k9s, yq, mise and uv (installers/extras/).
+# "Extras" in the menu saves this list for you.
 # ENVSETUP_EXTRAS=(lazygit k9s)
 
 # --- Installer scripts ------------------------------------------------------------
@@ -111,6 +112,10 @@
 # 	"core.hooksPath=$HOME/.git-templates/hooks"
 # 	"http.sslCAInfo=$HOME/.config/corp-ca-bundle.crt"
 # )
+# The default of ENVSETUP_GIT_SKIP is empty.
+# List any git setting by its key, and "Configure git" leaves it out.
+# "Git settings" in the menu saves this list for you.
+# ENVSETUP_GIT_SKIP=(alias.aa credential.helper)
 
 # --- Shell --------------------------------------------------------------------------
 # Everything else is normal shell config.

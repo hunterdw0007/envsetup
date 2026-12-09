@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,8 +24,10 @@ func (s *Setup) ToggleExtras() error {
 			Preview: "Run installers installs " + name + " " + pin + " from installers/extras/" + name + ".sh. It checks the download (sudo, network)."}
 	}
 	on := itemValues(items, func(v string) bool { return slices.Contains(s.Cfg.Extras, v) })
-	save := func(on []string) []string { return slices.Concat(on, unlisted(s.Cfg.Extras, items)) }
-	return s.toggleList("ENVSETUP_EXTRAS", "Extras", items, on, save,
+	save := func(on []string) settings {
+		return settings{"ENVSETUP_EXTRAS": slices.Concat(on, unlisted(s.Cfg.Extras, items))}
+	}
+	return s.toggleList("Extras", items, on, save,
 		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
 }
 
@@ -81,37 +84,145 @@ func gitKeys(entries []string) []string {
 func (s *Setup) ToggleGitSettings() error {
 	items := s.gitSettings()
 	on := itemValues(items, func(key string) bool { return !gitKeySet(s.Cfg.GitSkip, key) })
-	save := func(on []string) []string {
+	save := func(on []string) settings {
 		off := itemValues(items, func(key string) bool { return !slices.Contains(on, key) })
-		return slices.Concat(off, unlisted(s.Cfg.GitSkip, items))
+		return settings{"ENVSETUP_GIT_SKIP": slices.Concat(off, unlisted(s.Cfg.GitSkip, items))}
 	}
-	return s.toggleList("ENVSETUP_GIT_SKIP", "Git settings", items, on, save,
+	return s.toggleList("Git settings", items, on, save,
 		ui.Option{Value: "git/configure", Label: "Configure git"}, s.ConfigureGit)
 }
 
-func (s *Setup) toggleList(setting, header string, items []ui.Option, on []string, save func(on []string) []string, action ui.Option, run func() error) error {
-	mine := s.configSets(setting)
-	if mine {
-		s.Note("config.sh sets "+setting+".", "config.sh loads after menu.sh, so its value wins.", "So envsetup saves no change here.")
+type settings map[string][]string
+
+func (s *Setup) toggleList(header string, items []ui.Option, on []string, save func(on []string) settings, action ui.Option, run func() error) error {
+	before := save(on)
+	names := slices.Sorted(maps.Keys(before))
+	mine := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return !s.configSets(name) })
+	for _, name := range mine {
+		s.Note("config.sh sets "+name+".", "config.sh loads after menu.sh, so its value wins.", "So envsetup saves no change to "+name+" here.")
 	}
 	if s.DryRun {
 		s.Note("Dry run: envsetup keeps your choices until you quit. It saves them nowhere.")
 	}
 	result, act := s.UI.Toggle(header, items, on, action)
-	switch {
-	case slices.Equal(result, on):
-	case mine:
-		s.Warn("envsetup saved nothing, because config.sh sets " + setting + ". Change it with Edit config, under Config.")
-	default:
-		if err := s.SaveMenu(setting, save(result)...); err != nil {
-			return err
+	after, saved := save(result), false
+	for _, name := range names {
+		switch {
+		case slices.Equal(after[name], before[name]):
+		case slices.Contains(mine, name):
+			s.Warn("envsetup did not save " + name + ", because config.sh sets it. Change it with Edit config, under Config.")
+		default:
+			if err := s.SaveMenu(name, after[name]...); err != nil {
+				return err
+			}
+			saved = true
 		}
+	}
+	if saved {
 		s.LoadConfig(s.Cfg.Profile, s.Cfg.Mode)
 	}
 	if act == "" {
 		return nil
 	}
 	return run()
+}
+
+func skipOff(skip, on, off []string) []string {
+	skip = slices.DeleteFunc(slices.Clone(skip), func(v string) bool { return slices.Contains(on, v) })
+	for _, v := range off {
+		if !slices.Contains(skip, v) {
+			skip = append(skip, v)
+		}
+	}
+	return skip
+}
+
+func (s *Setup) packageItems() []ui.Option {
+	manager := s.PkgManager()
+	items := make([]ui.Option, len(s.Cfg.AllPackages))
+	for i, pkg := range s.Cfg.AllPackages {
+		name := s.PkgName(manager, pkg)
+		install := "Install packages installs " + pkg + " with " + manager + "."
+		switch {
+		case manager == "":
+			install = "envsetup found no supported package manager on this machine."
+		case name == "":
+			install = manager + " needs no package for " + pkg + ". The base system or another package includes it."
+		case name != pkg:
+			install = "Install packages installs " + pkg + " as " + name + " with " + manager + "."
+		}
+		off := "Off adds it to ENVSETUP_SKIP."
+		if !slices.Contains(s.Cfg.ProfilePackages, pkg) {
+			off = "You added it to ENVSETUP_PACKAGES. Off removes it from that list."
+		}
+		items[i] = ui.Option{Value: pkg, Preview: install + " " + off + " Off removes nothing from this machine."}
+	}
+	return items
+}
+
+func (s *Setup) TogglePackages() error {
+	items := s.packageItems()
+	save := func(on []string) settings {
+		var off, drop []string
+		for _, o := range items {
+			switch pkg := o.Value; {
+			case slices.Contains(on, pkg):
+			case slices.Contains(s.Cfg.ProfilePackages, pkg) || slices.Contains(s.Cfg.Skip, pkg):
+				off = append(off, pkg)
+			default:
+				drop = append(drop, pkg)
+			}
+		}
+		return settings{
+			"ENVSETUP_SKIP":     skipOff(s.Cfg.Skip, on, off),
+			"ENVSETUP_PACKAGES": slices.DeleteFunc(slices.Clone(s.Cfg.Packages), func(p string) bool { return slices.Contains(drop, p) }),
+		}
+	}
+	return s.toggleList("Packages", items, s.Cfg.ResolvedPackages, save,
+		ui.Option{Value: "software/packages", Label: "Install packages"}, s.InstallPackages)
+}
+
+func updateWaiting(had, pin string) bool {
+	return had != "" && pin != "" && had != pin
+}
+
+func (s *Setup) installerItems() []ui.Option {
+	var items []ui.Option
+	for _, script := range s.Cfg.AllInstallers {
+		name := installerNames([]string{script})[0]
+		if slices.ContainsFunc(items, func(o ui.Option) bool { return o.Value == name }) {
+			continue
+		}
+		pin, _ := s.Pin(name)
+		had := s.InstalledVersion(name)
+		text := "Run installers runs " + s.tilde(script) + "."
+		if pin == "" {
+			text += " installers/versions.txt pins no version for it."
+		} else {
+			text += " The pinned version is " + pin + "."
+		}
+		switch {
+		case had == "":
+			text += " envsetup has no record that it installed " + name + "."
+		case updateWaiting(had, pin):
+			text += " envsetup installed " + had + ". An update to " + pin + " is waiting."
+		default:
+			text += " envsetup installed " + had + "."
+		}
+		items = append(items, ui.Option{Value: name, Label: strings.TrimSpace(name + " " + pin),
+			Preview: text + " Off adds it to ENVSETUP_SKIP. Off removes nothing from this machine."})
+	}
+	return items
+}
+
+func (s *Setup) ToggleInstallers() error {
+	items := s.installerItems()
+	save := func(on []string) settings {
+		off := itemValues(items, func(name string) bool { return !slices.Contains(on, name) })
+		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off)}
+	}
+	return s.toggleList("Installers", items, installerNames(s.Cfg.ResolvedInstallers), save,
+		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
 }
 
 func (s *Setup) configSets(setting string) bool {

@@ -91,7 +91,9 @@ The names of these menu actions are part of the API:
 - **Configure git**
 - **Git settings**
 - **Set up SSH key**
+- **Packages**
 - **Install packages**
+- **Installers**
 - **Run installers**
 - **Extras**
 - **Move dotfiles to XDG dirs**
@@ -132,8 +134,8 @@ They can change while users test the menu.
 | `git/settings` | **Git settings** |
 | `git/ssh` | **Set up SSH key** |
 | `software` | **Software** (group) |
-| `software/packages` | **Install packages** |
-| `software/installers` | **Run installers** |
+| `software/packages` | **Packages**, with the action **Install packages** |
+| `software/installers` | **Installers**, with the action **Run installers** |
 | `software/extras` | **Extras** |
 | `status` | **Check status** |
 | `uninstall` | **Uninstall** |

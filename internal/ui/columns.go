@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -15,15 +14,11 @@ import (
 
 type menuKeyMap struct {
 	Up, Down, Open, Back, Filter, Cancel key.Binding
+	Toggle, Save, Run, Actions           key.Binding
 }
 
 func (k menuKeyMap) ShortHelp() []key.Binding {
-	v := reflect.ValueOf(k)
-	all := make([]key.Binding, v.NumField())
-	for i := range all {
-		all[i] = v.Field(i).Interface().(key.Binding)
-	}
-	return all
+	return []key.Binding{k.Up, k.Down, k.Open, k.Back, k.Filter, k.Cancel}
 }
 
 var menuKeys = menuKeyMap{
@@ -33,6 +28,11 @@ var menuKeys = menuKeyMap{
 	Back:   key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "back")),
 	Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 	Cancel: key.NewBinding(key.WithKeys("esc", "ctrl+c"), key.WithHelp("esc/ctrl+c", "cancel")),
+
+	Toggle:  key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "toggle")),
+	Save:    key.NewBinding(key.WithKeys("enter", "left", "h", "esc", "ctrl+c"), key.WithHelp("enter/←/h/esc", "save and go back")),
+	Run:     key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "run")),
+	Actions: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "actions")),
 }
 
 const (
@@ -197,7 +197,7 @@ func (c *columns) title(header string) string {
 	return filterTitle(header, c.filtering, c.query)
 }
 
-func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDesc bool, height, width int) string {
+func rows(options []Option, vis []int, cursor int, style lipgloss.Style, height, width int) string {
 	height = max(height, 1)
 	if len(vis) == 0 {
 		return clip(desc.Render("no match"), width)
@@ -207,9 +207,6 @@ func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDes
 		prefix, label := "  ", options[i].label()
 		if n == cursor {
 			prefix, label = style.Render("> "), style.Render(label)
-		}
-		if withDesc && options[i].Desc != "" {
-			label += "  " + desc.Render(options[i].Desc)
 		}
 		lines[n] = clip(prefix+label, width)
 	}
@@ -235,12 +232,12 @@ func labelWidth(options []Option) int {
 	return w
 }
 
-func helpLines(width int) string {
+func helpLines(width int, bindings []key.Binding) string {
 	h := help.New()
 	sep := h.Styles.ShortSeparator.Render(h.ShortSeparator)
 	var lines []string
 	line := ""
-	for _, b := range menuKeys.ShortHelp() {
+	for _, b := range bindings {
 		item := h.ShortHelpView([]key.Binding{b})
 		switch {
 		case line == "":
@@ -258,7 +255,7 @@ func helpLines(width int) string {
 func preview(o Option, width int) string {
 	text := desc.Width(width).Render(o.Preview)
 	if len(o.Children) > 0 {
-		text += "\n\n" + rows(o.Children, visible(o.Children, nil), -1, cursorStyle, false, len(o.Children), width)
+		text += "\n\n" + rows(o.Children, visible(o.Children, nil), -1, cursorStyle, len(o.Children), width)
 	}
 	return text
 }
@@ -275,7 +272,7 @@ func (c *columns) View() tea.View {
 	if c.done {
 		return tea.NewView("")
 	}
-	keys := helpLines(c.width)
+	keys := helpLines(c.width, menuKeys.ShortHelp())
 	if c.width < wideWidth || c.height < minWideHeight {
 		return tea.NewView(c.narrow(keys))
 	}
@@ -313,7 +310,7 @@ func (c *columns) narrow(keys string) string {
 	listRows := min(len(col.options), max(avail-previewWant-1, listWant), avail)
 	listRows = max(listRows, 1)
 	previewRows := min(previewWant, avail-listRows-1)
-	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, false, listRows, c.width)
+	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, listRows, c.width)
 	out := title + lipgloss.NewStyle().Height(listRows).MaxHeight(listRows).Render(list)
 	if previewRows > 0 {
 		o, _ := c.hovered()
@@ -331,11 +328,11 @@ func (c *columns) wide() string {
 	if len(c.stack) > 1 {
 		parent := c.stack[len(c.stack)-2]
 		leftWidth = min(labelWidth(parent.options), maxWidth)
-		left = rows(parent.options, visible(parent.options, nil), parent.cursor, parentStyle, false, height, leftWidth)
+		left = rows(parent.options, visible(parent.options, nil), parent.cursor, parentStyle, height, leftWidth)
 	}
 	midWidth := min(labelWidth(col.options), maxWidth)
 	rightWidth := c.width - leftWidth - midWidth - 2*columnGap
-	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, false, height, midWidth)
+	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, height, midWidth)
 	right := ""
 	if o, ok := c.hovered(); ok {
 		right = preview(o, rightWidth)

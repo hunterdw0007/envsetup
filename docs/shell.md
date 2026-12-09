@@ -201,3 +201,5 @@ On WSL, you can use the credential helper of Windows instead.
 To change a setting, add your own value to `ENVSETUP_GIT_CONFIG` in `config.sh`.
 For example, add `"pull.rebase=false"`.
 Then run **Configure git** again.
+To leave a setting out, turn it off in **Git settings**, under **Git**.
+That list saves the key in `ENVSETUP_GIT_SKIP`.

@@ -30,6 +30,11 @@ The scripted UI answers from lists for the smoke test.
   A binding without keys stays off, even when huh turns it on again.
 - A cancel is not the same as a clear "No".
   `Confirm` reports the two apart, so a caller can keep an item on a cancel.
+- A toggle list is the exception, because ADR 0001 decision 6 saves each change at once.
+  Every way out of a toggle list saves: enter, h, left, esc and ctrl+c.
+  So no toggle is lost.
+  `Toggle` has no cancel result.
+  Esc while filtering only closes the filter.
 
 ### 4. Forms draw on stderr
 
@@ -39,6 +44,7 @@ The scripted UI answers from lists for the smoke test.
   Without it, huh gets a width of 0, and an input with a placeholder panics.
 - `WithProgramOptions` replaces all options, so it comes before `WithOutput` and `WithInput`.
 - With `TERM=dumb`, huh asks in plain text for screen readers (accessible mode).
+  A toggle list then uses huh's multi-select in the same mode.
 - The text box's help line shows the keys to save and to add a line.
 
 ### 5. The scripted UI speaks gum's log format
@@ -49,6 +55,11 @@ The scripted UI answers from lists for the smoke test.
 - "ESC", or no answer left, cancels a list.
   Only "yes" accepts a question, and no answer left declines it.
 - "SIGINT" or "SIGTERM" sends that signal to the process group, like Ctrl-C or a kill.
+- A toggle list logs `gum choose --no-limit --header <h> [--selected <a,b>] <items...>`.
+  Its answer lists the values that end on, joined by commas, such as `k9s,uv`.
+  `NONE` turns every item off.
+  ` | <action>` after the list picks an action.
+  "ESC", or no answer left, keeps the current set.
 - It logs each call to `$SMOKE_LOG` in the same line as the fake gum, `tests/gum.sh`.
 - The smoke test still runs old bash releases with the fake gum.
   So the two logs must match, line for line.

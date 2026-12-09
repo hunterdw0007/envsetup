@@ -326,6 +326,30 @@ func (u *fakeUI) Write(header string) (string, bool) {
 	return a, a != cancel
 }
 
+func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string) {
+	u.t.Helper()
+	a := u.next("toggle: " + header + " [" + strings.Join(on, ",") + "]")
+	if a == cancel {
+		return on, ""
+	}
+	picks, action, _ := strings.Cut(a, " | ")
+	var result []string
+	for _, p := range strings.Split(picks, ",") {
+		if p != "" && !slices.ContainsFunc(items, func(o ui.Option) bool { return o.Value == p }) {
+			u.t.Fatalf("answer %q is not an item of %q: %+v", p, header, items)
+		}
+	}
+	for _, o := range items {
+		if slices.Contains(strings.Split(picks, ","), o.Value) {
+			result = append(result, o.Value)
+		}
+	}
+	if action != "" && !slices.ContainsFunc(actions, func(o ui.Option) bool { return o.Value == action }) {
+		u.t.Fatalf("answer %q is not an action of %q: %+v", action, header, actions)
+	}
+	return result, action
+}
+
 func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
 	t.Helper()
 	sandbox(t)

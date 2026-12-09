@@ -128,6 +128,82 @@ func TestColumnsNarrow(t *testing.T) {
 	}
 }
 
+func TestColumnsShortTerminal(t *testing.T) {
+	for _, size := range [][2]int{{120, 3}, {120, 1}, {80, 2}, {80, 1}} {
+		c := newColumns("Profile: home", tree())
+		drive(c, "j", "j")
+		c.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		if view := ansi.ReplaceAllString(c.View().Content, ""); !strings.Contains(view, "> Quit") {
+			t.Errorf("at %dx%d, want the cursor on Quit:\n%s", size[0], size[1], view)
+		}
+		drive(c, "k", "l", "j")
+		if view := ansi.ReplaceAllString(c.View().Content, ""); !strings.Contains(view, "> Set up zsh") {
+			t.Errorf("at %dx%d, want the cursor on Set up zsh:\n%s", size[0], size[1], view)
+		}
+	}
+}
+
+func TestColumnsHelpFitsNarrowTerminal(t *testing.T) {
+	lines := screen(t, newColumns("Profile: home", tree()), 60, 24)
+	if help := lines[len(lines)-1]; !strings.HasPrefix(help, "↑/k up") {
+		t.Errorf("the last line is not the help line: %q", help)
+	}
+}
+
+func rightColumn(lines []string, first string) string {
+	start := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, first) })
+	if start < 0 {
+		return ""
+	}
+	offset := strings.Index(lines[start], first)
+	var right []string
+	for _, l := range lines[start:] {
+		if len(l) > offset {
+			right = append(right, l[offset:])
+		}
+	}
+	return strings.Join(strings.Fields(strings.Join(right, " ")), " ")
+}
+
+func TestColumnsGroupPreview(t *testing.T) {
+	previews := map[string]string{
+		"Config":   "Dry run: nothing changes. Opens Paste config and Edit config. They change your own config.sh, never this repo.",
+		"Software": "Dry run: nothing changes. Select a profile first. Opens Install packages (12) and Run installers (3). It uses sudo and the network.",
+	}
+	opts := []Option{
+		{Value: "profile", Label: "Select profile (current: none)", Preview: "Dry run: nothing changes. Tells envsetup what kind of machine this is."},
+		{Value: "config", Label: "Config", Preview: previews["Config"], Children: []Option{{Value: "config/paste", Label: "Paste config"}, {Value: "config/edit", Label: "Edit config"}}},
+		{Value: "software", Label: "Software", Preview: previews["Software"], Children: []Option{{Value: "software/packages", Label: "Install packages"}, {Value: "software/installers", Label: "Run installers"}}},
+	}
+	for _, width := range []int{wideWidth, 120} {
+		c := newColumns("Profile: none", opts)
+		for _, group := range []struct{ label, first, last string }{{"Config", "Paste config", "Edit config"}, {"Software", "Install packages", "Run installers"}} {
+			drive(c, "j")
+			lines := screen(t, c, width, 24)
+			right := rightColumn(lines[:len(lines)-2], "Dry run:")
+			if want := previews[group.label] + " " + group.first + " " + group.last; right != want {
+				t.Errorf("at %d columns, the right column for %s is %q, want %q", width, group.label, right, want)
+			}
+		}
+	}
+}
+
+func TestColumnsWidthCutoff(t *testing.T) {
+	label := "Select profile (current: work (full))"
+	opts := append([]Option{{Value: "profile", Label: label, Preview: "About profiles."}}, tree()[1:]...)
+	c := newColumns("Profile: work (full)", opts)
+	if lines := screen(t, c, wideWidth-1, 24); lines[0] != "Profile: work (full)" || !strings.HasPrefix(lines[1], "> "+label) {
+		t.Errorf("at %d columns, want one list under the header:\n%s", wideWidth-1, strings.Join(lines, "\n"))
+	}
+	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, "Profile: work (full)"), "> "+label+"  ") {
+		t.Errorf("at %d columns, want the header and the whole label on one row:\n%s", wideWidth, strings.Join(lines, "\n"))
+	}
+	drive(c, "j", "l")
+	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, label), "  "+label+"  ") {
+		t.Errorf("at %d columns in a group, want the whole label in the left column:\n%s", wideWidth, strings.Join(lines, "\n"))
+	}
+}
+
 func TestColumnsScroll(t *testing.T) {
 	var opts []Option
 	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
@@ -179,6 +255,7 @@ func TestColumnsKeys(t *testing.T) {
 		{keys: []string{"/", "j", "k", "h", "l"}, selected: "no match"},
 		{keys: []string{"/", "z", "z", "enter"}, selected: "no match"},
 		{keys: []string{"/", "q", "backspace", "backspace", "j"}, selected: "Shell"},
+		{keys: []string{"j", "j", "/", "backspace", "enter"}, want: "quit", picked: true, done: true},
 		{keys: []string{"/", "s", "l", "esc"}, done: true},
 		{keys: []string{"j", "l", "/", "z", "left"}, selected: "Shell"},
 	} {

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -12,9 +13,20 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-var menuKeys = struct {
+type menuKeyMap struct {
 	Up, Down, Open, Back, Filter, Cancel key.Binding
-}{
+}
+
+func (k menuKeyMap) ShortHelp() []key.Binding {
+	v := reflect.ValueOf(k)
+	all := make([]key.Binding, v.NumField())
+	for i := range all {
+		all[i] = v.Field(i).Interface().(key.Binding)
+	}
+	return all
+}
+
+var menuKeys = menuKeyMap{
 	Up:     key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	Down:   key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
 	Open:   key.NewBinding(key.WithKeys("right", "l", "enter"), key.WithHelp("→/l/enter", "open")),
@@ -24,7 +36,7 @@ var menuKeys = struct {
 }
 
 const (
-	wideWidth = 100
+	wideWidth = 110
 	columnGap = 2
 )
 
@@ -132,8 +144,8 @@ func (c *columns) press(k tea.KeyPressMsg) tea.Cmd {
 			c.filtering = false
 		} else {
 			c.query = c.query[:len(c.query)-1]
+			col.cursor = 0
 		}
-		col.cursor = 0
 	case c.filtering && k.Text != "":
 		c.query = append(c.query, []rune(k.Text)...)
 		col.cursor = 0
@@ -185,6 +197,7 @@ func (c *columns) title(header string) string {
 }
 
 func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDesc bool, height, width int) string {
+	height = max(height, 1)
 	if len(vis) == 0 {
 		return desc.Render("no match")
 	}
@@ -200,7 +213,7 @@ func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDes
 		lines[n] = clip(prefix+label, width)
 	}
 	top := max(0, min(cursor-height+1, len(lines)-height))
-	return strings.Join(lines[top:min(len(lines), top+max(height, 1))], "\n")
+	return strings.Join(lines[top:min(len(lines), top+height)], "\n")
 }
 
 func clip(s string, width int) string {
@@ -219,7 +232,9 @@ func (c *columns) View() tea.View {
 	if c.done {
 		return tea.NewView("")
 	}
-	keys := help.New().ShortHelpView([]key.Binding{menuKeys.Up, menuKeys.Down, menuKeys.Open, menuKeys.Back, menuKeys.Filter, menuKeys.Cancel})
+	h := help.New()
+	h.SetWidth(c.width)
+	keys := h.ShortHelpView(menuKeys.ShortHelp())
 	if c.width < wideWidth {
 		return tea.NewView(c.narrow() + "\n\n" + keys)
 	}
@@ -229,7 +244,7 @@ func (c *columns) View() tea.View {
 func (c *columns) narrow() string {
 	col := c.current()
 	title := clip(c.title(c.header), c.width)
-	height := c.height - lipgloss.Height(title) - 2
+	height := max(c.height-lipgloss.Height(title)-2, 1)
 	preview := height-previewLines-1 >= previewLines
 	if preview {
 		height -= previewLines + 1
@@ -245,21 +260,22 @@ func (c *columns) narrow() string {
 
 func (c *columns) wide() string {
 	col := c.current()
-	height := c.height - 4
-	leftWidth := min(lipgloss.Width(c.header), c.width/3)
+	height := max(c.height-4, 1)
+	maxWidth := c.width * 2 / 5
+	leftWidth := min(lipgloss.Width(c.header), maxWidth)
 	left := clip(c.header, leftWidth)
 	if len(c.stack) > 1 {
 		parent := c.stack[len(c.stack)-2]
-		leftWidth = min(labelWidth(parent.options), c.width/3)
+		leftWidth = min(labelWidth(parent.options), maxWidth)
 		left = rows(parent.options, visible(parent.options, nil), parent.cursor, parentStyle, false, height, leftWidth)
 	}
-	midWidth := min(labelWidth(col.options), c.width/3)
+	midWidth := min(labelWidth(col.options), maxWidth)
 	rightWidth := c.width - leftWidth - midWidth - 2*columnGap
 	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, false, height, midWidth)
 	right := ""
 	if o, ok := c.hovered(); ok && len(o.Children) > 0 {
-		right = desc.Render(clip(o.Preview, rightWidth)) + "\n\n" +
-			rows(o.Children, visible(o.Children, nil), -1, cursorStyle, false, height-2, rightWidth)
+		right = desc.Width(rightWidth).Render(o.Preview) + "\n\n" +
+			rows(o.Children, visible(o.Children, nil), -1, cursorStyle, false, len(o.Children), rightWidth)
 	} else if ok {
 		right = desc.Width(rightWidth).Render(o.Preview)
 	}

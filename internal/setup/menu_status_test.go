@@ -144,6 +144,17 @@ func TestMenuTree(t *testing.T) {
 	}
 }
 
+func TestMainMenuHeaderNamesProfileAndMode(t *testing.T) {
+	s, u, _ := menuSetup(t, "work", "lite")
+	menuSave(t, s, "profile", "work")
+	menuSave(t, s, "mode", "lite")
+	u.answer("quit")
+	s.MainMenu()
+	if !menuLogged(u, "choose: Profile: work (lite)") {
+		t.Errorf("the menu header does not name the profile and the mode:\n%s", strings.Join(u.log, "\n"))
+	}
+}
+
 func TestMainMenuGroupCancel(t *testing.T) {
 	s, u, f := menuSetup(t, "home", "full")
 	menuSave(t, s, "profile", "home")

@@ -516,6 +516,9 @@ Examples are the package lists, `envsetup::pkg_install`, `envsetup::pkg_manager`
 With `SMOKE_CHOICES` set, envsetup answers its own menus (`internal/ui/script.go`).
 It reads its answers from `$SMOKE_CHOICES` and `$SMOKE_CONFIRMS`.
 It logs each call to `$SMOKE_LOG`, in the same lines as the fake gum, `tests/gum.sh`.
+A toggle list's answer lists the values that end on, joined by commas, such as `k9s,uv`.
+`NONE` turns every item off.
+` | <action>` after the list picks an action, such as `k9s | Run installers`.
 The smoke test still runs old bash releases with that fake gum.
 The update from the last 0.x release is an example.
 So keep the two in step.

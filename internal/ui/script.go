@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -80,16 +81,20 @@ func (s script) list(header string, options ...Option) (string, bool) {
 	if answer == "" || answer == "ESC" {
 		return "", false
 	}
-	if sig, ok := map[string]syscall.Signal{"SIGINT": syscall.SIGINT, "SIGTERM": syscall.SIGTERM, "SIGHUP": syscall.SIGHUP}[answer]; ok {
-		_ = syscall.Kill(0, sig)
-		select {}
-	}
+	signal(answer)
 	value, found := pickValue(answer, options)
 	if !found {
 		fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an option of: %s\n", answer, strings.Join(lines, " | "))
 		os.Exit(2)
 	}
 	return value, true
+}
+
+func signal(answer string) {
+	if sig, ok := map[string]syscall.Signal{"SIGINT": syscall.SIGINT, "SIGTERM": syscall.SIGTERM, "SIGHUP": syscall.SIGHUP}[answer]; ok {
+		_ = syscall.Kill(0, sig)
+		select {}
+	}
 }
 
 func pickValue(answer string, options []Option) (string, bool) {
@@ -143,4 +148,46 @@ func (s script) Write(header string) (string, bool) {
 		return "", false
 	}
 	return strings.TrimRight(v, "\n"), true
+}
+
+func (s script) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
+	lines := make([]string, len(items))
+	var selected []string
+	for i, o := range items {
+		lines[i] = gumLine(o)
+		if slices.Contains(on, o.Value) {
+			selected = append(selected, lines[i])
+		}
+	}
+	args := []string{"choose", "--no-limit", "--header", header}
+	if len(selected) > 0 {
+		args = append(args, "--selected", strings.Join(selected, ","))
+	}
+	s.log(args, lines)
+	answer := pop(os.Getenv("SMOKE_CHOICES"))
+	signal(answer)
+	picked := map[string]bool{}
+	if answer == "" || answer == "ESC" {
+		for _, v := range on {
+			picked[v] = true
+		}
+		return onValues(items, picked), ""
+	}
+	picks, action, _ := strings.Cut(answer, " | ")
+	for _, p := range strings.Split(picks, ",") {
+		value, found := pickValue(p, items)
+		if !found && p != "NONE" {
+			fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an item of: %s\n", p, strings.Join(lines, " | "))
+			os.Exit(2)
+		}
+		picked[value] = found
+	}
+	if action != "" {
+		var found bool
+		if action, found = pickValue(action, actions); !found {
+			fmt.Fprintf(os.Stderr, "SMOKE_CHOICES: %q is not an action of %s\n", answer, header)
+			os.Exit(2)
+		}
+	}
+	return onValues(items, picked), action
 }

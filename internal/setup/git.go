@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,7 +29,10 @@ func (s *Setup) gitUnset(key string) bool {
 
 func (s *Setup) ConfigureGit() error {
 	generated := s.GitFile
-	entries := s.Cfg.GitConfig
+	entries := slices.DeleteFunc(slices.Clone(s.Cfg.GitConfig), func(kv string) bool {
+		key, _, _ := strings.Cut(kv, "=")
+		return gitKeySet(s.Cfg.GitSkip, key)
+	})
 	if s.DryRun {
 		n := strconv.Itoa(len(entries))
 		if s.GitIncluded() {

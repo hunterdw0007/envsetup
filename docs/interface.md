@@ -30,6 +30,7 @@ The name, the meaning and the default of each setting are part of the API.
 | `ENVSETUP_MODE` | `full`. For `work`, the mode from the menu: `full` or `lite`. | The mode of this machine. `config.sh` reads it. |
 | `ENVSETUP_PACKAGES` | `packages/common.txt` + `packages/<profile>.txt` | The packages that **Install packages** installs. |
 | `ENVSETUP_GIT_CONFIG` | `git/gitconfig`, as `key=value`. | The git settings that **Configure git** writes. Later entries win. |
+| `ENVSETUP_GIT_SKIP` | Empty. | The keys of the git settings that **Configure git** leaves out, such as `alias.aa`. |
 | `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>`, + `installers/` in the config repo if it has one | The folders of scripts that **Run installers** runs. |
 | `ENVSETUP_EXTRAS` | Empty. | The tools from `installers/extras/` that **Run installers** also installs. |
 | `ENVSETUP_SKIP` | Empty. | The packages and installers to skip. |
@@ -88,9 +89,11 @@ The names of these menu actions are part of the API:
 - **Link shell config**
 - **Set up zsh + oh-my-zsh**
 - **Configure git**
+- **Git settings**
 - **Set up SSH key**
 - **Install packages**
 - **Run installers**
+- **Extras**
 - **Move dotfiles to XDG dirs**
 - **Preview everything**
 - **Run everything**
@@ -126,10 +129,12 @@ They can change while users test the menu.
 | `shell/xdg` | **Move dotfiles to XDG dirs** |
 | `git` | **Git** (group) |
 | `git/configure` | **Configure git** |
+| `git/settings` | **Git settings** |
 | `git/ssh` | **Set up SSH key** |
 | `software` | **Software** (group) |
 | `software/packages` | **Install packages** |
 | `software/installers` | **Run installers** |
+| `software/extras` | **Extras** |
 | `status` | **Check status** |
 | `uninstall` | **Uninstall** |
 | `quit` | **Quit** |

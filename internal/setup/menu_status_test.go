@@ -88,9 +88,11 @@ func TestMainMenuItems(t *testing.T) {
 		{[]string{"shell", "shell/zsh"}, nil, "note:   would install oh-my-zsh"},
 		{[]string{"shell", "shell/xdg"}, nil, "note:   would download xdg-ninja's notes"},
 		{[]string{"git", "git/configure"}, nil, "note:   would ask for your git user.name"},
+		{[]string{"git", "git/settings"}, []string{cancel}, "toggle: Git settings [advice.statushints,"},
 		{[]string{"git", "git/ssh"}, nil, "note:   would create the SSH key"},
 		{[]string{"software", "software/packages"}, nil, "note:   would install "},
 		{[]string{"software", "software/installers"}, nil, "note:   would run 1 installer scripts"},
+		{[]string{"software", "software/extras"}, []string{cancel}, "toggle: Extras []"},
 		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
 		{[]string{"run"}, nil, "heading: Dry run: what Run everything would do for home:"},
 		{[]string{"status"}, nil, ""},
@@ -171,11 +173,11 @@ func TestMainMenuGroupCancel(t *testing.T) {
 
 func TestMainMenuNeedsProfile(t *testing.T) {
 	s, u, f := menuSetup(t, "", "")
-	u.answer("software", "software/packages", "software", "software/installers", "preview", "run")
+	u.answer("software", "software/packages", "software", "software/installers", "software", "software/extras", "preview", "run")
 	u.answer("quit")
 	s.MainMenu()
-	if got := menuCount(u, "fail: Select a profile first."); got != 4 {
-		t.Errorf("%d failures, want 4:\n%s", got, strings.Join(u.log, "\n"))
+	if got := menuCount(u, "fail: Select a profile first."); got != 5 {
+		t.Errorf("%d failures, want 5:\n%s", got, strings.Join(u.log, "\n"))
 	}
 	if menuCount(u, "welcome: Welcome to envsetup.") != 1 {
 		t.Errorf("no welcome, or more than one:\n%s", strings.Join(u.log, "\n"))
@@ -720,8 +722,16 @@ func TestMenuPreviews(t *testing.T) {
 			t.Errorf("%q: %q", id, p)
 		}
 	}
-	if len(home) != 19 {
-		t.Errorf("got %d previews, want 19", len(home))
+	if len(home) != 21 {
+		t.Errorf("got %d previews, want 21", len(home))
+	}
+	extras := fmt.Sprintf("Turns each of the %d extras in installers/extras on or off. On now: none. ", len(s.extraNames()))
+	if p := home["software/extras"]; len(s.extraNames()) < 2 || !strings.HasPrefix(p, extras) {
+		t.Errorf("extras preview = %q, want %q", p, extras)
+	}
+	git := fmt.Sprintf("Turns each of the %d git settings that Configure git writes on or off. Off now: none. ", len(gitKeys(s.Cfg.GitConfig)))
+	if p := home["git/settings"]; len(s.Cfg.GitConfig) < 2 || !strings.HasPrefix(p, git) {
+		t.Errorf("git settings preview = %q, want %q", p, git)
 	}
 	pkgs := fmt.Sprintf("Installs %d packages ", len(s.Cfg.ResolvedPackages))
 	if p := home["software/packages"]; len(s.Cfg.ResolvedPackages) < 2 || !strings.Contains(p, pkgs) || strings.Contains(p, s.Cfg.ResolvedPackages[0]+",") {
@@ -782,7 +792,7 @@ func TestMenuPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	none := all("")
-	for _, id := range []string{"preview", "run", "software", "software/packages", "software/installers"} {
+	for _, id := range []string{"preview", "run", "software", "software/packages", "software/installers", "software/extras"} {
 		if !strings.HasPrefix(none[id], "Select a profile first. ") {
 			t.Errorf("%q before a profile = %q", id, none[id])
 		}

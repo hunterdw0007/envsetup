@@ -36,8 +36,9 @@ var menuKeys = menuKeyMap{
 }
 
 const (
-	wideWidth = 110
-	columnGap = 2
+	wideWidth     = 110
+	minWideHeight = 8
+	columnGap     = 2
 )
 
 var (
@@ -199,7 +200,7 @@ func (c *columns) title(header string) string {
 func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDesc bool, height, width int) string {
 	height = max(height, 1)
 	if len(vis) == 0 {
-		return desc.Render("no match")
+		return clip(desc.Render("no match"), width)
 	}
 	lines := make([]string, len(vis))
 	for n, i := range vis {
@@ -217,7 +218,13 @@ func rows(options []Option, vis []int, cursor int, style lipgloss.Style, withDes
 }
 
 func clip(s string, width int) string {
-	return lipgloss.NewStyle().MaxWidth(width).Render(s)
+	switch {
+	case lipgloss.Width(s) <= width:
+		return s
+	case width < 2:
+		return strings.Repeat("…", max(width, 0))
+	}
+	return lipgloss.NewStyle().MaxWidth(width-1).Render(s) + "…"
 }
 
 func labelWidth(options []Option) int {
@@ -228,34 +235,91 @@ func labelWidth(options []Option) int {
 	return w
 }
 
+func helpLines(width int) string {
+	h := help.New()
+	sep := h.Styles.ShortSeparator.Render(h.ShortSeparator)
+	var lines []string
+	line := ""
+	for _, b := range menuKeys.ShortHelp() {
+		item := h.ShortHelpView([]key.Binding{b})
+		switch {
+		case line == "":
+			line = item
+		case lipgloss.Width(line+sep+item) <= width:
+			line += sep + item
+		default:
+			lines = append(lines, line)
+			line = item
+		}
+	}
+	return strings.Join(append(lines, line), "\n")
+}
+
+func preview(o Option, width int) string {
+	text := desc.Width(width).Render(o.Preview)
+	if len(o.Children) > 0 {
+		text += "\n\n" + rows(o.Children, visible(o.Children, nil), -1, cursorStyle, false, len(o.Children), width)
+	}
+	return text
+}
+
+func previewHeight(options []Option, width int) int {
+	h := 0
+	for _, o := range options {
+		h = max(h, lipgloss.Height(preview(o, width)))
+	}
+	return h
+}
+
 func (c *columns) View() tea.View {
 	if c.done {
 		return tea.NewView("")
 	}
-	h := help.New()
-	h.SetWidth(c.width)
-	keys := h.ShortHelpView(menuKeys.ShortHelp())
-	if c.width < wideWidth {
-		return tea.NewView(c.narrow() + "\n\n" + keys)
+	keys := helpLines(c.width)
+	if c.width < wideWidth || c.height < minWideHeight {
+		return tea.NewView(c.narrow(keys))
 	}
 	return tea.NewView(c.wide() + "\n\n" + keys)
 }
 
-func (c *columns) narrow() string {
+func (c *columns) path() string {
+	path := c.header
+	for _, p := range c.stack[:len(c.stack)-1] {
+		if path != "" {
+			path += " › "
+		}
+		path += p.options[p.cursor].label()
+	}
+	return filterTitle(path, c.filtering, c.query)
+}
+
+func (c *columns) narrow(keys string) string {
 	col := c.current()
-	title := clip(c.title(c.header), c.width)
-	height := max(c.height-lipgloss.Height(title)-2, 1)
-	preview := height-previewLines-1 >= previewLines
-	if preview {
-		height -= previewLines + 1
+	listWant := min(len(col.options), 3)
+	footer := "\n\n" + keys
+	avail := c.height - lipgloss.Height(footer)
+	if avail < listWant {
+		footer = ""
+		avail = c.height - 1
 	}
-	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, true, height, c.width)
-	out := title + "\n" + lipgloss.NewStyle().Height(min(len(col.options), height)).Render(list)
-	if preview {
+	title := clip(c.path(), c.width) + "\n"
+	if avail < listWant {
+		title = ""
+		avail = c.height
+	}
+	avail = max(avail, 1)
+	width := c.width - 2
+	previewWant := previewHeight(col.options, width)
+	listRows := min(len(col.options), max(avail-previewWant-1, listWant), avail)
+	listRows = max(listRows, 1)
+	previewRows := min(previewWant, avail-listRows-1)
+	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, false, listRows, c.width)
+	out := title + lipgloss.NewStyle().Height(listRows).MaxHeight(listRows).Render(list)
+	if previewRows > 0 {
 		o, _ := c.hovered()
-		out += "\n" + previewStyle.Width(c.width).Height(previewLines).MaxHeight(previewLines+1).Render(o.Preview)
+		out += "\n\n" + lipgloss.NewStyle().PaddingLeft(2).Height(previewRows).MaxHeight(previewRows).Render(preview(o, width))
 	}
-	return out
+	return out + footer
 }
 
 func (c *columns) wide() string {
@@ -273,13 +337,10 @@ func (c *columns) wide() string {
 	rightWidth := c.width - leftWidth - midWidth - 2*columnGap
 	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, false, height, midWidth)
 	right := ""
-	if o, ok := c.hovered(); ok && len(o.Children) > 0 {
-		right = desc.Width(rightWidth).Render(o.Preview) + "\n\n" +
-			rows(o.Children, visible(o.Children, nil), -1, cursorStyle, false, len(o.Children), rightWidth)
-	} else if ok {
-		right = desc.Width(rightWidth).Render(o.Preview)
+	if o, ok := c.hovered(); ok {
+		right = preview(o, rightWidth)
 	}
-	height = min(height, max(lipgloss.Height(left), len(col.options), lipgloss.Height(right)))
+	height = min(height, max(lipgloss.Height(left), len(col.options), previewHeight(col.options, rightWidth)))
 	box := func(s string, w int) string {
 		return lipgloss.NewStyle().Width(w).Height(height).MaxHeight(height).Render(s)
 	}

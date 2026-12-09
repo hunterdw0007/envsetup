@@ -266,18 +266,23 @@ func copyFile(src, dst string) error {
 func (s *Setup) PasteConfig() error {
 	text, ok := s.UI.Write("Paste your settings or shell code.")
 	if !ok {
-		return nil
+		return s.pasteCancelled()
 	}
 	choice, ok := s.UI.Choose("Where does the text go?",
 		ui.Option{Value: "settings", Desc: "the end of config.sh"},
 		ui.Option{Value: "shell", Desc: "a new file in shell.d, next to config.sh"})
 	if !ok {
-		return nil
+		return s.pasteCancelled()
 	}
 	if choice == "shell" {
 		return s.addShellFile(text)
 	}
 	return s.addConfig(text)
+}
+
+func (s *Setup) pasteCancelled() error {
+	s.Say("Nothing saved.")
+	return ErrCancelled
 }
 
 func cleanText(text string) string {
@@ -300,7 +305,7 @@ func (s *Setup) addShellFile(text string) error {
 	}
 	name, ok := s.UI.Input("aliases.sh", "File name. New bash and zsh shells load .sh files. Only bash loads .bash, and only zsh loads .zsh.")
 	if !ok || name == "" {
-		return nil
+		return s.pasteCancelled()
 	}
 	if !shellFileName.MatchString(name) {
 		s.Warn(`"` + name + `" is not a file name, so envsetup saved nothing. Use letters, digits, dots, dashes and underscores.`)

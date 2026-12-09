@@ -73,7 +73,7 @@ func (m *listConfirm) View() tea.View {
 	if m.yes {
 		yes, no = cursorStyle.Bold(true).Render("[Yes]"), desc.Render(" No ")
 	}
-	keys := "↑/↓ scroll · ←/→ choose · enter answer · y/n · esc cancel"
+	keys := "↑/↓ scroll · ←/→ choose · enter select · y/n · esc cancel"
 	if !m.vp.AtTop() || !m.vp.AtBottom() {
 		keys = fmt.Sprintf("%3.f%% · %s", m.vp.ScrollPercent()*100, keys)
 	}

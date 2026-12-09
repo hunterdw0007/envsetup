@@ -158,6 +158,22 @@ Work lite skips **Install packages** and **Run installers**.
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).
 
+### The screen of changes
+
+An action that changes the machine first shows a screen with its changes.
+Select Yes to make the changes.
+The default answer is No, and No changes nothing.
+The screen lists each later question as "would ask: …".
+The action asks those questions after you select Yes.
+If the action has nothing to change, it says so and asks nothing.
+
+**Configure git** marks each git setting on the screen:
+
+- `+` adds a setting that your `~/.gitconfig` does not have.
+- `=` sets the same value that your `~/.gitconfig` has.
+- `~` changes a value in your `~/.gitconfig`. The screen shows the old and the new value.
+- `+ … (adds to …)` adds a second value to a key that can have several, such as `credential.helper`.
+
 </details>
 
 ### What your shell gets
@@ -299,6 +315,10 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 `envsetup uninstall` in a new shell does the same.
 **Uninstall** in the menu and `./setup.sh --uninstall` in a clone also do the same.
 Uninstall removes everything that envsetup added.
+It first shows the [screen of changes](#the-screen-of-changes) with the question "Remove envsetup from this machine?".
+The default answer is No.
+No prints "Nothing changed.".
+With `--dry-run`, uninstall shows the list without that question.
 It asks before it removes anything that may be yours, such as `config.sh` or your SSH key.
 It keeps packages and tools.
 [docs/uninstall.md](docs/uninstall.md) lists each part.

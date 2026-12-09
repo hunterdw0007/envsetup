@@ -34,15 +34,32 @@ func (s *Setup) InstallPackages() error {
 		}
 	}
 	if s.DryRun {
-		how := manager
-		if manager != "brew" && manager != "nix" {
-			how += " (as root)"
-		}
-		s.Would(fmt.Sprintf("install %d packages with %s, and skip the ones already installed: %s", len(names), how, strings.Join(names, " ")))
+		s.wouldInstall(manager, names)
 		return nil
 	}
 	s.UI.Print(ui.Step, "Installing with "+manager+": "+strings.Join(names, " "))
 	return s.PkgInstall(manager, s.Cfg.ResolvedPackages...)
+}
+
+func (s *Setup) wouldInstall(manager string, names []string) {
+	var missing, have []string
+	for _, name := range names {
+		if s.pkgInstalled(manager, name) {
+			have = append(have, name)
+		} else {
+			missing = append(missing, name)
+		}
+	}
+	how := manager
+	if manager != "brew" && manager != "nix" {
+		how += " (as root)"
+	}
+	if len(missing) > 0 {
+		s.Would(fmt.Sprintf("install %d packages with %s: %s", len(missing), how, strings.Join(missing, " ")))
+	}
+	if len(have) > 0 {
+		s.Note(fmt.Sprintf("  already installed (%d): %s", len(have), strings.Join(have, " ")))
+	}
 }
 
 var rhelID = regexp.MustCompile(`^(rhel|ol)$`)

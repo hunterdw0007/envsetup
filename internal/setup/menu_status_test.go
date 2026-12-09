@@ -90,7 +90,7 @@ func TestMainMenuItems(t *testing.T) {
 		{[]string{"git", "git/configure"}, nil, "note:   would ask for your git user.name"},
 		{[]string{"git", "git/settings"}, []string{cancel}, "toggle: Git settings [advice.statushints,"},
 		{[]string{"git", "git/ssh"}, nil, "note:   would create the SSH key"},
-		{[]string{"software", "software/packages"}, nil, "note:   would install "},
+		{[]string{"software", "software/packages"}, nil, "note:   already installed ("},
 		{[]string{"software", "software/installers"}, nil, "note:   would run 1 installer scripts"},
 		{[]string{"software", "software/extras"}, []string{cancel}, "toggle: Extras []"},
 		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
@@ -213,6 +213,7 @@ func TestMainMenuFailedStep(t *testing.T) {
 
 func TestPreviewEverythingWritesNothing(t *testing.T) {
 	s, u, f := menuSetup(t, "home", "full")
+	f.set("dpkg-query", fakeCmd{Code: 1})
 	menuSave(t, s, "profile", "home")
 	before := snapshotHome(t)
 	u.answer("preview", "quit")
@@ -229,7 +230,7 @@ func TestPreviewEverythingWritesNothing(t *testing.T) {
 		}
 	}
 	for _, c := range f.calls() {
-		if !strings.HasPrefix(c, "git config ") && !strings.HasPrefix(c, "git -C ") {
+		if !strings.HasPrefix(c, "git config ") && !strings.HasPrefix(c, "git -C ") && !strings.HasPrefix(c, "dpkg-query -W ") {
 			t.Errorf("the preview ran %q", c)
 		}
 	}

@@ -267,6 +267,7 @@ func (s *Setup) XDGTidy() error {
 		}
 	}
 	if s.DryRun {
+		s.Note("  Uninstall moves them back.")
 		return nil
 	}
 	if !shown {

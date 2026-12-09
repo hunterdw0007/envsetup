@@ -31,6 +31,7 @@ func TestConfirmNoChangesNothing(t *testing.T) {
 				t.Skip("needs jq")
 			}
 			s, u, f := menuSetup(t, "home", "full")
+			f.set("dpkg-query", fakeCmd{Code: 1})
 			menuSave(t, s, "profile", "home")
 			writeTestFile(t, s.Home+"/.bashrc", "# mine\n"+RCBegin+"\n"+RCEnd+"\n")
 			before := snapshotHome(t)
@@ -138,6 +139,45 @@ func TestConfirmDryRunAsksNothing(t *testing.T) {
 	}
 	if menuLogged(u, "screen") || menuLogged(u, "confirm: ") || !menuLogged(u, "note:   would copy shell/") {
 		t.Errorf("a dry run asked to accept, or listed no change:\n%s", strings.Join(u.log, "\n"))
+	}
+}
+
+func TestConfirmPackagesInstalled(t *testing.T) {
+	s, u, _ := menuSetup(t, "home", "full")
+	menuSave(t, s, "profile", "home")
+	u.answer("software", "software/packages", "quit")
+	menuCapture(t, &os.Stdout, s.MainMenu)
+	if menuLogged(u, "screen") || !menuLogged(u, "note:   already installed (") || !slices.Contains(u.log, "note: Nothing to change.") {
+		t.Errorf("all packages installed: want no screen, the installed list and nothing to change:\n%s", strings.Join(u.log, "\n"))
+	}
+}
+
+func TestConfirmPasteCancel(t *testing.T) {
+	for _, answers := range [][]string{{cancel}, {"x=1", cancel}, {"x=1", "shell", cancel}} {
+		t.Run(strings.Join(answers, ">"), func(t *testing.T) {
+			s, u, _ := menuSetup(t, "home", "full")
+			u.answer("config", "config/paste")
+			u.answer(answers...)
+			u.answer("quit")
+			menuCapture(t, &os.Stdout, s.MainMenu)
+			if !slices.Contains(u.log, "plain: Nothing saved.") || menuLogged(u, "note: Nothing to change.") || menuLogged(u, "fail: ") || menuLogged(u, "screen") {
+				t.Errorf("want only \"Nothing saved.\":\n%s", strings.Join(u.log, "\n"))
+			}
+		})
+	}
+}
+
+func TestConfirmUninstallScreenKeepsOpen(t *testing.T) {
+	s, u, _ := menuSetup(t, "home", "full")
+	writeTestFile(t, s.UserConfig, "# mine\n")
+	writeTestFile(t, s.Home+"/.bashrc", RCBegin+"\n"+RCEnd+"\n")
+	u.answer("uninstall", "no", "quit")
+	menuCapture(t, &os.Stdout, s.MainMenu)
+	if !slices.Contains(u.log, "screen note:   would ask: Keep your own config ("+s.UserConfig+")?") {
+		t.Errorf("the screen does not list the question about config.sh:\n%s", strings.Join(u.log, "\n"))
+	}
+	if menuLogged(u, "screen plain: - your config:") {
+		t.Errorf("the screen lists config.sh as left in place before the user answered:\n%s", strings.Join(u.log, "\n"))
 	}
 }
 

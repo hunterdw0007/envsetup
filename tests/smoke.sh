@@ -62,9 +62,23 @@ mkdir -p "$STUBS" "$OFFLINE"
 cp "$SRC/tests/gum.sh" "$STUBS/gum"
 printf '#!/bin/sh\nexec "$@"\n' >"$STUBS/sudo"
 
-printf '#!/bin/sh\n[ "$(id -u)" = 0 ] || { echo "apt-get: are you root?" >&2; exit 100; }\necho "apt-get $*" >>"$SMOKE_LOG"\ncase "$*" in *smoke-conflict*) exit 100 ;; esac\n' >"$OFFLINE/apt-get"
+cat >"$OFFLINE/apt-get" <<'EOF'
+#!/bin/sh
+[ "$(id -u)" = 0 ] || { echo "apt-get: are you root?" >&2; exit 100; }
+echo "apt-get $*" >>"$SMOKE_LOG"
+case "$*" in *smoke-conflict*) exit 100 ;; esac
+[ "$1" = install ] || exit 0
+for p; do
+	case $p in -* | install) ;; *) echo "$p" >>/tmp/smoke/dpkg-installed ;; esac
+done
+EOF
 printf '#!/bin/sh\necho "chsh $*" >>"$SMOKE_LOG"\n' >"$OFFLINE/chsh"
-printf '#!/bin/sh\necho "install ok installed"\n' >"$OFFLINE/dpkg-query"
+cat >"$OFFLINE/dpkg-query" <<'EOF'
+#!/bin/sh
+for p; do :; done
+grep -qxF -- "$p" /tmp/smoke/dpkg-installed 2>/dev/null && echo "install ok installed"
+exit 0
+EOF
 cat >"$OFFLINE/curl" <<'EOF'
 #!/bin/sh
 echo "curl $*" >>"$SMOKE_LOG"
@@ -135,6 +149,8 @@ new_home() {
 	local h
 	h=$(mktemp -d "$W/home.XXXXXX")
 	cp -rT /etc/skel "$h"
+	: >"$W/dpkg-installed"
+	chmod 666 "$W/dpkg-installed"
 	echo "$h"
 }
 show() { sed 's/^/        | /' "$1"; }
@@ -831,7 +847,7 @@ printf '[pull]\n\trebase = false\n' >"$h/.gitconfig"
 before=$(snapshot "$h")
 SMOKE_WRITE='ENVSETUP_SHELL=zsh' check "exited 0" run_menu "$h" config config/paste settings shell shell/link shell shell/zsh \
 	shell shell/xdg git git/configure git git/ssh software software/packages software software/installers run uninstall quit
-check "showed a screen for each action and asked each time" [ "$(count 'gum confirm --default=false Make these changes?' "$SMOKE_LOG")" -ge 8 ]
+check "showed a screen for each action and asked each time" [ "$(count 'gum confirm --default=false Make these changes?' "$SMOKE_LOG")" = 9 ]
 check "  ...and for Uninstall" grep -qF 'gum confirm --default=false Remove envsetup from this machine?' "$SMOKE_LOG"
 check "the Configure git screen lists an alias from git/gitconfig" grep -qF '+ alias.a = add' "$SMOKE_LOG"
 check "  ...and marks the key that ~/.gitconfig sets" grep -qF '~ pull.rebase: false → true (overrides your ~/.gitconfig)' "$SMOKE_LOG"

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hunterdw0007/envsetup/internal/ui"
 )
 
 func menuSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {
@@ -132,9 +134,13 @@ func TestMenuTree(t *testing.T) {
 	if !slices.Equal(top, wantTop) {
 		t.Errorf("top level = %q, want %q", top, wantTop)
 	}
-	opts := menuOptions(menuTree)
+	s, _, _ := menuSetup(t, "home", "full")
+	opts := s.menuOptions(menuTree, "home")
 	if opts[4].Value != "shell" || opts[4].Label != "Shell" || opts[4].Desc != "Link shell config, Set up zsh + oh-my-zsh, Move dotfiles to XDG dirs" {
 		t.Errorf("the Shell option = %+v", opts[4])
+	}
+	if kids := opts[4].Children; len(kids) != 3 || kids[0].Value != "shell/link" || kids[0].Preview == "" || len(kids[0].Children) != 0 {
+		t.Errorf("the Shell children = %+v", kids)
 	}
 }
 
@@ -143,7 +149,7 @@ func TestMainMenuGroupCancel(t *testing.T) {
 	menuSave(t, s, "profile", "home")
 	u.answer("git", cancel, "quit")
 	s.MainMenu()
-	if !menuLogged(u, "choose: Git") || menuCount(u, "choose: ") != 3 {
+	if !menuLogged(u, "choose: Profile: home") || !menuLogged(u, "choose: Git") || menuCount(u, "choose: ") != 3 {
 		t.Errorf("esc in Git did not go back to the menu:\n%s", strings.Join(u.log, "\n"))
 	}
 	ran := slices.ContainsFunc(f.calls(), func(c string) bool { return !strings.HasPrefix(c, "git config --file ") })
@@ -537,8 +543,8 @@ func TestMenuPreviews(t *testing.T) {
 	s, _, _ := menuSetup(t, "home", "full")
 	all := func(profile string) map[string]string {
 		got := map[string]string{}
-		for _, n := range menuTree {
-			for _, o := range append(s.withPreviews(menuOptions([]menuNode{n}), profile), s.withPreviews(menuOptions(n.children), profile)...) {
+		for _, o := range s.menuOptions(menuTree, profile) {
+			for _, o := range append([]ui.Option{o}, o.Children...) {
 				got[o.Value] = o.Preview
 			}
 		}

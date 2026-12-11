@@ -157,6 +157,14 @@ show() { sed 's/^/        | /' "$1"; }
 installed() { sed -n 's/^apt-get install -y //p' "$SMOKE_LOG" | tr ' ' '\n' | sort -u; }
 expected() { grep -hvE '^\s*(#|$)' "$CLONE/packages/common.txt" "$CLONE/packages/$1.txt" | sort -u; }
 n_expected() { expected "$1" | wc -l; }
+names_of() {
+	local s names=() IFS=,
+	for s in "$@"; do
+		s=${s##*/}
+		names+=("${s%.sh}")
+	done
+	echo "${names[*]}"
+}
 n_installers() {
 	local s n=0
 	for s in "$CLONE/installers/$1"/*.sh; do [ -f "$s" ] && n=$((n + 1)); done
@@ -439,7 +447,7 @@ check "  ...printed 7 lines, each one ok" all_ok
 mv "$OFFLINE/aws" $W/aws
 check "--status without aws: exited 1" not status
 mv $W/aws "$OFFLINE/aws"
-check "  ...and named aws, which awscli.sh checks" grep -qx 'missing  aws is not on PATH. Select Software, then Run installers' $W/status.out
+check "  ...and named aws, which awscli.sh checks" grep -qx 'missing  aws is not on PATH. Select Software, then Installers, then Run installers' $W/status.out
 check "re-run exited 0" run_yes "$h" run quit
 check "re-run didn't link twice" [ "$(count '# >>> envsetup >>>' "$h/.bashrc")" = 1 ]
 ((failures)) && show "$h/setup.out"
@@ -846,7 +854,8 @@ run_menu "$h" profile work full quit
 printf '[pull]\n\trebase = false\n' >"$h/.gitconfig"
 before=$(snapshot "$h")
 SMOKE_WRITE='ENVSETUP_SHELL=zsh' check "exited 0" run_menu "$h" config config/paste settings shell shell/link shell shell/zsh \
-	shell shell/xdg git git/configure git git/ssh software software/packages software software/installers run uninstall quit
+	shell shell/xdg git git/configure git git/ssh software software/packages "$(expected work | paste -sd,) | Install packages" \
+	software software/installers "$(names_of "$CLONE"/installers/work/*.sh) | Run installers" run uninstall quit
 check "showed a screen for each action and asked each time" [ "$(count 'gum confirm --default=false Make these changes?' "$SMOKE_LOG")" = 9 ]
 check "  ...and for Uninstall" grep -qF 'gum confirm --default=false Remove envsetup from this machine?' "$SMOKE_LOG"
 check "the Configure git screen lists an alias from git/gitconfig" grep -qF '+ alias.a = add' "$SMOKE_LOG"
@@ -1235,7 +1244,7 @@ SETUP_ARGS=()
 check "  ...said it would clone the repo" grep -qF "would clone $cfg into $st/repo" "$SMOKE_LOG"
 check "  ...and link config.sh to it" grep -qF "would link $st/config.sh to $st/repo/config.sh" "$SMOKE_LOG"
 check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
-ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_yes "$h" profile home software software/packages quit
+ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_yes "$h" profile home software software/packages "smoke-from-repo | Install packages" quit
 check "  ...cloned the repo" same_commit "$cfg" "$st/repo"
 check "  ...linked config.sh to it" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
 check "  ...linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
@@ -1258,7 +1267,7 @@ cgit commit -q -am update
 check "a second run, after a new commit, no to the pull: exited 0" run_menu "$h" quit
 check "  ...did not pull" not same_commit "$cfg" "$st/repo"
 CONFIRMS=(yes yes)
-check "  ...yes to the pull: exited 0" run_menu "$h" software software/packages quit
+check "  ...yes to the pull: exited 0" run_menu "$h" software software/packages "smoke-pulled | Install packages" quit
 CONFIRMS=()
 check "  ...pulled the repo, without ENVSETUP_CONFIG_REPO" same_commit "$cfg" "$st/repo"
 check "  ...and used the new settings" same_list smoke-pulled "$(installed)"
@@ -1405,10 +1414,10 @@ printf '#!/usr/bin/env bash\nexit 1\n' >"$mine/a-fails.sh"
 printf '#!/usr/bin/env bash\ntouch "$HOME/b-ran"\n' >"$mine/b-runs.sh"
 printf '#!/usr/bin/env bash\nsource "$ENVSETUP_ROOT/lib/common.sh"\nenvsetup::record_installed kubectl\n' >"$mine/kubectl.sh"
 k_pin=$(awk '$1 == "kubectl" { print $2 }' "$CLONE/installers/versions.txt")
-XDG_STATE_HOME=$st check "Install packages: exited 0" run_yes "$h" profile home software software/packages quit
+XDG_STATE_HOME=$st check "Install packages: exited 0" run_yes "$h" profile home software software/packages "smoke-a,smoke-c | Install packages" quit
 check "  ...installed ENVSETUP_PACKAGES without ENVSETUP_SKIP" same_list $'smoke-a\nsmoke-c' "$(installed)"
 check "  ...and ran no installer" [ "$(count 'Running ' "$SMOKE_LOG")" = 0 ]
-XDG_STATE_HOME=$st check "Run installers: exited 0, back to the menu after a failed installer" run_yes "$h" software software/installers quit
+XDG_STATE_HOME=$st check "Run installers: exited 0, back to the menu after a failed installer" run_yes "$h" software software/installers "a-fails,b-runs,kubectl | Run installers" quit
 check "  ...ran only the scripts in ENVSETUP_INSTALLER_DIRS" [ "$(count 'Running ' "$SMOKE_LOG")" = 3 ]
 check "  ...named the one that failed" grep -qF 'Installers failed: a-fails.sh' "$SMOKE_LOG"
 check "  ...still ran the ones after it" [ -e "$h/b-ran" ]
@@ -1502,7 +1511,7 @@ check "  ...listed the update" grep -qF "would update kubectl 1.0.0 → $k_pin" 
 check "  ...and only that one" [ "$(count 'would update ' "$SMOKE_LOG")" = 1 ]
 check "  ...downloaded nothing" not_grep '^curl ' "$SMOKE_LOG"
 check "  ...and left the record as it was" [ "$(cat "$rec")" = "$(printf 'kubectl 1.0.0\nhelm %s' "$helm_pin")" ]
-SETUP=$c/setup.sh check "Run installers: exited 0" run_yes "$h" software software/installers quit
+SETUP=$c/setup.sh check "Run installers: exited 0" run_yes "$h" software software/installers "$(names_of "$c"/installers/work/*.sh) | Run installers" quit
 line_of() { grep -nF -- "$1" "$SMOKE_LOG" | head -n 1 | cut -d: -f1; }
 listed_first() {
 	local u r
@@ -1516,7 +1525,7 @@ check "  ...installed the pinned kubectl" [ "$(/usr/local/bin/kubectl)" = smoke-
 check "  ...recorded its version" grep -qxF "kubectl $k_pin" "$rec"
 check "  ...kept helm's line" grep -qxF "helm $helm_pin" "$rec"
 check "  ...and recorded no terraform, which you installed" not_grep '^terraform ' "$rec"
-SETUP=$c/setup.sh check "Run installers again: exited 0" run_yes "$h" software software/installers quit
+SETUP=$c/setup.sh check "Run installers again: exited 0" run_yes "$h" software software/installers "$(names_of "$c"/installers/work/*.sh) | Run installers" quit
 check "  ...listed no update and downloaded nothing" not_grep '→\|^curl ' "$SMOKE_LOG"
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes no)
 SETUP=$c/setup.sh check "--uninstall: exited 0" run_menu "$h"

@@ -90,8 +90,8 @@ func TestMainMenuItems(t *testing.T) {
 		{[]string{"git", "git/configure"}, nil, "note:   would ask for your git user.name"},
 		{[]string{"git", "git/settings"}, []string{cancel}, "toggle: Git settings [advice.statushints,"},
 		{[]string{"git", "git/ssh"}, nil, "note:   would create the SSH key"},
-		{[]string{"software", "software/packages"}, nil, "note:   already installed ("},
-		{[]string{"software", "software/installers"}, nil, "note:   would run 1 installer scripts"},
+		{[]string{"software", "software/packages"}, []string{"git | software/packages"}, "note:   already installed ("},
+		{[]string{"software", "software/installers"}, []string{"docker | software/installers"}, "note:   would run 1 installer scripts"},
 		{[]string{"software", "software/extras"}, []string{cancel}, "toggle: Extras []"},
 		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
 		{[]string{"run"}, nil, "heading: Dry run: what Run everything would do for home:"},
@@ -551,11 +551,11 @@ func TestStatusMissing(t *testing.T) {
 		{"no git include", func(t *testing.T, s *Setup, f *fakes) { os.Remove(s.Home + "/.gitconfig") },
 			"does not include "},
 		{"a package not installed", func(t *testing.T, s *Setup, f *fakes) { f.set("dpkg-query", fakeCmd{Code: 1}) },
-			"missing  package git is not installed. Select Install packages"},
+			"missing  package git is not installed. Select Software, then Packages, then Install packages"},
 		{"no package manager", func(t *testing.T, s *Setup, f *fakes) { f.remove("apt-get") },
 			"missing  no supported package manager, so envsetup cannot check "},
 		{"a tool not on PATH", func(t *testing.T, s *Setup, f *fakes) { f.remove("docker") },
-			"missing  docker is not on PATH. Select Software, then Run installers"},
+			"missing  docker is not on PATH. Select Software, then Installers, then Run installers"},
 		{"a clone with changes that are not committed", func(t *testing.T, s *Setup, f *fakes) {
 			menuGit(t, "init", "-q", s.Clone)
 			writeTestFile(t, s.Clone+"/notes.txt", "x\n")
@@ -618,7 +618,7 @@ func TestStatusWork(t *testing.T) {
 		t.Fatalf("no pin for kubectl: %v", err)
 	}
 	missing, out := menuStatus(t, s)
-	if want := "missing  kubectl 0.0.1 differs from the pin " + pin + ". Select Software, then Run installers"; missing != 1 || !strings.Contains(out, want) {
+	if want := "missing  kubectl 0.0.1 differs from the pin " + pin + ". Select Software, then Installers, then Run installers"; missing != 1 || !strings.Contains(out, want) {
 		t.Errorf("Status = %d missing, want 1 with %q:\n%s", missing, want, out)
 	}
 	if !strings.Contains(out, "ok       profile: work (full)") {
@@ -748,7 +748,7 @@ func TestMenuPreviews(t *testing.T) {
 	if p := home["git/settings"]; len(s.Cfg.GitConfig) < 2 || !strings.HasPrefix(p, git) {
 		t.Errorf("git settings preview = %q, want %q", p, git)
 	}
-	pkgs := fmt.Sprintf("Installs %d packages ", len(s.Cfg.ResolvedPackages))
+	pkgs := fmt.Sprintf("Lists %d packages to turn on or off. On now: %d packages. Off now: none. ", len(s.Cfg.ResolvedPackages), len(s.Cfg.ResolvedPackages))
 	if p := home["software/packages"]; len(s.Cfg.ResolvedPackages) < 2 || !strings.Contains(p, pkgs) || strings.Contains(p, s.Cfg.ResolvedPackages[0]+",") {
 		t.Errorf("packages preview = %q, want %q and no list of names", p, pkgs)
 	}
@@ -775,7 +775,7 @@ func TestMenuPreviews(t *testing.T) {
 			}
 		}
 	}
-	if p := home["software/installers"]; !strings.Contains(p, "Runs 1 installer.") || strings.Contains(p, "docker") {
+	if p := home["software/installers"]; !strings.Contains(p, "Lists 1 installer to turn on or off") || !strings.Contains(p, "On now: 1 installer. Off now: none.") {
 		t.Errorf("installers preview = %q", p)
 	}
 	if p := home["shell/link"]; !strings.Contains(p, "~/.local/share/envsetup") {
@@ -787,7 +787,7 @@ func TestMenuPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Cfg = work
-	want := fmt.Sprintf("Runs %d installers.", len(work.ResolvedInstallers))
+	want := fmt.Sprintf("On now: %d installers.", len(work.ResolvedInstallers))
 	if p := all("work")["software/installers"]; len(work.ResolvedInstallers) < 2 || !strings.Contains(p, want) {
 		t.Errorf("work installers preview = %q, want %q", p, want)
 	}

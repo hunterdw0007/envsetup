@@ -88,22 +88,30 @@ The header then names your profile, your mode and the group that you are in.
 - Press / to filter the current list.
 - Press esc at the top level, or ctrl+c anywhere, to close the menu.
 
-**Extras** and **Git settings** open a list of items that you turn on or off.
+**Packages**, **Installers**, **Extras** and **Git settings** open a list of items that you turn on or off.
+**Packages** shows each package for your profile.
+The preview names the package manager and the package's name for it.
+**Installers** shows each installer with its pinned version.
+The preview also shows the version that envsetup installed, and whether an update is waiting.
 **Extras** shows each tool from `installers/extras/` with its pinned version.
 **Git settings** shows each git setting that **Configure git** writes.
 It marks a setting whose value overrides a different value in your `~/.gitconfig`.
 
 - Press space to turn the highlighted item on or off.
 - Press enter, h, the left arrow, esc or ctrl+c to save and go back.
-- Press r to save and run the list's action: **Run installers** or **Configure git**.
+- Press r to save and run the list's action: **Install packages**, **Run installers** or **Configure git**.
 - Press x to save and pick the action from a list.
 - Press / to filter the list. Press esc to close the filter.
 
 Every way out of the list saves, so no change is lost.
 
-The list saves `ENVSETUP_EXTRAS` or `ENVSETUP_GIT_SKIP` in `menu.sh`.
+The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS` or `ENVSETUP_GIT_SKIP` in `menu.sh`.
+Off on an installer, or on a package of your profile, adds it to `ENVSETUP_SKIP`.
+Off on a package that you added to `ENVSETUP_PACKAGES` removes it from that list.
+Off only stops future installs.
+envsetup removes nothing from the machine.
 If your `config.sh` sets the same setting, `config.sh` wins.
-The list then says so and saves nothing.
+The list then says so and saves no change to that setting.
 A dry run keeps your choices until you quit.
 
 | Item | Actions |
@@ -114,7 +122,7 @@ A dry run keeps your choices until you quit.
 | **Config** | **Paste config**, **Edit config**, **Config repo** |
 | **Shell** | **Link shell config**, **Set up zsh + oh-my-zsh**, **Move dotfiles to XDG dirs** |
 | **Git** | **Configure git**, **Git settings**, **Set up SSH key** |
-| **Software** | **Install packages**, **Run installers**, **Extras** |
+| **Software** | **Packages**, **Installers**, **Extras** |
 | **Check status** | |
 | **Uninstall** | |
 | **Quit** | |

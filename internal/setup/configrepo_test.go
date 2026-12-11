@@ -71,6 +71,7 @@ func TestConfigRepoSetUp(t *testing.T) {
 		"input: The URL of your config repo. envsetup clones it into " + s.Clone + ".",
 		"note:   would clone " + src + " into " + s.Clone,
 		"note:   would link " + s.State + "/config.sh to " + s.Clone + "/config.sh",
+		"note:   would move " + menu + " into the clone, or to " + menu + ".bak if the clone has its own menu.sh",
 		"note:   would link " + menu + " to " + s.Clone + "/menu.sh",
 	})
 	if c := f.calls(); len(c) > 0 {
@@ -126,6 +127,11 @@ func TestConfigRepoOwnMenu(t *testing.T) {
 	if err := os.Remove(menu + ".bak"); err != nil {
 		t.Fatal(err)
 	}
+	s.DryRun = true
+	if err := s.SyncConfigRepo(); err != nil || !cfgLogged(u, "note:   would move "+menu+" to "+menu+".bak, because the clone has its own menu.sh") {
+		t.Errorf("the dry run did not describe the move: %v\n%s", err, strings.Join(u.log, "\n"))
+	}
+	s.DryRun = false
 	u.answer("no")
 	if err := s.SyncConfigRepo(); err != nil {
 		t.Fatal(err)
@@ -355,6 +361,18 @@ func TestConfigRepoGone(t *testing.T) {
 	if err := os.RemoveAll(s.Clone); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("ENVSETUP_CONFIG_REPO", t.TempDir()+"/missing")
+	if err := s.SyncConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
+	if exists(s.MenuFile()) || !cfgLoggedPrefix(u, "warn: Couldn't clone ") {
+		t.Errorf("a failed clone left the link to the gone clone:\n%s", strings.Join(u.log, "\n"))
+	}
+	t.Setenv("ENVSETUP_CONFIG_REPO", "")
+	if err := os.Symlink(s.Clone+"/menu.sh", s.MenuFile()); err != nil {
+		t.Fatal(err)
+	}
+	u.log = nil
 
 	s.DryRun = true
 	before := snapshotHome(t)
@@ -382,7 +400,7 @@ func TestConfigRepoGone(t *testing.T) {
 }
 
 func TestConfigRepoMenuIsLink(t *testing.T) {
-	s, u, f, src := repoSetup(t)
+	s, u, _, src := repoSetup(t)
 	writeTestFile(t, s.Home+"/mine.sh", "x=1\n")
 	if err := os.MkdirAll(s.StateDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -390,10 +408,22 @@ func TestConfigRepoMenuIsLink(t *testing.T) {
 	if err := os.Symlink(s.Home+"/mine.sh", s.MenuFile()); err != nil {
 		t.Fatal(err)
 	}
-	repoClone(t, s, u, f, src)
+	u.answer(src, "yes")
+	if err := s.ConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
 	if readlink(s.MenuFile()) != s.Home+"/mine.sh" || exists(s.Clone+"/menu.sh") {
 		t.Errorf("envsetup moved a menu.sh that links to another file: %q", readlink(s.MenuFile()))
 	}
+	warn := "warn: " + s.MenuFile() + " is a link to another file, so envsetup keeps it as it is."
+	u.answer("no")
+	if err := s.SyncConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
+	if n := slices.Index(u.log, warn); n < 0 || slices.Contains(u.log[n+1:], warn) {
+		t.Errorf("want the warning once:\n%s", strings.Join(u.log, "\n"))
+	}
+	s.LoadConfig("home", "full")
 	if p := s.actionPreview("config/repo", "home"); !strings.Contains(p, "Your menu.sh is not in the clone, so the choices apply to this machine only.") {
 		t.Errorf("preview = %q", p)
 	}

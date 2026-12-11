@@ -17,6 +17,7 @@ func (s *Setup) SyncConfigRepo() error {
 
 func (s *Setup) syncConfigRepo(url string) error {
 	repo, link := s.Clone, s.State+"/config.sh"
+	cloned := false
 	switch {
 	case isDir(repo + "/.git"):
 		origin, _ := output(s.Cmd("git", "-C", repo, "remote", "get-url", "origin"), true)
@@ -44,21 +45,21 @@ func (s *Setup) syncConfigRepo(url string) error {
 		if s.DryRun {
 			s.Would("clone " + url + " into " + repo)
 			s.Would("link " + link + " to " + repo + "/config.sh")
-			s.Would("link " + s.State + "/menu.sh to " + repo + "/menu.sh")
-			return nil
+			return s.linkRepoMenu(true)
 		}
 		if s.Run("git", "clone", "-q", "--", url, repo) != nil {
 			s.Warn("Couldn't clone " + url + ". Check the URL, then try again. envsetup goes on without your repo.")
-			return nil
+			return s.unlinkGoneMenu()
 		}
 		s.Success("Cloned " + url + " into " + repo)
+		cloned = true
 	default:
 		return s.unlinkGoneMenu()
 	}
 	if err := s.linkRepoConfig(); err != nil {
 		return err
 	}
-	return s.linkRepoMenu()
+	return s.linkRepoMenu(cloned)
 }
 
 func (s *Setup) linkRepoConfig() error {

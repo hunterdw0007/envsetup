@@ -61,31 +61,41 @@ func (s *Setup) unlinkGoneMenu() error {
 	return nil
 }
 
-func (s *Setup) linkRepoMenu() error {
+func (s *Setup) linkRepoMenu(cloned bool) error {
 	link, target := s.State+"/menu.sh", s.Clone+"/menu.sh"
 	switch {
 	case readlink(link) == target:
 		return nil
 	case isLink(link):
-		s.Warn(link + " is a link to another file, so envsetup keeps it as it is.")
-		return nil
-	case s.DryRun:
-		s.Would("link " + link + " to " + target)
+		if cloned {
+			s.Warn(link + " is a link to another file, so envsetup keeps it as it is.")
+		}
 		return nil
 	case !exists(link):
+	case !isDir(s.Clone):
+		s.Would("move " + link + " into the clone, or to " + link + ".bak if the clone has its own menu.sh")
 	case !exists(target):
-		if err := os.Rename(link, target); err != nil {
+		if s.DryRun {
+			s.Would("move " + link + " to " + target)
+		} else if err := os.Rename(link, target); err != nil {
 			return err
+		} else {
+			s.Success("Moved your menu choices to " + target)
 		}
-		s.Success("Moved your menu choices to " + target)
 	case exists(link + ".bak"):
 		s.Warn(link + ".bak already exists, so envsetup keeps " + link + " as it is.")
 		return nil
+	case s.DryRun:
+		s.Would("move " + link + " to " + link + ".bak, because the clone has its own menu.sh")
 	default:
 		if err := os.Rename(link, link+".bak"); err != nil {
 			return err
 		}
 		s.Warn("Your config repo has its own menu.sh, so envsetup uses its choices.", "Your old choices are in "+link+".bak.")
+	}
+	if s.DryRun {
+		s.Would("link " + link + " to " + target)
+		return nil
 	}
 	if err := os.Symlink(target, link); err != nil {
 		return err

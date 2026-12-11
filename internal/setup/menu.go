@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/hunterdw0007/envsetup/internal/ui"
@@ -33,8 +34,8 @@ var menuTree = []menuNode{
 		{id: "git/ssh", name: "Set up SSH key"},
 	}},
 	{id: "software", name: "Software", children: []menuNode{
-		{id: "software/packages", name: "Install packages"},
-		{id: "software/installers", name: "Run installers"},
+		{id: "software/packages", name: "Packages"},
+		{id: "software/installers", name: "Installers"},
 		{id: "software/extras", name: "Extras"},
 	}},
 	{id: "status", name: "Check status"},
@@ -113,9 +114,9 @@ func (s *Setup) MainMenu() {
 		case "git/ssh":
 			s.RunStep(s.confirmed(s.SetUpSSHKey))
 		case "software/packages":
-			s.RunStep(s.confirmed(s.InstallPackages))
+			s.RunStep(s.TogglePackages)
 		case "software/installers":
-			s.RunStep(s.confirmed(s.RunInstallers))
+			s.RunStep(s.ToggleInstallers)
 		case "software/extras":
 			s.RunStep(s.ToggleExtras)
 		case "preview":
@@ -211,19 +212,25 @@ func (s *Setup) actionPreview(id, profile string) string {
 			"It asks before it adds the key to GitHub with gh (network), and before it signs your commits. " +
 			"Uninstall removes the signing settings and asks before it deletes the key."
 	case "software":
-		return needsProfile + fmt.Sprintf("Opens Install packages (%d), Run installers (%d) and Extras. ", pkgs, scripts) + s.sudoNote()
+		return needsProfile + fmt.Sprintf("Opens Packages (%d on), Installers (%d on) and Extras. ", pkgs, scripts) + s.sudoNote()
 	case "software/packages":
 		if s.Lite() {
 			return "Work lite installs no packages, so it needs no sudo."
 		}
-		return needsProfile + "Installs " + plural(pkgs, "package") + " with the package manager (sudo, network). " +
-			"It skips installed packages. On RHEL and similar systems, it may ask to turn on EPEL. Uninstall keeps the packages."
+		return needsProfile + "Lists " + plural(len(s.Cfg.AllPackages), "package") + " to turn on or off. On now: " + plural(pkgs, "package") + ". " +
+			"Off now: " + orNone(offNames(s.Cfg.AllPackages, s.Cfg.ResolvedPackages)) + ". It saves your choices as ENVSETUP_SKIP and ENVSETUP_PACKAGES in menu.sh. " +
+			"Install packages installs each package that is on with the package manager (sudo, network). " +
+			"It skips installed packages. On RHEL and similar systems, it may ask to turn on EPEL. Off and Uninstall keep the packages."
 	case "software/installers":
 		if s.Lite() {
 			return "Work lite runs no installers, so it needs no sudo."
 		}
-		return needsProfile + "Runs " + plural(scripts, "installer") + ". Each one downloads a pinned tool and checks it (sudo, network). " +
-			"It skips installed tools. It lists the installers and asks first. Uninstall keeps the tools."
+		names := installerNames(s.Cfg.AllInstallers)
+		return needsProfile + "Lists " + plural(len(slices.Compact(slices.Sorted(slices.Values(names)))), "installer") + " to turn on or off, with each pinned and installed version. " +
+			"On now: " + plural(scripts, "installer") + ". Off now: " + orNone(offNames(names, installerNames(s.Cfg.ResolvedInstallers))) + ". " +
+			"It saves your choices as ENVSETUP_SKIP in menu.sh. Run installers runs each installer that is on. " +
+			"Each one downloads a pinned tool and checks it (sudo, network). It skips installed tools. It lists the installers and asks first. " +
+			"Off and Uninstall keep the tools."
 	case "software/extras":
 		return needsProfile + "Turns each of the " + plural(len(s.extraNames()), "extra") + " in installers/extras on or off. On now: " + orNone(s.Cfg.Extras) + ". " +
 			"It saves them as ENVSETUP_EXTRAS in menu.sh. Run installers installs the extras that are on (sudo, network)."
@@ -235,6 +242,16 @@ func (s *Setup) actionPreview(id, profile string) string {
 			"It asks before it sets your login shell back to bash. It keeps packages and tools."
 	}
 	return "Closes the menu. It changes nothing."
+}
+
+func offNames(all, on []string) []string {
+	var off []string
+	for _, v := range all {
+		if !slices.Contains(on, v) && !slices.Contains(off, v) {
+			off = append(off, v)
+		}
+	}
+	return off
 }
 
 func orNone(names []string) string {
@@ -260,19 +277,19 @@ func (s *Setup) sudoNote() string {
 
 func (s *Setup) RunEverything() {
 	type step struct {
-		id   string
+		name string
 		run  func() error
 		skip bool
 	}
 	steps := []step{
-		{"shell/link", s.LinkShellConfig, false},
-		{"git/configure", s.ConfigureGit, false},
-		{"software/packages", s.InstallPackages, s.Lite()},
-		{"software/installers", s.RunInstallers, s.Lite()},
-		{"git/ssh", s.SetUpSSHKey, false},
+		{"Link shell config", s.LinkShellConfig, false},
+		{"Configure git", s.ConfigureGit, false},
+		{"Install packages", s.InstallPackages, s.Lite()},
+		{"Run installers", s.RunInstallers, s.Lite()},
+		{"Set up SSH key", s.SetUpSSHKey, false},
 	}
 	if s.Cfg.XDGNinja == "1" {
-		steps = append(steps, step{"shell/xdg", s.XDGTidy, false})
+		steps = append(steps, step{"Move dotfiles to XDG dirs", s.XDGTidy, false})
 	}
 	s.nextSteps = nil
 	type row struct {
@@ -285,7 +302,7 @@ func (s *Setup) RunEverything() {
 		var err error
 		var reason string
 		if s.planning {
-			s.UI.Print(ui.Heading, menuName(st.id)+":")
+			s.UI.Print(ui.Heading, st.name+":")
 		}
 		s.RunStep(func() error {
 			s.firstFail = ""
@@ -293,21 +310,20 @@ func (s *Setup) RunEverything() {
 			reason = s.firstFail
 			return err
 		})
-		name := menuName(st.id)
 		switch {
 		case err != nil:
 			if reason == "" {
 				reason = "The error is above."
 			}
-			rows = append(rows, row{ui.Fail, name + ": failed. " + reason})
+			rows = append(rows, row{ui.Fail, st.name + ": failed. " + reason})
 			failed = true
 		case st.skip:
-			rows = append(rows, row{ui.Warn, name + ": skipped"})
+			rows = append(rows, row{ui.Warn, st.name + ": skipped"})
 		case s.DryRun:
-			rows = append(rows, row{ui.Note, name + ": would run"})
+			rows = append(rows, row{ui.Note, st.name + ": would run"})
 		default:
-			rows = append(rows, row{ui.Success, name + ": finished"})
-			if st.id == "shell/link" {
+			rows = append(rows, row{ui.Success, st.name + ": finished"})
+			if st.name == "Link shell config" {
 				s.nextSteps = append(s.nextSteps, "Open a new shell. It loads the new shell config.")
 			}
 		}
@@ -328,17 +344,6 @@ func (s *Setup) RunEverything() {
 			s.UI.Print(ui.Plain, "  - "+n)
 		}
 	}
-}
-
-func menuName(id string) string {
-	for _, n := range menuTree {
-		for _, c := range append([]menuNode{n}, n.children...) {
-			if c.id == id {
-				return c.name
-			}
-		}
-	}
-	return id
 }
 
 func (s *Setup) PickProfile() error {

@@ -25,6 +25,9 @@ type Config struct {
 
 	ResolvedPackages   []string
 	ResolvedInstallers []string
+	AllPackages        []string
+	AllInstallers      []string
+	ProfilePackages    []string
 	InstallersErr      string
 	Warning            string
 
@@ -45,9 +48,12 @@ readarray -d '' _ENV_AFTER < <(env -0)
 readarray -t RESOLVED_PACKAGES < <(envsetup::resolved_packages)
 readarray -t RESOLVED_INSTALLERS < <(envsetup::resolved_installers 2>/dev/null)
 INSTALLERS_ERR=$(envsetup::resolved_installers 2>&1 >/dev/null)
+readarray -t ALL_PACKAGES < <(ENVSETUP_SKIP=() && envsetup::resolved_packages)
+readarray -t ALL_INSTALLERS < <(ENVSETUP_SKIP=() && envsetup::resolved_installers 2>/dev/null)
+readarray -t PROFILE_PACKAGES < <(envsetup::profile_packages)
 for _envsetup_name in ENVSETUP_PACKAGES ENVSETUP_GIT_CONFIG ENVSETUP_GIT_SKIP ENVSETUP_INSTALLER_DIRS ENVSETUP_EXTRAS ENVSETUP_SKIP \
 	ENVSETUP_SHELL ENVSETUP_XDG_NINJA ENVSETUP_RENAMED ENVSETUP_CONFIG_WARNED RESOLVED_PACKAGES RESOLVED_INSTALLERS \
-	INSTALLERS_ERR ENVSETUP_REPO_URL _ENV_BEFORE _ENV_AFTER; do
+	INSTALLERS_ERR ENVSETUP_REPO_URL ALL_PACKAGES ALL_INSTALLERS PROFILE_PACKAGES _ENV_BEFORE _ENV_AFTER; do
 	_envsetup_dump "$_envsetup_name"
 done
 `
@@ -89,7 +95,9 @@ func (s *Setup) Load(profile, mode, file string, quiet bool) (*Config, error) {
 		Shell: first("ENVSETUP_SHELL"), XDGNinja: first("ENVSETUP_XDG_NINJA"), Renamed: vals["ENVSETUP_RENAMED"],
 		RepoURL:          first("ENVSETUP_REPO_URL"),
 		ResolvedPackages: nonEmpty(vals["RESOLVED_PACKAGES"]), ResolvedInstallers: nonEmpty(vals["RESOLVED_INSTALLERS"]),
-		InstallersErr: first("INSTALLERS_ERR"), Warning: first("ENVSETUP_CONFIG_WARNED"),
+		AllPackages: nonEmpty(vals["ALL_PACKAGES"]), AllInstallers: nonEmpty(vals["ALL_INSTALLERS"]),
+		ProfilePackages: nonEmpty(vals["PROFILE_PACKAGES"]),
+		InstallersErr:   first("INSTALLERS_ERR"), Warning: first("ENVSETUP_CONFIG_WARNED"),
 		env: envDiff(vals["_ENV_BEFORE"], vals["_ENV_AFTER"]),
 	}, nil
 }

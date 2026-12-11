@@ -97,7 +97,7 @@ func (s *Setup) statusPackages(l *statusLines) {
 	} else {
 		for _, pkg := range pkgs {
 			if name := s.PkgName(manager, pkg); name != "" && !s.pkgInstalled(manager, name) {
-				l.line("missing", "package "+pkg+" is not installed. Select Install packages")
+				l.line("missing", "package "+pkg+" is not installed. Select Software, then Packages, then Install packages")
 			}
 		}
 	}
@@ -121,9 +121,9 @@ func (s *Setup) statusInstallers(l *statusLines) {
 			pin = ""
 		}
 		if !HasCmd(cmd) {
-			l.line("missing", cmd+" is not on PATH. Select Software, then Run installers")
+			l.line("missing", cmd+" is not on PATH. Select Software, then Installers, then Run installers")
 		} else if record != "" && pin != "" && record != pin {
-			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Software, then Run installers")
+			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Software, then Installers, then Run installers")
 		}
 	}
 	if before == l.missing {

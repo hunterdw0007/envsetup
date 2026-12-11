@@ -21,8 +21,8 @@ func TestConfirmNoChangesNothing(t *testing.T) {
 		{[]string{"shell", "shell/xdg"}, []string{"no"}},
 		{[]string{"git", "git/configure"}, []string{"no"}},
 		{[]string{"git", "git/ssh"}, []string{"no"}},
-		{[]string{"software", "software/packages"}, []string{"no"}},
-		{[]string{"software", "software/installers"}, []string{"no"}},
+		{[]string{"software", "software/packages"}, []string{"<packages> | software/packages", "no"}},
+		{[]string{"software", "software/installers"}, []string{"<installers> | software/installers", "no"}},
 		{[]string{"run"}, []string{"no"}},
 		{[]string{"uninstall"}, []string{"no"}},
 	} {
@@ -36,7 +36,11 @@ func TestConfirmNoChangesNothing(t *testing.T) {
 			writeTestFile(t, s.Home+"/.bashrc", "# mine\n"+RCBegin+"\n"+RCEnd+"\n")
 			before := snapshotHome(t)
 			u.answer(tc.path...)
-			u.answer(tc.answers...)
+			on := strings.NewReplacer("<packages>", strings.Join(s.Cfg.ResolvedPackages, ","),
+				"<installers>", strings.Join(installerNames(s.Cfg.ResolvedInstallers), ","))
+			for _, a := range tc.answers {
+				u.answer(on.Replace(a))
+			}
 			u.answer("quit")
 			menuCapture(t, &os.Stdout, s.MainMenu)
 			if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
@@ -145,7 +149,7 @@ func TestConfirmDryRunAsksNothing(t *testing.T) {
 func TestConfirmPackagesInstalled(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	menuSave(t, s, "profile", "home")
-	u.answer("software", "software/packages", "quit")
+	u.answer("software", "software/packages", strings.Join(s.Cfg.ResolvedPackages, ",")+" | software/packages", "quit")
 	menuCapture(t, &os.Stdout, s.MainMenu)
 	if menuLogged(u, "screen") || !menuLogged(u, "note:   already installed (") || !slices.Contains(u.log, "note: Nothing to change.") {
 		t.Errorf("all packages installed: want no screen, the installed list and nothing to change:\n%s", strings.Join(u.log, "\n"))

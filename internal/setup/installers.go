@@ -29,7 +29,7 @@ func (s *Setup) RunInstallers() error {
 		if err != nil {
 			continue
 		}
-		if had != "" && had != pin {
+		if updateWaiting(had, pin) {
 			updates = append(updates, name+" "+had+" → "+pin)
 		}
 	}

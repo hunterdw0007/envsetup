@@ -1247,6 +1247,7 @@ check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_yes "$h" profile home software software/packages "smoke-from-repo | Install packages" quit
 check "  ...cloned the repo" same_commit "$cfg" "$st/repo"
 check "  ...linked config.sh to it" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
+check "  ...linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
 check "  ...and used its settings on the first run" same_list smoke-from-repo "$(installed)"
 but_git() {
 	(
@@ -1295,6 +1296,7 @@ SETUP_ARGS=() CONFIRMS=()
 check "  ...asked about the repo" grep -qF "gum confirm Keep $st/repo?" "$SMOKE_LOG"
 check "  ...kept it, as answered" same_commit "$cfg" "$st/repo"
 check "  ...and removed the link, as answered" not [ -L "$st/config.sh" ]
+check "  ...and the menu.sh link" not [ -L "$st/menu.sh" ]
 ((failures)) && show "$h/setup.out"
 
 echo "== ENVSETUP_CONFIG_REPO with a config.sh of your own (#94)"
@@ -1351,6 +1353,40 @@ h=$(new_home)
 ENVSETUP_CONFIG_REPO=$W/no-such-repo check "a repo that can't be cloned: exited 0" run_menu "$h" quit
 check "  ...warned" grep -qF "Couldn't clone $W/no-such-repo" "$SMOKE_LOG"
 check "  ...and still reached the menu" grep -q '^gum choose Select profile' "$SMOKE_LOG"
+((failures)) && show "$h/setup.out"
+
+echo "== Config repo: set up the repo from the menu and turn a file off (#245)"
+mr=$W/menu-repo
+git init -q -b main "$mr"
+mkdir -p "$mr/shell.d"
+echo 'mine+=A' >"$mr/shell.d/a.sh"
+echo 'mine+=B' >"$mr/shell.d/b.sh"
+git -C "$mr" add -A
+git -C "$mr" -c user.name=smoke -c user.email=smoke@example.com commit -q -m files
+h=$(new_home)
+st=$h/.config/envsetup
+CONFIRMS=(yes yes)
+SMOKE_INPUT=$mr check "Config repo with a local path: exited 0" run_menu "$h" profile home shell shell/link config config/repo quit
+CONFIRMS=()
+check "  ...listed the clone on the screen first" grep -qF "would clone $mr into $st/repo" "$SMOKE_LOG"
+check "  ...cloned the repo" same_commit "$mr" "$st/repo"
+check "  ...and linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
+check "bash loads both files in the repo's shell.d" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = AB ]
+CONFIRMS=(no yes)
+GIT_AUTHOR_NAME=smoke GIT_AUTHOR_EMAIL=smoke@example.com GIT_COMMITTER_NAME=smoke GIT_COMMITTER_EMAIL=smoke@example.com \
+	check "turn shell.d/b.sh off and commit: exited 0" run_menu "$h" config config/repo shell.d/a.sh quit
+CONFIRMS=()
+check "  ...listed each file in the repo" grep -qF "gum choose --no-limit --header Config repo --selected shell.d/a.sh,shell.d/b.sh shell.d/a.sh shell.d/b.sh" "$SMOKE_LOG"
+check "  ...saved it in the repo's menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/repo/menu.sh"
+check "  ...asked on one screen before the commit" grep -qF "gum confirm --default=false Commit menu.sh in your config repo?" "$SMOKE_LOG"
+check "  ...committed menu.sh" [ -z "$(git -C "$st/repo" status --porcelain)" ]
+check "a real bash no longer loads shell.d/b.sh" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = A ]
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes no yes)
+check "--uninstall, delete the clone but keep menu.sh: exited 0" run_menu "$h"
+SETUP_ARGS=() CONFIRMS=()
+check "  ...deleted the clone" [ ! -e "$st/repo" ]
+check "  ...left no link" not [ -L "$st/menu.sh" ]
+check "  ...and kept the choices in a plain menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/menu.sh"
 ((failures)) && show "$h/setup.out"
 
 echo "== a package that can't be installed doesn't stop the rest"

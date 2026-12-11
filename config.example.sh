@@ -118,6 +118,16 @@
 # "Git settings" in the menu saves this list for you.
 # ENVSETUP_GIT_SKIP=(alias.aa credential.helper)
 
+# --- Config repo --------------------------------------------------------------------
+# The default of ENVSETUP_CONFIG_REPO_SKIP is empty.
+# List any file in your config repo that envsetup must not load or run.
+# Name each file by its path in the repo: config.sh, shell.d/<file> or installers/<file>.
+# "Config repo" in the menu saves this list for you.
+# ENVSETUP_CONFIG_REPO_SKIP=(shell.d/work.sh installers/vpn.sh)
+# The default of ENVSETUP_CONFIG_REPO_PUSH is 0.
+# The value 1 pushes your config repo after each commit that envsetup makes there.
+# ENVSETUP_CONFIG_REPO_PUSH=1
+
 # --- Shell --------------------------------------------------------------------------
 # Everything else is normal shell config.
 # It loads after the defaults in the repo's shell/ folder, so it can add to them or replace them.

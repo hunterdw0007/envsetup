@@ -24,6 +24,7 @@ The menu uses [BubbleTea](https://github.com/charmbracelet/bubbletea).
 - You choose each action from a menu. Nothing changes until you select an action.
 - The `work` and `home` profiles fit different machines. The `lite` mode needs no sudo.
 - A dry run (`--dry-run` or **Preview everything**) shows each change and makes none.
+- Each action that changes the machine lists its changes first. It makes them only after you select Yes.
 - **Uninstall** removes what envsetup added, except packages and tools.
 - Installers pin the version of each release that they download. They check each file before they use it. You can also pin a release.
 - Your own changes live in `~/.config/envsetup`. Updates never change them.
@@ -164,6 +165,22 @@ Work lite skips **Install packages** and **Run installers**.
   `--status` exits 1 if any line is "missing".
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).
+
+### The screen of changes
+
+An action that changes the machine first shows a screen with its changes.
+Select Yes to make the changes.
+The default answer is No, and No changes nothing.
+The screen lists each later question as "would ask: …".
+The action asks those questions after you select Yes.
+If the action has nothing to change, it says so and asks nothing.
+
+**Configure git** marks each git setting on the screen:
+
+- `+` adds a setting that your `~/.gitconfig` does not have.
+- `=` sets the same value that your `~/.gitconfig` has.
+- `~` changes a value in your `~/.gitconfig`. The screen shows the old and the new value.
+- `+ … (adds to …)` adds a second value to a key that can have several, such as `credential.helper`.
 
 </details>
 
@@ -306,6 +323,10 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 `envsetup uninstall` in a new shell does the same.
 **Uninstall** in the menu and `./setup.sh --uninstall` in a clone also do the same.
 Uninstall removes everything that envsetup added.
+It first shows the [screen of changes](#the-screen-of-changes) with the question "Remove envsetup from this machine?".
+The default answer is No.
+No prints "Nothing changed.".
+With `--dry-run`, uninstall shows the list without that question.
 It asks before it removes anything that may be yours, such as `config.sh` or your SSH key.
 It keeps packages and tools.
 [docs/uninstall.md](docs/uninstall.md) lists each part.

@@ -145,7 +145,7 @@ func TestGitSettingsDryRun(t *testing.T) {
 	}
 	for _, want := range []string{
 		"note:   would save ENVSETUP_GIT_SKIP in " + s.State + "/menu.sh",
-		"note:   would write " + strconv.Itoa(len(s.Cfg.GitConfig)-1) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig",
+		"note:   would write " + strconv.Itoa(len(s.Cfg.GitConfig)-1) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig:",
 	} {
 		if !slices.Contains(u.log, want) {
 			t.Errorf("no %q in:\n%s", want, strings.Join(u.log, "\n"))
@@ -159,9 +159,12 @@ func TestGitSettingsDryRun(t *testing.T) {
 func TestGitSettingsRuns(t *testing.T) {
 	s, u, _ := uninstallTest(t)
 	writeTestFile(t, s.Home+"/.gitconfig", "[user]\n\tname = Me\n\temail = me@example.com\n")
-	u.answer(allGitKeysBut(s, "alias.aa") + " | git/configure")
+	u.answer(allGitKeysBut(s, "alias.aa")+" | git/configure", "yes")
 	if err := s.ToggleGitSettings(); err != nil {
 		t.Fatal(err)
+	}
+	if !menuLogged(u, screenHeader) {
+		t.Errorf("Configure git from the toggle list showed no screen of changes:\n%s", strings.Join(u.log, "\n"))
 	}
 	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_GIT_SKIP=(alias.aa)\n"; got != want {
 		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)
@@ -349,7 +352,7 @@ func TestPackagesDryRun(t *testing.T) {
 	if !slices.Contains(u.log, "note:   would save ENVSETUP_SKIP in "+s.State+"/menu.sh") || !slices.Equal(s.Cfg.Skip, []string{"tig"}) {
 		t.Errorf("Skip = %q:\n%s", s.Cfg.Skip, strings.Join(u.log, "\n"))
 	}
-	if last := u.log[len(u.log)-1]; !strings.HasPrefix(last, "note:   would install ") || strings.Contains(last, "tig") {
+	if last := u.log[len(u.log)-1]; !strings.HasPrefix(last, "note:   already installed (24): ") || slices.Contains(strings.Fields(last), "tig") {
 		t.Errorf("Install packages did not run without tig: %q", last)
 	}
 }
@@ -484,7 +487,7 @@ func TestInstallersToggle(t *testing.T) {
 	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_SKIP=(tig)\n")
 	s.LoadConfig("work", "full")
 	names := installerNames(s.Cfg.ResolvedInstallers)
-	u.answer(allBut(names, "helm") + " | software/installers")
+	u.answer(allBut(names, "helm")+" | software/installers", "yes")
 	if err := s.ToggleInstallers(); err != nil {
 		t.Fatal(err)
 	}

@@ -122,6 +122,16 @@ func (s script) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	return false, false
 }
 
+func (s script) ConfirmList(header string, lines []Line, prompt string) (bool, bool) {
+	text := []string{header}
+	for _, l := range lines {
+		text = append(text, strings.Split(l.Text, "\n")...)
+	}
+	s.log([]string{"pager"}, text)
+	fmt.Println(strings.Join(text, "\n"))
+	return s.Confirm(prompt, true)
+}
+
 func (s script) Input(placeholder, header string) (string, bool) {
 	args := []string{"input", "--placeholder", placeholder}
 	if header != "" {

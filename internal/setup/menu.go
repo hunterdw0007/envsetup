@@ -95,24 +95,24 @@ func (s *Setup) MainMenu() {
 			if s.DryRun {
 				s.Note("Dry run: Paste config checks only the syntax of the text. It saves the text nowhere.")
 			}
-			s.RunStep(s.PasteConfig)
+			s.RunStep(s.confirmed(s.PasteConfig))
 		case "config/edit":
 			if s.DryRun {
 				s.Note("Dry run: you are editing a copy of your config. Your changes last until you quit.")
 			}
 			s.RunStep(s.EditConfig)
 		case "shell/link":
-			s.RunStep(s.LinkShellConfig)
+			s.RunStep(s.confirmed(s.LinkShellConfig))
 		case "shell/zsh":
-			s.RunStep(s.SetUpZsh)
+			s.RunStep(s.confirmed(s.SetUpZsh))
 		case "shell/xdg":
-			s.RunStep(s.XDGTidy)
+			s.RunStep(s.confirmed(s.XDGTidy))
 		case "git/configure":
-			s.RunStep(s.ConfigureGit)
+			s.RunStep(s.confirmed(s.ConfigureGit))
 		case "git/settings":
 			s.RunStep(s.ToggleGitSettings)
 		case "git/ssh":
-			s.RunStep(s.SetUpSSHKey)
+			s.RunStep(s.confirmed(s.SetUpSSHKey))
 		case "software/packages":
 			s.RunStep(s.TogglePackages)
 		case "software/installers":
@@ -129,7 +129,7 @@ func (s *Setup) MainMenu() {
 			if s.DryRun {
 				s.UI.Print(ui.Heading, "Dry run: what Run everything would do for "+label+":")
 			}
-			s.RunEverything()
+			s.RunStep(s.confirmed(func() error { s.RunEverything(); return nil }))
 		case "status":
 			s.RunStep(func() error { _, err := s.Status(); return err })
 		case "uninstall":
@@ -229,7 +229,7 @@ func (s *Setup) actionPreview(id, profile string) string {
 		return needsProfile + "Lists " + plural(len(slices.Compact(slices.Sorted(slices.Values(names)))), "installer") + " to turn on or off, with each pinned and installed version. " +
 			"On now: " + plural(scripts, "installer") + ". Off now: " + orNone(offNames(names, installerNames(s.Cfg.ResolvedInstallers))) + ". " +
 			"It saves your choices as ENVSETUP_SKIP in menu.sh. Run installers runs each installer that is on. " +
-			"Each one downloads a pinned tool and checks it (sudo, network). It skips installed tools. It asks nothing first. " +
+			"Each one downloads a pinned tool and checks it (sudo, network). It skips installed tools. It lists the installers and asks first. " +
 			"Off and Uninstall keep the tools."
 	case "software/extras":
 		return needsProfile + "Turns each of the " + plural(len(s.extraNames()), "extra") + " in installers/extras on or off. On now: " + orNone(s.Cfg.Extras) + ". " +
@@ -301,6 +301,9 @@ func (s *Setup) RunEverything() {
 	for _, st := range steps {
 		var err error
 		var reason string
+		if s.planning {
+			s.UI.Print(ui.Heading, st.name+":")
+		}
 		s.RunStep(func() error {
 			s.firstFail = ""
 			err = st.run()
@@ -324,6 +327,9 @@ func (s *Setup) RunEverything() {
 				s.nextSteps = append(s.nextSteps, "Open a new shell. It loads the new shell config.")
 			}
 		}
+	}
+	if s.planning {
+		return
 	}
 	s.UI.Print(ui.Heading, "Summary of Run everything:")
 	for _, r := range rows {

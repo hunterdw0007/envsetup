@@ -90,13 +90,13 @@ func TestMainMenuItems(t *testing.T) {
 		{[]string{"git", "git/configure"}, nil, "note:   would ask for your git user.name"},
 		{[]string{"git", "git/settings"}, []string{cancel}, "toggle: Git settings [advice.statushints,"},
 		{[]string{"git", "git/ssh"}, nil, "note:   would create the SSH key"},
-		{[]string{"software", "software/packages"}, []string{"git | software/packages"}, "note:   would install "},
+		{[]string{"software", "software/packages"}, []string{"git | software/packages"}, "note:   already installed ("},
 		{[]string{"software", "software/installers"}, []string{"docker | software/installers"}, "note:   would run 1 installer scripts"},
 		{[]string{"software", "software/extras"}, []string{cancel}, "toggle: Extras []"},
 		{[]string{"preview"}, nil, "heading: What Run everything would do for home. Nothing changes:"},
 		{[]string{"run"}, nil, "heading: Dry run: what Run everything would do for home:"},
 		{[]string{"status"}, nil, ""},
-		{[]string{"uninstall"}, []string{"no"}, "confirm: Remove envsetup from this machine?"},
+		{[]string{"uninstall"}, nil, "plain: Left in place:"},
 	} {
 		t.Run(strings.Join(tc.path, ">"), func(t *testing.T) {
 			s, u, _ := menuSetup(t, "home", "full")
@@ -192,7 +192,7 @@ func TestMainMenuEnds(t *testing.T) {
 	u.answer(cancel)
 	s.MainMenu()
 
-	u.answer("uninstall", "yes")
+	u.answer("uninstall")
 	s.MainMenu()
 	if !menuLogged(u, "plain: Left in place:") {
 		t.Errorf("Uninstall did not run:\n%s", strings.Join(u.log, "\n"))
@@ -213,6 +213,7 @@ func TestMainMenuFailedStep(t *testing.T) {
 
 func TestPreviewEverythingWritesNothing(t *testing.T) {
 	s, u, f := menuSetup(t, "home", "full")
+	f.set("dpkg-query", fakeCmd{Code: 1})
 	menuSave(t, s, "profile", "home")
 	before := snapshotHome(t)
 	u.answer("preview", "quit")
@@ -229,7 +230,7 @@ func TestPreviewEverythingWritesNothing(t *testing.T) {
 		}
 	}
 	for _, c := range f.calls() {
-		if !strings.HasPrefix(c, "git config ") && !strings.HasPrefix(c, "git -C ") {
+		if !strings.HasPrefix(c, "git config ") && !strings.HasPrefix(c, "git -C ") && !strings.HasPrefix(c, "dpkg-query -W ") {
 			t.Errorf("the preview ran %q", c)
 		}
 	}

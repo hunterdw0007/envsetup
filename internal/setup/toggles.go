@@ -28,7 +28,7 @@ func (s *Setup) ToggleExtras() error {
 		return settings{"ENVSETUP_EXTRAS": slices.Concat(on, unlisted(s.Cfg.Extras, items))}
 	}
 	return s.toggleList("Extras", items, on, save,
-		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
+		ui.Option{Value: "software/installers", Label: "Run installers"}, s.confirmed(s.RunInstallers))
 }
 
 func itemValues(items []ui.Option, keep func(string) bool) []string {
@@ -48,19 +48,18 @@ func unlisted(saved []string, items []ui.Option) []string {
 }
 
 func (s *Setup) gitSettings() []ui.Option {
-	mine := map[string]string{}
-	out, _ := output(s.Cmd("git", "config", "--global", "--list"), true)
-	for _, kv := range strings.Split(out, "\n") {
-		key, value, _ := strings.Cut(kv, "=")
-		mine[strings.ToLower(key)] = value
-	}
+	mine := s.gitMine()
 	var items []ui.Option
 	for _, kv := range s.Cfg.GitConfig {
 		key, value, _ := strings.Cut(kv, "=")
 		o := ui.Option{Value: key, Desc: value, Preview: "Configure git sets " + key + " to " + value + " in " + s.tilde(s.GitFile) + "."}
-		if old, ok := mine[strings.ToLower(key)]; ok && old != value {
+		switch mark, old := gitCompare(mine, key, value); mark {
+		case gitOverrides:
 			o.Label = key + " (overrides ~/.gitconfig)"
 			o.Preview += " This value overrides " + old + " in your ~/.gitconfig."
+		case gitAdds:
+			o.Label = key + " (adds to ~/.gitconfig)"
+			o.Preview += " git keeps " + old + " from your ~/.gitconfig and adds this value."
 		}
 		if i := slices.IndexFunc(items, func(p ui.Option) bool { return p.Value == key }); i >= 0 {
 			items[i] = o
@@ -89,7 +88,7 @@ func (s *Setup) ToggleGitSettings() error {
 		return settings{"ENVSETUP_GIT_SKIP": slices.Concat(off, unlisted(s.Cfg.GitSkip, items))}
 	}
 	return s.toggleList("Git settings", items, on, save,
-		ui.Option{Value: "git/configure", Label: "Configure git"}, s.ConfigureGit)
+		ui.Option{Value: "git/configure", Label: "Configure git"}, s.confirmed(s.ConfigureGit))
 }
 
 type settings map[string][]string
@@ -179,7 +178,7 @@ func (s *Setup) TogglePackages() error {
 		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off), "ENVSETUP_PACKAGES": added}
 	}
 	return s.toggleList("Packages", items, s.Cfg.ResolvedPackages, save,
-		ui.Option{Value: "software/packages", Label: "Install packages"}, s.InstallPackages)
+		ui.Option{Value: "software/packages", Label: "Install packages"}, s.confirmed(s.InstallPackages))
 }
 
 func (s *Setup) liteNote() string {
@@ -229,7 +228,7 @@ func (s *Setup) ToggleInstallers() error {
 		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off)}
 	}
 	return s.toggleList("Installers", items, installerNames(s.Cfg.ResolvedInstallers), save,
-		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
+		ui.Option{Value: "software/installers", Label: "Run installers"}, s.confirmed(s.RunInstallers))
 }
 
 func (s *Setup) configSets(setting string) bool {

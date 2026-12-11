@@ -40,11 +40,17 @@ func (o Option) label() string {
 	return o.Value
 }
 
+type Line struct {
+	Kind Kind
+	Text string
+}
+
 type UI interface {
 	Print(k Kind, lines ...string)
 	Eprint(k Kind, lines ...string)
 	Choose(header string, options ...Option) (value string, ok bool)
 	Confirm(prompt string, defaultNo bool) (yes, cancelled bool)
+	ConfirmList(header string, lines []Line, prompt string) (yes, cancelled bool)
 	Input(placeholder, header string) (text string, ok bool)
 	Write(header string) (text string, ok bool)
 	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string)

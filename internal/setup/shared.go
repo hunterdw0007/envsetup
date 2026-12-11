@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -64,6 +65,16 @@ func (s *Setup) GitIncluded() bool {
 func (s *Setup) PkgManager() string {
 	out, _ := s.libOutput("envsetup::pkg_manager")
 	return out
+}
+
+func (s *Setup) PkgManagers() []string {
+	out, _ := s.libOutput("envsetup::pkg_managers")
+	return strings.Fields(out)
+}
+
+func pkgTag(pkg string) (manager, name string, ok bool) {
+	manager, name, ok = strings.Cut(pkg, ":")
+	return manager, name, ok && slices.Contains([]string{"apt", "dnf", "zypper", "pacman", "apk", "brew", "nix"}, manager)
 }
 
 func (s *Setup) PkgName(manager, pkg string) string {

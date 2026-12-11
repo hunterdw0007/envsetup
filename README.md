@@ -91,6 +91,12 @@ The header then names your profile, your mode and the group that you are in.
 **Packages**, **Installers**, **Extras** and **Git settings** open a list of items that you turn on or off.
 **Packages** shows each package for your profile.
 The preview names the package manager and the package's name for it.
+Its action **Search packages** asks for a word and searches every package manager on the machine.
+Each result shows its manager.
+envsetup saves a found package with its manager, such as `brew:ripgrep`.
+It installs that package only where the manager exists, and skips it elsewhere.
+Search changes nothing on the machine, so it also works in a dry run.
+brew, nix, dnf and zypper may use the network to search.
 **Installers** shows each installer with its pinned version.
 The preview also shows the version that envsetup installed, and whether an update is waiting.
 **Extras** shows each tool from `installers/extras/` with its pinned version.
@@ -99,7 +105,7 @@ It marks a setting whose value overrides a different value in your `~/.gitconfig
 
 - Press space to turn the highlighted item on or off.
 - Press enter, h, the left arrow, esc or ctrl+c to save and go back.
-- Press r to save and run the list's action: **Install packages**, **Run installers** or **Configure git**.
+- Press r to save and run the list's main action: **Install packages**, **Run installers** or **Configure git**.
 - Press x to save and pick the action from a list.
 - Press / to filter the list. Press esc to close the filter.
 
@@ -281,6 +287,7 @@ envsetup runs it after it loads the defaults.
 ```sh
 ENVSETUP_PACKAGES+=(neovim)                        # add to the default package list
 ENVSETUP_PACKAGES+=(fd-find zoxide btop git-delta) # any package, by its Debian name
+ENVSETUP_PACKAGES+=(brew:ripgrep)                  # only where brew exists
 ENVSETUP_EXTRAS=(lazygit k9s)                      # tools that distros do not package
 ENVSETUP_SKIP=(docker terraform)                   # remove a default package or installer
 ENVSETUP_SHELL=zsh                                 # also set up zsh + oh-my-zsh

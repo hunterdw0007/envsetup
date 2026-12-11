@@ -3,6 +3,7 @@ package setup
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hunterdw0007/envsetup/internal/ui"
@@ -18,27 +19,47 @@ func (s *Setup) InstallPackages() error {
 		s.Fail("No supported package manager found.")
 		return ErrFailed
 	}
-	var names []string
+	managers := s.PkgManagers()
+	pkgs, names := map[string][]string{}, map[string][]string{}
+	total := 0
 	for _, pkg := range s.Cfg.ResolvedPackages {
-		if name := s.PkgName(manager, pkg); name != "" {
-			names = append(names, name)
+		m, _, tagged := pkgTag(pkg)
+		if !tagged {
+			m = manager
+		} else if !slices.Contains(managers, m) {
+			s.Note("Skipping " + pkg + ": this machine has no " + m + ".")
+			continue
+		}
+		pkgs[m] = append(pkgs[m], pkg)
+		if name := s.PkgName(m, pkg); name != "" {
+			names[m] = append(names[m], name)
+			total++
 		}
 	}
-	if len(names) == 0 {
+	if total == 0 {
 		s.Warn("No packages listed for " + s.Cfg.Profile + ".")
 		return nil
 	}
-	if manager == "dnf" {
-		if err := s.enableEPEL(); err != nil {
-			return err
+	var first error
+	for _, m := range managers {
+		if len(names[m]) == 0 {
+			continue
+		}
+		if m == "dnf" {
+			if err := s.enableEPEL(); err != nil {
+				return err
+			}
+		}
+		if s.DryRun {
+			s.wouldInstall(m, names[m])
+			continue
+		}
+		s.UI.Print(ui.Step, "Installing with "+m+": "+strings.Join(names[m], " "))
+		if err := s.PkgInstall(m, pkgs[m]...); err != nil && first == nil {
+			first = err
 		}
 	}
-	if s.DryRun {
-		s.wouldInstall(manager, names)
-		return nil
-	}
-	s.UI.Print(ui.Step, "Installing with "+manager+": "+strings.Join(names, " "))
-	return s.PkgInstall(manager, s.Cfg.ResolvedPackages...)
+	return first
 }
 
 func (s *Setup) wouldInstall(manager string, names []string) {

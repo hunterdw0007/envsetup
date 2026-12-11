@@ -854,7 +854,8 @@ run_menu "$h" profile work full quit
 printf '[pull]\n\trebase = false\n' >"$h/.gitconfig"
 before=$(snapshot "$h")
 SMOKE_WRITE='ENVSETUP_SHELL=zsh' check "exited 0" run_menu "$h" config config/paste settings shell shell/link shell shell/zsh \
-	shell shell/xdg git git/configure git git/ssh software software/packages software software/installers run uninstall quit
+	shell shell/xdg git git/configure git git/ssh software software/packages "$(expected work | paste -sd,) | Install packages" \
+	software software/installers "$(names_of "$CLONE"/installers/work/*.sh) | Run installers" run uninstall quit
 check "showed a screen for each action and asked each time" [ "$(count 'gum confirm --default=false Make these changes?' "$SMOKE_LOG")" = 9 ]
 check "  ...and for Uninstall" grep -qF 'gum confirm --default=false Remove envsetup from this machine?' "$SMOKE_LOG"
 check "the Configure git screen lists an alias from git/gitconfig" grep -qF '+ alias.a = add' "$SMOKE_LOG"

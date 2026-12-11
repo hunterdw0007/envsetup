@@ -31,11 +31,13 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
   The short forms above work there too.
 - envsetup clones the repo into `~/.config/envsetup/repo` before the menu opens.
 - Then `config.sh` becomes a symlink to the `config.sh` in the repo.
-- `menu.sh` becomes a symlink to the `menu.sh` in the repo, too.
-  So every machine that uses the repo gets the same menu choices.
-  If the repo has no `menu.sh`, envsetup moves your `menu.sh` into the repo.
-  If the repo has its own `menu.sh`, the repo's choices win.
+- `menu.sh` becomes a symlink to the `menu.sh` in the clone, too.
+  So every machine that uses the config repo gets the same menu choices.
+  If the clone has no `menu.sh`, envsetup moves your `menu.sh` into the clone.
+  If the clone has its own `menu.sh`, its choices win.
   envsetup then moves your `menu.sh` to `menu.sh.bak`.
+- If you delete the clone, the next run deletes the `menu.sh` symlink.
+  The menu then saves its choices on this machine only.
 - You may already have a `config.sh`.
   Then envsetup asks "Keep …?" first.
   The default answer keeps your file.
@@ -61,12 +63,13 @@ envsetup does not load or run a file that is off.
 
 - The list saves the files that are off in `ENVSETUP_CONFIG_REPO_SKIP`, in `menu.sh`.
   A file that a pull brings is not in that list, so it starts on.
-- `menu.sh` lives in the repo.
-  So a file that is off is off on every machine that uses the repo.
+- `menu.sh` lives in the clone.
+  So a file that is off is off on every machine that uses the config repo.
 - The item **Push after each commit** sets `ENVSETUP_CONFIG_REPO_PUSH`.
   It is off by default.
-- A change to the repo's `menu.sh` leads to one question when you leave the list: commit it?
-  Every list that saves to `menu.sh` asks this, such as **Extras**.
+- After an action changes the clone's `menu.sh`, envsetup asks one question: commit it?
+  Every action that changes `menu.sh` asks this, such as **Extras**.
+  The commit holds only `menu.sh`.
   The default answer is No.
 - With `ENVSETUP_CONFIG_REPO_PUSH=1`, envsetup pushes after the commit.
   A failed push keeps the commit and shows a warning.

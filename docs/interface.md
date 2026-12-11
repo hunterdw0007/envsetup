@@ -37,7 +37,7 @@ The name, the meaning and the default of each setting are part of the API.
 | `ENVSETUP_SHELL` | `bash` | The value `zsh` also sets up zsh + oh-my-zsh. |
 | `ENVSETUP_XDG_NINJA` | `0` | The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The repo that the `envsetup` command downloads from. |
-| `ENVSETUP_CONFIG_REPO_SKIP` | Empty. | The files in the config repo that envsetup does not load or run, by path in the repo, such as `shell.d/work.sh`. |
+| `ENVSETUP_CONFIG_REPO_SKIP` | Empty. | The config repo files that envsetup does not load or run, such as `shell.d/work.sh`. |
 | `ENVSETUP_CONFIG_REPO_PUSH` | `0` | The value `1` pushes the config repo after each commit that envsetup makes there. |
 
 ## The `install.sh` command

@@ -555,6 +555,10 @@ func TestStatusMissing(t *testing.T) {
 			"missing  no supported package manager, so envsetup cannot check "},
 		{"a tool not on PATH", func(t *testing.T, s *Setup, f *fakes) { f.remove("docker") },
 			"missing  docker is not on PATH. Select Software, then Run installers"},
+		{"a clone with changes that are not committed", func(t *testing.T, s *Setup, f *fakes) {
+			menuGit(t, "init", "-q", s.Clone)
+			writeTestFile(t, s.Clone+"/notes.txt", "x\n")
+		}, "missing  HOME/.config/envsetup/repo has changes that are not committed. Commit and push them\n"},
 		{"a failed command in config.sh", func(t *testing.T, s *Setup, f *fakes) {
 			os.WriteFile(s.UserConfig, []byte("false\n"), 0o644)
 		}, "missing  "},
@@ -575,6 +579,16 @@ func TestStatusMissing(t *testing.T) {
 				t.Errorf("Status = %d missing, want 1:\n%s", missing, out)
 			}
 		})
+	}
+}
+
+func TestStatusCleanClone(t *testing.T) {
+	s, _, f := menuSetup(t, "home", "full")
+	statusReady(t, s, f)
+	menuGit(t, "init", "-q", s.Clone)
+	missing, out := menuStatus(t, s)
+	if missing != 0 || strings.Contains(out, s.Clone) {
+		t.Errorf("a clean clone: %d missing:\n%s", missing, out)
 	}
 }
 

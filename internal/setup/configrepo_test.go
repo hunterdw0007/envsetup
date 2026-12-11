@@ -150,9 +150,13 @@ func TestConfigRepoToggles(t *testing.T) {
 	}
 
 	s.DryRun = true
-	real := s.StateDir
+	real, cfg := s.StateDir, s.UserConfig
 	s.StateDir = s.Tmp + "/state"
+	if err := os.Mkdir(s.StateDir, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	copyTree(real, s.StateDir)
+	s.UserConfig = s.StateDir + "/config.sh"
 	before := snapshotHome(t)
 	menuBefore, _ := os.ReadFile(s.MenuFile())
 	u.answer("shell.d/a.sh,installers/tool.sh,ENVSETUP_CONFIG_REPO_PUSH")
@@ -175,8 +179,14 @@ func TestConfigRepoToggles(t *testing.T) {
 			t.Errorf("no %q in:\n%s", want, strings.Join(u.log, "\n"))
 		}
 	}
-	s.DryRun, s.StateDir = false, real
+	if s.Cfg.Shell != "bash" {
+		t.Errorf("config.sh is off in the dry run, but envsetup loaded it: shell %q", s.Cfg.Shell)
+	}
+	s.DryRun, s.StateDir, s.UserConfig = false, real, cfg
 	s.LoadConfig("home", "full")
+	if s.Cfg.Shell != "zsh" {
+		t.Errorf("the dry run changed the real config: shell %q", s.Cfg.Shell)
+	}
 
 	u.answer("shell.d/a.sh,installers/tool.sh")
 	if err := s.ConfigRepo(); err != nil {
@@ -212,6 +222,7 @@ func TestConfigRepoToggles(t *testing.T) {
 
 	writeTestFile(t, src+"/shell.d/c.sh", "from_c=1\n")
 	writeTestFile(t, src+"/shell.d/a.sh", "from_a=2\n")
+	writeTestFile(t, src+"/notes ü.txt", "x\n")
 	cfgGit(t, "-C", src, "add", "-A")
 	cfgGit(t, "-C", src, "commit", "-qm", "more")
 	u.log = nil
@@ -219,7 +230,8 @@ func TestConfigRepoToggles(t *testing.T) {
 	if err := s.SyncConfigRepo(); err != nil {
 		t.Fatal(err)
 	}
-	if !cfgLogged(u, "plain: New files from the pull: shell.d/c.sh. They start on.") || !cfgLogged(u, "plain: Changed files from the pull: shell.d/a.sh.") {
+	if !cfgLogged(u, "plain: New files from the pull: notes ü.txt, shell.d/c.sh.") || !cfgLogged(u, "plain: These new files start on under Config repo: shell.d/c.sh.") ||
+		!cfgLogged(u, "plain: Changed files from the pull: shell.d/a.sh.") {
 		t.Errorf("the pull did not list its files:\n%s", strings.Join(u.log, "\n"))
 	}
 	s.LoadConfig("home", "full")
@@ -269,6 +281,7 @@ func TestOfferMenuCommit(t *testing.T) {
 			if tc.push {
 				picks += "," + repoPush
 			}
+			writeTestFile(t, s.Clone+"/shell.d/a.sh", "edited=1\n")
 			before, _ := os.ReadFile(s.MenuFile())
 			u.answer(picks, tc.answer)
 			if err := s.ConfigRepo(); err != nil {
@@ -276,6 +289,18 @@ func TestOfferMenuCommit(t *testing.T) {
 			}
 			if err := s.OfferMenuCommit(before); err != nil {
 				t.Fatal(err)
+			}
+			now, _ := os.ReadFile(s.MenuFile())
+			if err := s.OfferMenuCommit(now); err != nil {
+				t.Fatal(err)
+			}
+			if out, _ := exec.Command("git", "-C", s.Clone, "status", "--porcelain", "--", "shell.d/a.sh").Output(); string(out) != " M shell.d/a.sh\n" {
+				t.Errorf("the commit took shell.d/a.sh too: %q", out)
+			}
+			if tc.commits == 2 {
+				if out, _ := exec.Command("git", "-C", s.Clone, "show", "--name-only", "--format=", "HEAD").Output(); string(out) != "menu.sh\n" {
+					t.Errorf("the commit holds %q, want only menu.sh", out)
+				}
 			}
 			if !cfgLogged(u, "confirm: Commit the change to menu.sh in your config repo ("+s.Clone+")?") {
 				t.Errorf("no offer to commit:\n%s", strings.Join(u.log, "\n"))
@@ -294,5 +319,81 @@ func TestOfferMenuCommit(t *testing.T) {
 				t.Errorf("the remote did not get the commit")
 			}
 		})
+	}
+}
+
+func TestConfigRepoFailedClone(t *testing.T) {
+	s, u, f, _ := repoSetup(t)
+	f.set("git", fakeCmd{Code: 128})
+	u.answer("me")
+	if err := s.ConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
+	url := "https://github.com/me/envsetup-config"
+	if c := f.calls(); !slices.Equal(c, []string{"git clone -q -- " + url + " " + s.Clone}) {
+		t.Errorf("calls = %q, want one clone of the long URL", c)
+	}
+	if !cfgLoggedPrefix(u, "warn: Couldn't clone "+url+".") || exists(s.MenuFile()) || exists(s.UserConfig) {
+		t.Errorf("a failed clone:\n%s", strings.Join(u.log, "\n"))
+	}
+}
+
+func TestConfigRepoGone(t *testing.T) {
+	s, u, f, src := repoSetup(t)
+	repoClone(t, s, u, f, src)
+	if err := s.SaveMenu("ENVSETUP_EXTRAS", "uv"); err != nil {
+		t.Fatal(err)
+	}
+	u.answer("yes", "yes", "yes", "yes")
+	if err := s.Uninstall(); err != nil {
+		t.Fatalf("Uninstall: %v\n%s", err, strings.Join(u.log, "\n"))
+	}
+	if !isDir(s.Clone) || readlink(s.MenuFile()) != s.Clone+"/menu.sh" {
+		t.Fatalf("Keep: clone %v, menu.sh links to %q", isDir(s.Clone), readlink(s.MenuFile()))
+	}
+	if err := os.RemoveAll(s.Clone); err != nil {
+		t.Fatal(err)
+	}
+
+	s.DryRun = true
+	before := snapshotHome(t)
+	if err := s.SyncConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
+	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 || !cfgLoggedPrefix(u, "note:   would delete the link "+s.MenuFile()) {
+		t.Errorf("the dry run changed %q:\n%s", d, strings.Join(u.log, "\n"))
+	}
+	s.DryRun = false
+
+	if err := s.SyncConfigRepo(); err != nil {
+		t.Fatal(err)
+	}
+	if exists(s.MenuFile()) || !cfgLoggedPrefix(u, "warn: "+s.Clone+" is gone, so envsetup deleted the link ") {
+		t.Fatalf("the link to the gone clone stayed:\n%s", strings.Join(u.log, "\n"))
+	}
+	if err := s.SaveMenu("ENVSETUP_EXTRAS", "k9s"); err != nil || isLink(s.MenuFile()) {
+		t.Errorf("SaveMenu after the clone is gone: %v, link %v", err, isLink(s.MenuFile()))
+	}
+	u.log = nil
+	if err := s.SyncConfigRepo(); err != nil || len(u.log) > 0 {
+		t.Errorf("a second run: %v\n%s", err, strings.Join(u.log, "\n"))
+	}
+}
+
+func TestConfigRepoMenuIsLink(t *testing.T) {
+	s, u, f, src := repoSetup(t)
+	writeTestFile(t, s.Home+"/mine.sh", "x=1\n")
+	if err := os.MkdirAll(s.StateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(s.Home+"/mine.sh", s.MenuFile()); err != nil {
+		t.Fatal(err)
+	}
+	repoClone(t, s, u, f, src)
+	if readlink(s.MenuFile()) != s.Home+"/mine.sh" || exists(s.Clone+"/menu.sh") {
+		t.Errorf("envsetup moved a menu.sh that links to another file: %q", readlink(s.MenuFile()))
+	}
+	if p := s.actionPreview("config/repo", "home"); !strings.Contains(p, "Your menu.sh is not in the clone, so the choices apply to this machine only.") {
+		t.Errorf("preview = %q", p)
 	}
 }

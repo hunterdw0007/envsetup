@@ -26,18 +26,44 @@ func (s *Setup) ConfigRepo() error {
 func (s *Setup) configRepoPreview() string {
 	if !isDir(s.Clone + "/.git") {
 		return "Asks for the URL of your config repo and clones it into " + s.tilde(s.Clone) + " (network). " +
-			"It links config.sh and menu.sh to the clone, so every machine that uses the repo gets the same choices. " +
+			"It links config.sh and menu.sh to the clone, so every machine that uses the config repo gets the same choices. " +
 			"No sudo. Uninstall asks before it deletes the clone."
 	}
-	return "Turns each of the " + plural(len(s.configRepoItems())-1, "file") + " in " + s.tilde(s.Clone) + " on or off. " +
+	text := "Turns each of the " + plural(len(s.configRepoFiles()), "file") + " in " + s.tilde(s.Clone) + " on or off. " +
 		"Off now: " + orNone(s.Cfg.RepoSkip) + ". It saves them as ENVSETUP_CONFIG_REPO_SKIP in menu.sh. " +
 		"It offers to commit a change to menu.sh. No sudo."
+	if readlink(s.State+"/config.sh") != s.Clone+"/config.sh" {
+		text += " You use your own config.sh, so the config.sh item changes nothing."
+	}
+	if readlink(s.State+"/menu.sh") != s.Clone+"/menu.sh" {
+		text += " Your menu.sh is not in the clone, so the choices apply to this machine only."
+	}
+	return text
+}
+
+func (s *Setup) unlinkGoneMenu() error {
+	link := s.State + "/menu.sh"
+	if !strings.HasPrefix(readlink(link), s.Clone+"/") || isDir(s.Clone) {
+		return nil
+	}
+	if s.DryRun {
+		s.Would("delete the link " + link + ", because " + s.Clone + " is gone")
+		return nil
+	}
+	if err := os.Remove(link); err != nil {
+		return err
+	}
+	s.Warn(s.Clone+" is gone, so envsetup deleted the link "+link+".", "The menu saves its choices in a new "+link+".")
+	return nil
 }
 
 func (s *Setup) linkRepoMenu() error {
 	link, target := s.State+"/menu.sh", s.Clone+"/menu.sh"
 	switch {
 	case readlink(link) == target:
+		return nil
+	case isLink(link):
+		s.Warn(link + " is a link to another file, so envsetup keeps it as it is.")
 		return nil
 	case s.DryRun:
 		s.Would("link " + link + " to " + target)
@@ -65,42 +91,61 @@ func (s *Setup) linkRepoMenu() error {
 }
 
 func (s *Setup) listPulled(head string) {
-	out, _ := output(s.Cmd("git", "-C", s.Clone, "diff", "--name-status", "--no-renames", head, "HEAD"), true)
-	var added, changed []string
-	for _, line := range strings.Split(out, "\n") {
-		switch status, file, _ := strings.Cut(line, "\t"); status {
+	out, _ := output(s.Cmd("git", "-C", s.Clone, "diff", "-z", "--name-status", "--no-renames", head, "HEAD"), true)
+	fields := strings.Split(out, "\x00")
+	files := s.configRepoFiles()
+	var added, changed, on []string
+	for i := 0; i+1 < len(fields); i += 2 {
+		switch file := fields[i+1]; fields[i] {
 		case "A":
 			added = append(added, file)
+			if slices.Contains(files, file) {
+				on = append(on, file)
+			}
 		case "M":
 			changed = append(changed, file)
 		}
 	}
 	if len(added) > 0 {
-		s.Say("New files from the pull: " + strings.Join(added, ", ") + ". They start on.")
+		s.Say("New files from the pull: " + strings.Join(added, ", ") + ".")
+	}
+	if len(on) > 0 {
+		s.Say("These new files start on under Config repo: " + strings.Join(on, ", ") + ".")
 	}
 	if len(changed) > 0 {
 		s.Say("Changed files from the pull: " + strings.Join(changed, ", ") + ".")
 	}
 }
 
+func (s *Setup) configRepoFiles() []string {
+	var files []string
+	if isFile(filepath.Join(s.Clone, "config.sh")) {
+		files = append(files, "config.sh")
+	}
+	for _, dir := range []string{"shell.d", "installers"} {
+		entries, _ := os.ReadDir(filepath.Join(s.Clone, dir))
+		for _, e := range entries {
+			name := e.Name()
+			shell := strings.HasSuffix(name, ".sh") || dir == "shell.d" && (strings.HasSuffix(name, ".bash") || strings.HasSuffix(name, ".zsh"))
+			if shell && isFile(filepath.Join(s.Clone, dir, name)) {
+				files = append(files, dir+"/"+name)
+			}
+		}
+	}
+	return files
+}
+
 func (s *Setup) configRepoItems() []ui.Option {
 	var items []ui.Option
-	for _, pattern := range []string{"config.sh", "shell.d/*.sh", "shell.d/*.bash", "shell.d/*.zsh", "installers/*.sh"} {
-		files, _ := filepath.Glob(s.Clone + "/" + pattern)
-		for _, f := range files {
-			if !isFile(f) {
-				continue
-			}
-			file := strings.TrimPrefix(f, s.Clone+"/")
-			use := "New shells load " + file + "."
-			switch {
-			case file == "config.sh":
-				use = "envsetup and new shells load config.sh."
-			case strings.HasPrefix(file, "installers/"):
-				use = "Run installers runs " + file + "."
-			}
-			items = append(items, ui.Option{Value: file, Preview: use + " Off skips it on every machine that uses the repo."})
+	for _, file := range s.configRepoFiles() {
+		use := "New shells load " + file + "."
+		switch {
+		case file == "config.sh":
+			use = "envsetup and new shells load config.sh."
+		case strings.HasPrefix(file, "installers/"):
+			use = "Run installers runs " + file + "."
 		}
+		items = append(items, ui.Option{Value: file, Preview: use + " Off skips it on every machine that uses the config repo."})
 	}
 	return append(items, ui.Option{Value: repoPush, Label: "Push after each commit",
 		Preview: "After envsetup commits menu.sh, it pushes the commit (network). It saves this choice as " + repoPush + "."})

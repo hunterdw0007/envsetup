@@ -59,6 +59,10 @@ func TestChanges(t *testing.T) {
 	if got := changes(before, after); !reflect.DeepEqual(got, want) {
 		t.Errorf("changes = %q, want %q", got, want)
 	}
+	repo := changes("Config repo push|0", "Config repo push|1\nConfig repo skip|shell.d/a.sh")
+	if want := []string{"Config repo skip: +shell.d/a.sh", "Config repo push: +1 -0"}; !reflect.DeepEqual(repo, want) {
+		t.Errorf("changes = %q, want %q", repo, want)
+	}
 	if got := changes(before, before); got != nil {
 		t.Errorf("changes of the same text = %q, want none", got)
 	}

@@ -1202,6 +1202,7 @@ check "  ...and changed nothing" [ "$(snapshot "$h")" = "$before" ]
 ENVSETUP_CONFIG_REPO=$cfg SETUP=curl_bash check "curl | ENVSETUP_CONFIG_REPO=<repo> bash: exited 0" run_menu "$h" profile home software software/packages quit
 check "  ...cloned the repo" same_commit "$cfg" "$st/repo"
 check "  ...linked config.sh to it" [ "$(readlink "$st/config.sh")" = "$st/repo/config.sh" ]
+check "  ...linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
 check "  ...and used its settings on the first run" same_list smoke-from-repo "$(installed)"
 but_git() {
 	(
@@ -1248,6 +1249,7 @@ SETUP_ARGS=() CONFIRMS=()
 check "  ...asked about the repo" grep -qF "gum confirm Keep $st/repo?" "$SMOKE_LOG"
 check "  ...kept it, as answered" same_commit "$cfg" "$st/repo"
 check "  ...and removed the link, as answered" not [ -L "$st/config.sh" ]
+check "  ...and the menu.sh link" not [ -L "$st/menu.sh" ]
 ((failures)) && show "$h/setup.out"
 
 echo "== ENVSETUP_CONFIG_REPO with a config.sh of your own (#94)"
@@ -1328,6 +1330,12 @@ check "  ...listed each file in the repo" grep -qF "gum choose --no-limit --head
 check "  ...saved it in the repo's menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/repo/menu.sh"
 check "  ...committed menu.sh" [ -z "$(git -C "$st/repo" status --porcelain)" ]
 check "a real bash no longer loads shell.d/b.sh" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = A ]
+SETUP_ARGS=(--uninstall) CONFIRMS=(yes no yes)
+check "--uninstall, delete the clone but keep menu.sh: exited 0" run_menu "$h"
+SETUP_ARGS=() CONFIRMS=()
+check "  ...deleted the clone" [ ! -e "$st/repo" ]
+check "  ...left no link" not [ -L "$st/menu.sh" ]
+check "  ...and kept the choices in a plain menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/menu.sh"
 ((failures)) && show "$h/setup.out"
 
 echo "== a package that can't be installed doesn't stop the rest"

@@ -68,7 +68,7 @@ func (s *Setup) Status() (int, error) {
 
 	if isDir(s.Clone + "/.git") {
 		if out, _ := output(s.Cmd("git", "-C", s.Clone, "status", "--porcelain"), true); out != "" {
-			l.line("missing", s.Clone+" has changes that are not committed. Commit and push them, or the next pull fails")
+			l.line("missing", s.Clone+" has changes that are not committed. Commit and push them")
 		}
 	}
 	if isDir(s.Clone + "/shell.d") {

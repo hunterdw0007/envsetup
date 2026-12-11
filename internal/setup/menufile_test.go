@@ -188,7 +188,7 @@ func TestUninstallDryRunKeepsMenu(t *testing.T) {
 	writeTestFile(t, s.MenuFile(), wantMenu)
 	s.DryRun = true
 	before := snapshotHome(t)
-	u.answer("yes", "no")
+	u.answer("no")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}

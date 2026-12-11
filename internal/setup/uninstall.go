@@ -21,19 +21,18 @@ func fileHasLine(file, line string) bool {
 }
 
 func (s *Setup) Uninstall() error {
-	state, gitconfig, key := s.State, s.GitFile, s.Home+"/.ssh/id_ed25519"
-	failed := false
-	var kept []string
 	s.UI.Print(ui.Heading, "Uninstall removes what envsetup added.",
 		"That is its block in your shell startup files, the copy of its shell config,",
 		"its git include and its saved choices.",
 		"Uninstall also moves back any dotfiles that envsetup moved.",
 		"The packages and tools that envsetup installed stay.")
-	if yes, _ := s.UI.Confirm("Remove envsetup from this machine?", false); !yes {
-		s.Say("Uninstall removed nothing.")
-		return ErrCancelled
-	}
+	return s.confirmedAs("Remove envsetup from this machine?", s.uninstall)()
+}
 
+func (s *Setup) uninstall() error {
+	state, gitconfig, key := s.State, s.GitFile, s.Home+"/.ssh/id_ed25519"
+	failed := false
+	var kept []string
 	chshByUs := isFile(s.ChshMarker)
 	keyByUs := isFile(s.SSHMarker)
 	for _, rc := range []string{s.Home + "/.bashrc", s.Home + "/.zshrc"} {
@@ -100,7 +99,7 @@ func (s *Setup) Uninstall() error {
 	cfg := state + "/config.sh"
 	if isDir(s.Clone) {
 		if yes, cancelled := s.UI.Confirm("Keep "+s.Clone+"? It is the clone of your own config repo.", false); yes || cancelled {
-			kept = append(kept, "your config repo: "+s.Clone)
+			kept = s.keepAnswer(kept, "your config repo: "+s.Clone)
 		} else if s.DryRun {
 			s.Would("delete " + s.Clone)
 		} else if target, _ := os.Readlink(cfg); isLink(cfg) && strings.HasPrefix(target, s.Clone+"/") &&
@@ -113,7 +112,7 @@ func (s *Setup) Uninstall() error {
 	}
 	if isFile(cfg) || isLink(cfg) {
 		if yes, cancelled := s.UI.Confirm("Keep your own config ("+cfg+")?", false); yes || cancelled {
-			kept = append(kept, "your config: "+cfg)
+			kept = s.keepAnswer(kept, "your config: "+cfg)
 		} else if s.DryRun {
 			s.Would("delete " + cfg)
 		} else {
@@ -122,7 +121,7 @@ func (s *Setup) Uninstall() error {
 	}
 	if menu := state + "/menu.sh"; isFile(menu) || isLink(menu) {
 		if yes, cancelled := s.UI.Confirm("Keep menu.sh ("+menu+")? It holds the choices that you made in the menu.", false); yes || cancelled {
-			kept = append(kept, "your menu choices: "+menu)
+			kept = s.keepAnswer(kept, "your menu choices: "+menu)
 		} else if s.DryRun {
 			s.Would("delete " + menu)
 		} else {
@@ -132,7 +131,7 @@ func (s *Setup) Uninstall() error {
 	if isDir(s.ShellD) {
 		if entries, _ := os.ReadDir(s.ShellD); len(entries) > 0 {
 			if yes, cancelled := s.UI.Confirm("Keep "+s.ShellD+"? It holds your own shell files.", false); yes || cancelled {
-				kept = append(kept, "your shell files: "+s.ShellD)
+				kept = s.keepAnswer(kept, "your shell files: "+s.ShellD)
 			} else if s.DryRun {
 				s.Would("delete " + s.ShellD)
 			} else {
@@ -146,7 +145,7 @@ func (s *Setup) Uninstall() error {
 	}
 	if keyByUs && statOK(key) {
 		if yes, cancelled := s.UI.Confirm("Keep ~/.ssh/id_ed25519? It is this machine's SSH key.", false); yes || cancelled {
-			kept = append(kept, "your SSH key: "+key)
+			kept = s.keepAnswer(kept, "your SSH key: "+key)
 		} else if s.DryRun {
 			s.Would("delete " + key + " and " + key + ".pub")
 		} else {
@@ -163,7 +162,7 @@ func (s *Setup) Uninstall() error {
 
 	if strings.HasSuffix(os.Getenv("SHELL"), "/zsh") && chshByUs {
 		if yes, cancelled := s.UI.Confirm("Keep zsh as your login shell?", false); yes || cancelled {
-			kept = append(kept, "zsh as your login shell")
+			kept = s.keepAnswer(kept, "zsh as your login shell")
 		} else if s.DryRun {
 			s.Would("change your login shell back to bash (chsh)")
 		} else {
@@ -198,4 +197,11 @@ func rmdir(dir string, loud bool) {
 	if err := syscall.Rmdir(dir); err != nil && loud {
 		os.Stderr.WriteString("rmdir: failed to remove '" + dir + "': " + err.Error() + "\n")
 	}
+}
+
+func (s *Setup) keepAnswer(kept []string, what string) []string {
+	if s.planning {
+		return kept
+	}
+	return append(kept, what)
 }

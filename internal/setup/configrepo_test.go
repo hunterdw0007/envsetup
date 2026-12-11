@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"slices"
@@ -27,7 +28,7 @@ func repoSetup(t *testing.T) (*Setup, *fakeUI, *fakes, string) {
 
 func repoClone(t *testing.T, s *Setup, u *fakeUI, f *fakes, url string) {
 	t.Helper()
-	u.answer(url)
+	u.answer(url, "yes")
 	if err := s.ConfigRepo(); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +173,7 @@ func TestConfigRepoToggles(t *testing.T) {
 	for _, want := range []string{
 		"note:   would save ENVSETUP_CONFIG_REPO_SKIP in " + s.State + "/menu.sh",
 		"note:   would save ENVSETUP_CONFIG_REPO_PUSH in " + s.State + "/menu.sh",
-		"note:   would ask to commit menu.sh in " + s.Clone,
+		"note:   would commit menu.sh in " + s.Clone,
 		"note:   would push the commit",
 	} {
 		if !cfgLogged(u, want) {
@@ -287,7 +288,7 @@ func TestOfferMenuCommit(t *testing.T) {
 			if err := s.ConfigRepo(); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.OfferMenuCommit(before); err != nil {
+			if err := s.OfferMenuCommit(before); err != nil && !errors.Is(err, ErrCancelled) {
 				t.Fatal(err)
 			}
 			now, _ := os.ReadFile(s.MenuFile())
@@ -302,7 +303,7 @@ func TestOfferMenuCommit(t *testing.T) {
 					t.Errorf("the commit holds %q, want only menu.sh", out)
 				}
 			}
-			if !cfgLogged(u, "confirm: Commit the change to menu.sh in your config repo ("+s.Clone+")?") {
+			if !cfgLogged(u, "screen note:   would commit menu.sh in "+s.Clone) || !cfgLogged(u, "confirm: Commit menu.sh in your config repo?") {
 				t.Errorf("no offer to commit:\n%s", strings.Join(u.log, "\n"))
 			}
 			if n := repoCommits(t, s.Clone); n != tc.commits {
@@ -325,7 +326,7 @@ func TestOfferMenuCommit(t *testing.T) {
 func TestConfigRepoFailedClone(t *testing.T) {
 	s, u, f, _ := repoSetup(t)
 	f.set("git", fakeCmd{Code: 128})
-	u.answer("me")
+	u.answer("me", "yes")
 	if err := s.ConfigRepo(); err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +334,7 @@ func TestConfigRepoFailedClone(t *testing.T) {
 	if c := f.calls(); !slices.Equal(c, []string{"git clone -q -- " + url + " " + s.Clone}) {
 		t.Errorf("calls = %q, want one clone of the long URL", c)
 	}
-	if !cfgLoggedPrefix(u, "warn: Couldn't clone "+url+".") || exists(s.MenuFile()) || exists(s.UserConfig) {
+	if !cfgLogged(u, "screen note:   would clone "+url+" into "+s.Clone) || !cfgLoggedPrefix(u, "warn: Couldn't clone "+url+".") || exists(s.MenuFile()) || exists(s.UserConfig) {
 		t.Errorf("a failed clone:\n%s", strings.Join(u.log, "\n"))
 	}
 }

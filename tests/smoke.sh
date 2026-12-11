@@ -1356,7 +1356,10 @@ git -C "$mr" add -A
 git -C "$mr" -c user.name=smoke -c user.email=smoke@example.com commit -q -m files
 h=$(new_home)
 st=$h/.config/envsetup
+CONFIRMS=(yes yes)
 SMOKE_INPUT=$mr check "Config repo with a local path: exited 0" run_menu "$h" profile home shell shell/link config config/repo quit
+CONFIRMS=()
+check "  ...listed the clone on the screen first" grep -qF "would clone $mr into $st/repo" "$SMOKE_LOG"
 check "  ...cloned the repo" same_commit "$mr" "$st/repo"
 check "  ...and linked menu.sh to it" [ "$(readlink "$st/menu.sh")" = "$st/repo/menu.sh" ]
 check "bash loads both files in the repo's shell.d" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = AB ]
@@ -1366,6 +1369,7 @@ GIT_AUTHOR_NAME=smoke GIT_AUTHOR_EMAIL=smoke@example.com GIT_COMMITTER_NAME=smok
 CONFIRMS=()
 check "  ...listed each file in the repo" grep -qF "gum choose --no-limit --header Config repo --selected shell.d/a.sh,shell.d/b.sh shell.d/a.sh shell.d/b.sh" "$SMOKE_LOG"
 check "  ...saved it in the repo's menu.sh" grep -qxF 'ENVSETUP_CONFIG_REPO_SKIP=(shell.d/b.sh)' "$st/repo/menu.sh"
+check "  ...asked on one screen before the commit" grep -qF "gum confirm --default=false Commit menu.sh in your config repo?" "$SMOKE_LOG"
 check "  ...committed menu.sh" [ -z "$(git -C "$st/repo" status --porcelain)" ]
 check "a real bash no longer loads shell.d/b.sh" [ "$(in_shell "$h" bash 'printf %s "$mine"')" = A ]
 SETUP_ARGS=(--uninstall) CONFIRMS=(yes no yes)

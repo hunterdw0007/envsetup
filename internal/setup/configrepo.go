@@ -16,6 +16,10 @@ func (s *Setup) ConfigRepo() error {
 	if isDir(s.Clone + "/.git") {
 		return s.toggleConfigRepo()
 	}
+	return s.confirmed(s.cloneConfigRepo)()
+}
+
+func (s *Setup) cloneConfigRepo() error {
 	url, ok := s.UI.Input("github.com/me/dotfiles", "The URL of your config repo. envsetup clones it into "+s.Clone+".")
 	if url = strings.TrimSpace(url); !ok || url == "" {
 		return nil
@@ -202,17 +206,21 @@ func (s *Setup) OfferMenuCommit(before []byte) error {
 	if after, _ := os.ReadFile(s.MenuFile()); bytes.Equal(before, after) {
 		return nil
 	}
+	if !s.DryRun {
+		if out, _ := output(s.Cmd("git", "-C", repo, "status", "--porcelain", "--", "menu.sh"), true); out == "" {
+			return nil
+		}
+	}
+	return s.confirmedAs("Commit menu.sh in your config repo?", s.commitMenu)()
+}
+
+func (s *Setup) commitMenu() error {
+	repo := s.Clone
 	if s.DryRun {
-		s.Would("ask to commit menu.sh in " + repo)
+		s.Would("commit menu.sh in " + repo)
 		if s.Cfg.RepoPush == "1" {
 			s.Would("push the commit")
 		}
-		return nil
-	}
-	if out, _ := output(s.Cmd("git", "-C", repo, "status", "--porcelain", "--", "menu.sh"), true); out == "" {
-		return nil
-	}
-	if yes, _ := s.UI.Confirm("Commit the change to menu.sh in your config repo ("+repo+")?", true); !yes {
 		return nil
 	}
 	if s.Run("git", "-C", repo, "add", "--", "menu.sh") != nil ||

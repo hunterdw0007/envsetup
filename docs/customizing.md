@@ -29,6 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 - You can also select **Config repo** under **Config** in the menu.
   When no clone exists, it asks for the URL.
   The short forms above work there too.
+  It lists the clone and the links on a screen of changes before it clones.
 - envsetup clones the repo into `~/.config/envsetup/repo` before the menu opens.
 - Then `config.sh` becomes a symlink to the `config.sh` in the repo.
 - `menu.sh` becomes a symlink to the `menu.sh` in the clone, too.
@@ -67,8 +68,9 @@ envsetup does not load or run a file that is off.
   So a file that is off is off on every machine that uses the config repo.
 - The item **Push after each commit** sets `ENVSETUP_CONFIG_REPO_PUSH`.
   It is off by default.
-- After an action changes the clone's `menu.sh`, envsetup asks one question: commit it?
-  Every action that changes `menu.sh` asks this, such as **Extras**.
+- After an action changes the clone's `menu.sh`, envsetup offers one commit.
+  It lists the commit and the push on a screen of changes, then asks once.
+  Every action that changes `menu.sh` offers it, such as **Extras**.
   The commit holds only `menu.sh`.
   The default answer is No.
 - With `ENVSETUP_CONFIG_REPO_PUSH=1`, envsetup pushes after the commit.

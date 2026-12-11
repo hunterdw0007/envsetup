@@ -10,8 +10,7 @@ envsetup::load_config() {
 	ENVSETUP_PROFILE=$1
 	ENVSETUP_MODE=$2
 
-	readarray -t ENVSETUP_PACKAGES < <(grep -hvE '^\s*(#|$)' \
-		"$ENVSETUP_ROOT/packages/common.txt" "$ENVSETUP_ROOT/packages/$ENVSETUP_PROFILE.txt" 2>/dev/null)
+	readarray -t ENVSETUP_PACKAGES < <(envsetup::profile_packages)
 	readarray -t ENVSETUP_GIT_CONFIG < <(git config --file "$ENVSETUP_ROOT/git/gitconfig" --list)
 	ENVSETUP_INSTALLER_DIRS=("$ENVSETUP_ROOT/installers/common" "$ENVSETUP_ROOT/installers/$ENVSETUP_PROFILE")
 	if [[ -d "$ENVSETUP_CONFIG_CLONE/installers" ]]; then
@@ -62,6 +61,10 @@ envsetup::load_config() {
 	elif [[ -n "$_envsetup_line" ]]; then
 		envsetup::config_warning "In $ENVSETUP_USER_CONFIG, the command on line $_envsetup_line failed. envsetup continues with the other settings."
 	fi
+}
+
+envsetup::profile_packages() {
+	grep -hvE '^\s*(#|$)' "$ENVSETUP_ROOT/packages/common.txt" "$ENVSETUP_ROOT/packages/$ENVSETUP_PROFILE.txt" 2>/dev/null
 }
 
 envsetup::copy_var() {

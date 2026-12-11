@@ -96,7 +96,8 @@ The preview also shows the version that envsetup installed, and whether an updat
 **Extras** shows each tool from `installers/extras/` with its pinned version.
 **Git settings** shows each git setting that **Configure git** writes.
 It marks a setting whose value overrides a different value in your `~/.gitconfig`.
-**Config repo** opens a list of the files in your config repo, after it clones the repo.
+The first use of **Config repo** clones your config repo.
+After that, **Config repo** opens a list of its files and a Push after each commit item.
 That list has no action.
 
 - Press space to turn the highlighted item on or off.
@@ -182,12 +183,13 @@ An action that changes the machine first shows a screen with its changes.
 Select Yes to make the changes.
 The default answer is No, and No changes nothing.
 Press y for Yes or n for No.
-The left and right arrows move between the answers, and enter selects one.
+The left and right arrows move between the answers.
+Enter selects the highlighted answer.
 Esc also changes nothing.
 The screen lists each later question as "would ask: …".
 The action asks those questions after you select Yes.
 If the action has nothing to change, it says so and asks nothing.
-With `--dry-run`, an action shows the same list without the question.
+With `--dry-run`, an action shows the same changes without the question.
 
 **Configure git** marks each git setting on the screen:
 
@@ -215,7 +217,7 @@ Read [the git settings](docs/shell.md#git-settings) before you run **Configure g
 - **Uninstall** asks "Remove envsetup from this machine?" on the screen of changes. The default answer is now No, not Yes. With `--dry-run`, **Uninstall** does not ask that question.
 
 Each action keeps its name.
-This table shows where each 2.x action lives now:
+This table shows where each 2.x action is now:
 
 | 2.x action | Place in 3.0.0 |
 | --- | --- |
@@ -227,15 +229,12 @@ This table shows where each 2.x action lives now:
 | **Run installers** | Press r in **Installers** or **Extras**, under **Software** |
 | **Check status**, **Uninstall**, **Quit** | The top level |
 
-You also notice these changes:
+You also see these changes:
 
-- The menu shows three columns on a wide terminal (see [Use the menu](#use-the-menu)).
-- Each action that changes the machine first shows a [screen of changes](#the-screen-of-changes).
-- **Packages**, **Installers**, **Extras**, **Git settings** and **Config repo** are new lists. You turn each item on or off.
-- The menu saves those choices in `~/.config/envsetup/menu.sh`. A setting in `config.sh` still wins.
-- Press / to filter any list.
-- **Run everything** ends with a summary of each action.
-- New shells load the `shell.d` files of your config repo. **Run installers** runs its `installers` files. See [docs/customizing.md](docs/customizing.md#shell-files-and-installers-in-your-config-repo).
+- The menu saves your choices in `~/.config/envsetup/menu.sh`. A setting in `config.sh` still wins.
+- New shells load the `shell.d` files of your config repo. **Run installers** also runs the `installers` files of your config repo. See [docs/customizing.md](docs/customizing.md#shell-files-and-installers-in-your-config-repo).
+
+[Use the menu](#use-the-menu) and [The screen of changes](#the-screen-of-changes) explain the rest of the new menu.
 
 ## Supported systems
 

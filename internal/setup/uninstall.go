@@ -96,18 +96,23 @@ func (s *Setup) uninstall() error {
 			_ = os.RemoveAll(f)
 		}
 	}
-	cfg := state + "/config.sh"
+	cfg, menu := state+"/config.sh", state+"/menu.sh"
 	if isDir(s.Clone) {
 		if yes, cancelled := s.UI.Confirm("Keep "+s.Clone+"? It is the clone of your own config repo.", false); yes || cancelled {
 			kept = s.keepAnswer(kept, "your config repo: "+s.Clone)
 		} else if s.DryRun {
 			s.Would("delete " + s.Clone)
-		} else if target, _ := os.Readlink(cfg); isLink(cfg) && strings.HasPrefix(target, s.Clone+"/") &&
-			s.Run("cp", "--remove-destination", target, cfg) != nil {
-			s.Fail("Couldn't copy " + cfg + " out of " + s.Clone + ", so uninstall keeps the clone")
+		} else if !s.copyOutOfClone(cfg) || !s.copyOutOfClone(menu) {
 			failed = true
 		} else {
 			_ = os.RemoveAll(s.Clone)
+		}
+	}
+	if isLink(menu) && !isFile(menu) {
+		if s.DryRun {
+			s.Would("delete the link " + menu)
+		} else {
+			_ = os.Remove(menu)
 		}
 	}
 	if isFile(cfg) || isLink(cfg) {
@@ -119,7 +124,7 @@ func (s *Setup) uninstall() error {
 			_ = os.Remove(cfg)
 		}
 	}
-	if menu := state + "/menu.sh"; isFile(menu) || isLink(menu) {
+	if isFile(menu) {
 		if yes, cancelled := s.UI.Confirm("Keep menu.sh ("+menu+")? It holds the choices that you made in the menu.", false); yes || cancelled {
 			kept = s.keepAnswer(kept, "your menu choices: "+menu)
 		} else if s.DryRun {
@@ -177,6 +182,9 @@ func (s *Setup) uninstall() error {
 	if statOK(state + "/config.sh.bak") {
 		kept = append(kept, "your old config: "+state+"/config.sh.bak")
 	}
+	if statOK(menu + ".bak") {
+		kept = append(kept, "your old menu choices: "+menu+".bak")
+	}
 	if isDir(s.Home + "/.oh-my-zsh") {
 		kept = append(kept, "oh-my-zsh: remove it with uninstall_oh_my_zsh")
 	}
@@ -191,6 +199,16 @@ func (s *Setup) uninstall() error {
 		return ErrFailed
 	}
 	return nil
+}
+
+func (s *Setup) copyOutOfClone(link string) bool {
+	target, _ := os.Readlink(link)
+	if !isLink(link) || !strings.HasPrefix(target, s.Clone+"/") || !isFile(target) ||
+		s.Run("cp", "--remove-destination", target, link) == nil {
+		return true
+	}
+	s.Fail("Couldn't copy " + link + " out of " + s.Clone + ", so uninstall keeps the clone")
+	return false
 }
 
 func rmdir(dir string, loud bool) {

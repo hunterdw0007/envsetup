@@ -12,8 +12,12 @@ import (
 )
 
 func (s *Setup) SyncConfigRepo() error {
-	url := configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO"))
+	return s.syncConfigRepo(configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO")))
+}
+
+func (s *Setup) syncConfigRepo(url string) error {
 	repo, link := s.Clone, s.State+"/config.sh"
+	cloned := false
 	switch {
 	case isDir(repo + "/.git"):
 		origin, _ := output(s.Cmd("git", "-C", repo, "remote", "get-url", "origin"), true)
@@ -30,25 +34,36 @@ func (s *Setup) SyncConfigRepo() error {
 		if s.DryRun {
 			s.Would("ask to pull " + repo)
 		} else if yes, _ := s.UI.Confirm("Pull your config repo ("+repo+") before the menu opens?", false); yes {
+			head, _ := output(s.Cmd("git", "-C", repo, "rev-parse", "HEAD"), true)
 			if s.Run("git", "-C", repo, "pull", "-q", "--ff-only") != nil {
 				s.Warn("Couldn't pull " + repo + ". Commit and push your edits there, or undo them. envsetup uses the config.sh that it has.")
+			} else {
+				s.listPulled(head)
 			}
 		}
 	case url != "":
 		if s.DryRun {
 			s.Would("clone " + url + " into " + repo)
 			s.Would("link " + link + " to " + repo + "/config.sh")
-			return nil
+			return s.linkRepoMenu(true)
 		}
 		if s.Run("git", "clone", "-q", "--", url, repo) != nil {
-			s.Warn("Couldn't clone " + url + ". Check ENVSETUP_CONFIG_REPO, then run setup again. The menu opens without your repo.")
-			return nil
+			s.Warn("Couldn't clone " + url + ". Check the URL, then try again. envsetup goes on without your repo.")
+			return s.unlinkGoneMenu()
 		}
 		s.Success("Cloned " + url + " into " + repo)
+		cloned = true
 	default:
-		return nil
+		return s.unlinkGoneMenu()
 	}
+	if err := s.linkRepoConfig(); err != nil {
+		return err
+	}
+	return s.linkRepoMenu(cloned)
+}
 
+func (s *Setup) linkRepoConfig() error {
+	repo, link := s.Clone, s.State+"/config.sh"
 	if !isFile(repo + "/config.sh") {
 		s.Warn(repo + " has no config.sh, so envsetup links none.")
 		return nil
@@ -460,7 +475,7 @@ func syntaxError(err, file string) string {
 	return strings.ReplaceAll(err, file+":", "line ")
 }
 
-var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Git skip", "Installer dirs"}
+var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Git skip", "Installer dirs", "Config repo skip", "Config repo push"}
 
 func (s *Setup) showChanges(before, after string) {
 	if after == "" {

@@ -4,6 +4,7 @@
 ENVSETUP_USER_CONFIG="$ENVSETUP_STATE/config.sh"
 ENVSETUP_MENU_CONFIG="${ENVSETUP_MENU_CONFIG:-$ENVSETUP_STATE/menu.sh}"
 ENVSETUP_CONFIG_CLONE="$ENVSETUP_STATE/repo"
+ENVSETUP_REPO_CONFIG="${ENVSETUP_REPO_CONFIG:-$ENVSETUP_CONFIG_CLONE/config.sh}"
 ENVSETUP_RENAMED=()
 
 envsetup::load_config() {
@@ -21,12 +22,17 @@ envsetup::load_config() {
 	ENVSETUP_GIT_SKIP=()
 	ENVSETUP_SHELL=bash
 	ENVSETUP_XDG_NINJA=0
+	ENVSETUP_CONFIG_REPO_SKIP=()
+	ENVSETUP_CONFIG_REPO_PUSH=0
 
 	if [[ -f "$ENVSETUP_MENU_CONFIG" ]]; then
 		# shellcheck source=/dev/null # envsetup writes this file
 		source "$ENVSETUP_MENU_CONFIG"
 	fi
 	[[ -f "$ENVSETUP_USER_CONFIG" ]] || return 0
+	if envsetup::repo_skipped config.sh && [[ "$ENVSETUP_USER_CONFIG" -ef "$ENVSETUP_REPO_CONFIG" ]]; then
+		return 0
+	fi
 	local _envsetup_opts=$- _envsetup_err='' _envsetup_line='' _envsetup_trap
 	if ! _envsetup_err=$("$BASH" -n "$ENVSETUP_USER_CONFIG" 2>&1); then
 		_envsetup_err=${_envsetup_err%%$'\n'*}
@@ -91,6 +97,10 @@ envsetup::skipped() {
 	[[ " ${ENVSETUP_SKIP[*]:-} " == *" $1 "* ]]
 }
 
+envsetup::repo_skipped() {
+	[[ " ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " == *" $1 "* ]]
+}
+
 envsetup::resolved_packages() {
 	local pkg
 	local -A seen=()
@@ -118,13 +128,15 @@ envsetup::resolved_installers() {
 	for script in "${scripts[@]}"; do
 		[[ -f "$script" && -z "${seen[$script]:-}" ]] || continue
 		seen[$script]=1
+		envsetup::repo_skipped "${script#"$ENVSETUP_CONFIG_CLONE/"}" && continue
 		name=${script##*/}
 		envsetup::skipped "${name%.sh}" || echo "$script"
 	done
 }
 
 ENVSETUP_SETTINGS=(Packages:PACKAGES Extras:EXTRAS Skip:SKIP Shell:SHELL "XDG ninja:XDG_NINJA"
-	"Git config:GIT_CONFIG" "Git skip:GIT_SKIP" "Installer dirs:INSTALLER_DIRS")
+	"Git config:GIT_CONFIG" "Git skip:GIT_SKIP" "Installer dirs:INSTALLER_DIRS"
+	"Config repo skip:CONFIG_REPO_SKIP" "Config repo push:CONFIG_REPO_PUSH")
 
 envsetup::settings_of() {
 	(

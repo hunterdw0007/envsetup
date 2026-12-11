@@ -22,6 +22,7 @@ var menuTree = []menuNode{
 	{id: "config", name: "Config", children: []menuNode{
 		{id: "config/paste", name: "Paste config"},
 		{id: "config/edit", name: "Edit config"},
+		{id: "config/repo", name: "Config repo"},
 	}},
 	{id: "shell", name: "Shell", children: []menuNode{
 		{id: "shell/link", name: "Link shell config"},
@@ -88,6 +89,7 @@ func (s *Setup) MainMenu() {
 				continue
 			}
 		}
+		menuBefore, _ := os.ReadFile(s.MenuFile())
 		switch choice {
 		case "profile":
 			s.RunStep(s.PickProfile)
@@ -101,6 +103,8 @@ func (s *Setup) MainMenu() {
 				s.Note("Dry run: you are editing a copy of your config. Your changes last until you quit.")
 			}
 			s.RunStep(s.EditConfig)
+		case "config/repo":
+			s.RunStep(s.ConfigRepo)
 		case "shell/link":
 			s.RunStep(s.confirmed(s.LinkShellConfig))
 		case "shell/zsh":
@@ -139,6 +143,7 @@ func (s *Setup) MainMenu() {
 		default:
 			return
 		}
+		s.RunStep(func() error { return s.OfferMenuCommit(menuBefore) })
 	}
 }
 
@@ -172,13 +177,15 @@ func (s *Setup) actionPreview(id, profile string) string {
 		return needsProfile + steps + " " + s.sudoNote() +
 			" It asks before it changes what may be yours. Uninstall undoes it, but keeps packages and tools."
 	case "config":
-		return "Opens Paste config and Edit config. They change your own config.sh, never this repo."
+		return "Opens Paste config, Edit config and Config repo. They change your own config, never this repo."
 	case "config/paste":
 		return "Adds the text that you paste to the end of config.sh, or saves it as a file in shell.d. " +
 			"It saves nothing when bash -n finds an error. No sudo, no network. Uninstall asks before it deletes config.sh."
 	case "config/edit":
 		return "Opens config.sh in $EDITOR, and creates it from config.example.sh if it is missing. " +
 			"It shows each setting that changed. No sudo, no network. Uninstall asks before it deletes config.sh."
+	case "config/repo":
+		return s.configRepoPreview()
 	case "shell":
 		return "Opens Link shell config, Set up zsh + oh-my-zsh and Move dotfiles to XDG dirs."
 	case "shell/link":

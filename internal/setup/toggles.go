@@ -155,7 +155,7 @@ func (s *Setup) packageItems() []ui.Option {
 		if !slices.Contains(s.Cfg.ProfilePackages, pkg) {
 			off = "You added it to ENVSETUP_PACKAGES. Off removes it from that list."
 		}
-		items[i] = ui.Option{Value: pkg, Preview: install + " " + off + " Off removes nothing from this machine."}
+		items[i] = ui.Option{Value: pkg, Preview: s.liteNote() + install + " " + off + " Off removes nothing from this machine."}
 	}
 	return items
 }
@@ -173,13 +173,20 @@ func (s *Setup) TogglePackages() error {
 				drop = append(drop, pkg)
 			}
 		}
-		return settings{
-			"ENVSETUP_SKIP":     skipOff(s.Cfg.Skip, on, off),
-			"ENVSETUP_PACKAGES": slices.DeleteFunc(slices.Clone(s.Cfg.Packages), func(p string) bool { return slices.Contains(drop, p) }),
-		}
+		added := slices.DeleteFunc(slices.Clone(s.Cfg.Packages), func(p string) bool {
+			return slices.Contains(s.Cfg.ProfilePackages, p) || slices.Contains(drop, p)
+		})
+		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off), "ENVSETUP_PACKAGES": added}
 	}
 	return s.toggleList("Packages", items, s.Cfg.ResolvedPackages, save,
 		ui.Option{Value: "software/packages", Label: "Install packages"}, s.InstallPackages)
+}
+
+func (s *Setup) liteNote() string {
+	if s.Lite() {
+		return "Work lite installs nothing. This list changes only what menu.sh saves. "
+	}
+	return ""
 }
 
 func updateWaiting(had, pin string) bool {
@@ -210,7 +217,7 @@ func (s *Setup) installerItems() []ui.Option {
 			text += " envsetup installed " + had + "."
 		}
 		items = append(items, ui.Option{Value: name, Label: strings.TrimSpace(name + " " + pin),
-			Preview: text + " Off adds it to ENVSETUP_SKIP. Off removes nothing from this machine."})
+			Preview: s.liteNote() + text + " Off adds it to ENVSETUP_SKIP. Off removes nothing from this machine."})
 	}
 	return items
 }

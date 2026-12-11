@@ -97,7 +97,7 @@ func (s *Setup) statusPackages(l *statusLines) {
 	} else {
 		for _, pkg := range pkgs {
 			if name := s.PkgName(manager, pkg); name != "" && !s.pkgInstalled(manager, name) {
-				l.line("missing", "package "+pkg+" is not installed. Select Install packages")
+				l.line("missing", "package "+pkg+" is not installed. Select Software, then Packages, then Install packages")
 			}
 		}
 	}

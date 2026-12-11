@@ -226,7 +226,7 @@ func (s *Setup) actionPreview(id, profile string) string {
 			return "Work lite runs no installers, so it needs no sudo."
 		}
 		names := installerNames(s.Cfg.AllInstallers)
-		return needsProfile + "Lists " + plural(len(offNames(names, nil)), "installer") + " to turn on or off, with each pinned and installed version. " +
+		return needsProfile + "Lists " + plural(len(slices.Compact(slices.Sorted(slices.Values(names)))), "installer") + " to turn on or off, with each pinned and installed version. " +
 			"On now: " + plural(scripts, "installer") + ". Off now: " + orNone(offNames(names, installerNames(s.Cfg.ResolvedInstallers))) + ". " +
 			"It saves your choices as ENVSETUP_SKIP in menu.sh. Run installers runs each installer that is on. " +
 			"Each one downloads a pinned tool and checks it (sudo, network). It skips installed tools. It asks nothing first. " +

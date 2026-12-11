@@ -70,12 +70,19 @@ func renderMenu(settings map[string][]string) ([]byte, error) {
 			return nil, err
 		}
 		if array {
-			fmt.Fprintf(&b, "%s=(%s)\n", name, strings.Join(quoted, " "))
+			fmt.Fprintf(&b, "%s%s(%s)\n", name, menuAssign(name), strings.Join(quoted, " "))
 		} else {
 			fmt.Fprintf(&b, "%s=%s\n", name, quoted[0])
 		}
 	}
 	return []byte(b.String()), nil
+}
+
+func menuAssign(name string) string {
+	if name == "ENVSETUP_PACKAGES" {
+		return "+="
+	}
+	return "="
 }
 
 func (s *Setup) SaveMenu(name string, values ...string) error {

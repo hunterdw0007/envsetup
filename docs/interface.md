@@ -21,6 +21,7 @@ New shells load the two files in the same order.
 The menu writes its choices to `menu.sh`.
 envsetup owns `menu.sh` and rewrites the whole file.
 `menu.sh` sets only settings from the table below.
+It adds to `ENVSETUP_PACKAGES` with `+=`, so a profile change still changes the profile's packages.
 It never sets `ENVSETUP_PROFILE`, `ENVSETUP_MODE` or `ENVSETUP_INSTALLER_DIRS`.
 The name, the meaning and the default of each setting are part of the API.
 

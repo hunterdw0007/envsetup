@@ -110,7 +110,7 @@ Off on a package that you added to `ENVSETUP_PACKAGES` removes it from that list
 Off only stops future installs.
 envsetup removes nothing from the machine.
 If your `config.sh` sets the same setting, `config.sh` wins.
-The list then says so and saves nothing.
+The list then says so and saves no change to that setting.
 A dry run keeps your choices until you quit.
 
 | Item | Actions |

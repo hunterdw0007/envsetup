@@ -356,26 +356,28 @@ func TestPackagesDryRun(t *testing.T) {
 
 func TestPackagesToggleRules(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
-	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_PACKAGES=(git tig mine)\nENVSETUP_SKIP=(docker)\n")
+	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_PACKAGES+=(mine kept)\nENVSETUP_SKIP=(docker)\n")
 	s.LoadConfig("home", "full")
-	u.answer("git")
+	u.answer(allBut(s.Cfg.ResolvedPackages, "tig", "mine"))
 	if err := s.TogglePackages(); err != nil {
 		t.Fatal(err)
 	}
-	want := MenuHeader + "\nENVSETUP_PACKAGES=(git tig)\nENVSETUP_SKIP=(docker tig)\n"
+	want := MenuHeader + "\nENVSETUP_PACKAGES+=(kept)\nENVSETUP_SKIP=(docker tig)\n"
 	if got := readTestFile(t, s.MenuFile()); got != want {
 		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)
 	}
-	if !slices.Equal(s.Cfg.ResolvedPackages, []string{"git"}) {
+	if slices.Contains(s.Cfg.ResolvedPackages, "tig") || slices.Contains(s.Cfg.AllPackages, "mine") || !slices.Contains(s.Cfg.ResolvedPackages, "kept") {
 		t.Errorf("the config did not reload: %q", s.Cfg.ResolvedPackages)
 	}
-	if p := s.actionPreview("software/packages", "home"); !strings.Contains(p, "Lists 2 packages to turn on or off. On now: 1 package. Off now: tig. ") {
-		t.Errorf("packages preview = %q", p)
+	wantPreview := fmt.Sprintf("Lists %d packages to turn on or off. On now: %d packages. Off now: tig. ", len(s.Cfg.AllPackages), len(s.Cfg.AllPackages)-1)
+	if p := s.actionPreview("software/packages", "home"); !strings.Contains(p, wantPreview) {
+		t.Errorf("packages preview = %q, want %q", p, wantPreview)
 	}
 
 	before := snapshotHome(t)
 	u.log = nil
-	u.answer("git", cancel)
+	on := strings.Join(s.Cfg.ResolvedPackages, ",")
+	u.answer(on, cancel)
 	for range 2 {
 		if err := s.TogglePackages(); err != nil {
 			t.Fatal(err)
@@ -384,22 +386,69 @@ func TestPackagesToggleRules(t *testing.T) {
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
 		t.Errorf("the second run changed %q", d)
 	}
-	checkUILog(t, u.log, []string{"toggle: Packages [git]", "toggle: Packages [git]"})
+	checkUILog(t, u.log, []string{"toggle: Packages [" + on + "]", "toggle: Packages [" + on + "]"})
 
-	u.answer("git,tig")
+	u.answer(strings.Join(s.Cfg.AllPackages, ","))
 	if err := s.TogglePackages(); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(s.Cfg.Skip, []string{"docker"}) || !slices.Equal(s.Cfg.ResolvedPackages, []string{"git", "tig"}) {
+	if !slices.Equal(s.Cfg.Skip, []string{"docker"}) || !slices.Contains(s.Cfg.ResolvedPackages, "tig") {
 		t.Errorf("tig on: Skip = %q, packages = %q", s.Cfg.Skip, s.Cfg.ResolvedPackages)
 	}
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_PACKAGES+=(kept)\nENVSETUP_SKIP=(docker)\n"; got != want {
+		t.Errorf("readMenu did not keep only the additions: menu.sh:\n%s\nwant:\n%s", got, want)
+	}
 
-	u.answer("yes", "no")
+	s.LoadConfig("work", "full")
+	if !slices.Contains(s.Cfg.ResolvedPackages, "nmap") || !slices.Contains(s.Cfg.ResolvedPackages, "kept") || slices.Contains(s.Cfg.ResolvedPackages, "neovim") {
+		t.Errorf("after a profile change, packages = %q, want work's list and kept", s.Cfg.ResolvedPackages)
+	}
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES=(git)\n")
+	s.LoadConfig("work", "full")
+	if !slices.Equal(s.Cfg.ResolvedPackages, []string{"git"}) {
+		t.Errorf("ENVSETUP_PACKAGES=(git) in config.sh did not win: %q", s.Cfg.ResolvedPackages)
+	}
+
+	u.answer("yes", "no", "no")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
 	if exists(s.MenuFile()) {
 		t.Error("Uninstall with Keep: no left menu.sh")
+	}
+}
+
+func TestPackagesDuplicateAndCase(t *testing.T) {
+	s, u, _ := menuSetup(t, "home", "full")
+	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_PACKAGES+=(mine Mine mine git)\n")
+	s.LoadConfig("home", "full")
+	values := optionValues(s.packageItems())
+	if n := len(slices.DeleteFunc(slices.Clone(values), func(v string) bool { return v != "mine" && v != "git" })); n != 2 || !slices.Contains(values, "Mine") {
+		t.Errorf("items = %q, want git and mine once, and Mine apart", values)
+	}
+	u.answer(allBut(s.Cfg.ResolvedPackages, "Mine"))
+	if err := s.TogglePackages(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_PACKAGES+=(mine mine)\n"; got != want {
+		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)
+	}
+	if slices.Contains(s.Cfg.ResolvedPackages, "Mine") || !slices.Contains(s.Cfg.ResolvedPackages, "mine") || slices.Contains(s.Cfg.Skip, "mine") {
+		t.Errorf("packages = %q, skip = %q, want only Mine gone", s.Cfg.ResolvedPackages, s.Cfg.Skip)
+	}
+}
+
+func TestSoftwareListsInLite(t *testing.T) {
+	s, _, _ := menuSetup(t, "work", "lite")
+	note := "Work lite installs nothing. This list changes only what menu.sh saves. "
+	for _, items := range [][]ui.Option{s.packageItems(), s.installerItems()} {
+		if len(items) == 0 || !strings.HasPrefix(items[0].Preview, note) {
+			t.Errorf("lite preview = %+v, want %q first", items, note)
+		}
+	}
+	s.LoadConfig("work", "full")
+	if p := s.packageItems()[0].Preview; strings.Contains(p, "Work lite") {
+		t.Errorf("full preview = %q", p)
 	}
 }
 

@@ -550,7 +550,7 @@ func TestStatusMissing(t *testing.T) {
 		{"no git include", func(t *testing.T, s *Setup, f *fakes) { os.Remove(s.Home + "/.gitconfig") },
 			"does not include "},
 		{"a package not installed", func(t *testing.T, s *Setup, f *fakes) { f.set("dpkg-query", fakeCmd{Code: 1}) },
-			"missing  package git is not installed. Select Install packages"},
+			"missing  package git is not installed. Select Software, then Packages, then Install packages"},
 		{"no package manager", func(t *testing.T, s *Setup, f *fakes) { f.remove("apt-get") },
 			"missing  no supported package manager, so envsetup cannot check "},
 		{"a tool not on PATH", func(t *testing.T, s *Setup, f *fakes) { f.remove("docker") },

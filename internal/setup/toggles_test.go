@@ -142,7 +142,7 @@ func TestGitSettingsDryRun(t *testing.T) {
 	}
 	for _, want := range []string{
 		"note:   would save ENVSETUP_GIT_SKIP in " + s.State + "/menu.sh",
-		"note:   would write " + strconv.Itoa(len(s.Cfg.GitConfig)-1) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig",
+		"note:   would write " + strconv.Itoa(len(s.Cfg.GitConfig)-1) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig:",
 	} {
 		if !slices.Contains(u.log, want) {
 			t.Errorf("no %q in:\n%s", want, strings.Join(u.log, "\n"))
@@ -156,9 +156,12 @@ func TestGitSettingsDryRun(t *testing.T) {
 func TestGitSettingsRuns(t *testing.T) {
 	s, u, _ := uninstallTest(t)
 	writeTestFile(t, s.Home+"/.gitconfig", "[user]\n\tname = Me\n\temail = me@example.com\n")
-	u.answer(allGitKeysBut(s, "alias.aa") + " | git/configure")
+	u.answer(allGitKeysBut(s, "alias.aa")+" | git/configure", "yes")
 	if err := s.ToggleGitSettings(); err != nil {
 		t.Fatal(err)
+	}
+	if !menuLogged(u, screenHeader) {
+		t.Errorf("Configure git from the toggle list showed no screen of changes:\n%s", strings.Join(u.log, "\n"))
 	}
 	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_GIT_SKIP=(alias.aa)\n"; got != want {
 		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)

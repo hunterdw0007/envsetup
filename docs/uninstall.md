@@ -3,6 +3,19 @@
 The [README](../README.md#uninstall) shows the uninstall commands.
 This page lists what uninstall removes, what it asks about and what it keeps.
 
+## The screen of changes
+
+Uninstall first shows a screen with each change that it would make.
+The screen ends with the question "Remove envsetup from this machine?".
+The default answer is No.
+No changes nothing, and envsetup prints "Nothing changed.".
+The screen lists each later question as "would ask: …".
+Uninstall asks those questions after you select Yes.
+When uninstall has nothing to remove, it says "Nothing to change." and asks nothing.
+With `--dry-run`, uninstall does not ask "Remove envsetup from this machine?".
+It still asks each "Keep …?" question.
+Then the list shows what your answers would remove.
+
 ## What uninstall removes
 
 Uninstall removes everything that envsetup added:

@@ -25,7 +25,7 @@ func (s *Setup) ToggleExtras() error {
 	on := itemValues(items, func(v string) bool { return slices.Contains(s.Cfg.Extras, v) })
 	save := func(on []string) []string { return slices.Concat(on, unlisted(s.Cfg.Extras, items)) }
 	return s.toggleList("ENVSETUP_EXTRAS", "Extras", items, on, save,
-		ui.Option{Value: "software/installers", Label: "Run installers"}, s.RunInstallers)
+		ui.Option{Value: "software/installers", Label: "Run installers"}, s.confirmed(s.RunInstallers))
 }
 
 func itemValues(items []ui.Option, keep func(string) bool) []string {
@@ -45,19 +45,18 @@ func unlisted(saved []string, items []ui.Option) []string {
 }
 
 func (s *Setup) gitSettings() []ui.Option {
-	mine := map[string]string{}
-	out, _ := output(s.Cmd("git", "config", "--global", "--list"), true)
-	for _, kv := range strings.Split(out, "\n") {
-		key, value, _ := strings.Cut(kv, "=")
-		mine[strings.ToLower(key)] = value
-	}
+	mine := s.gitMine()
 	var items []ui.Option
 	for _, kv := range s.Cfg.GitConfig {
 		key, value, _ := strings.Cut(kv, "=")
 		o := ui.Option{Value: key, Desc: value, Preview: "Configure git sets " + key + " to " + value + " in " + s.tilde(s.GitFile) + "."}
-		if old, ok := mine[strings.ToLower(key)]; ok && old != value {
+		switch mark, old := gitCompare(mine, key, value); mark {
+		case gitOverrides:
 			o.Label = key + " (overrides ~/.gitconfig)"
 			o.Preview += " This value overrides " + old + " in your ~/.gitconfig."
+		case gitAdds:
+			o.Label = key + " (adds to ~/.gitconfig)"
+			o.Preview += " git keeps " + old + " from your ~/.gitconfig and adds this value."
 		}
 		if i := slices.IndexFunc(items, func(p ui.Option) bool { return p.Value == key }); i >= 0 {
 			items[i] = o
@@ -86,7 +85,7 @@ func (s *Setup) ToggleGitSettings() error {
 		return slices.Concat(off, unlisted(s.Cfg.GitSkip, items))
 	}
 	return s.toggleList("ENVSETUP_GIT_SKIP", "Git settings", items, on, save,
-		ui.Option{Value: "git/configure", Label: "Configure git"}, s.ConfigureGit)
+		ui.Option{Value: "git/configure", Label: "Configure git"}, s.confirmed(s.ConfigureGit))
 }
 
 func (s *Setup) toggleList(setting, header string, items []ui.Option, on []string, save func(on []string) []string, action ui.Option, run func() error) error {

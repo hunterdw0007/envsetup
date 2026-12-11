@@ -203,14 +203,18 @@ func TestInstallPackages(t *testing.T) {
 		t.Fatalf("the home profile resolved only %q", names)
 	}
 	install := "apt-get install -y " + strings.Join(names, " ")
+	fakeScript(t, f, "dpkg-query", "[ \"$3\" = "+names[0]+" ] && echo 'install ok installed'\nexit 0\n")
 
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("note:   would install %d packages with apt (as root), and skip the ones already installed: %s", len(names), strings.Join(names, " "))
-	if !slices.Equal(u.log, []string{want}) {
+	want := []string{
+		fmt.Sprintf("note:   would install %d packages with apt (as root): %s", len(names)-1, strings.Join(names[1:], " ")),
+		"note:   already installed (1): " + names[0],
+	}
+	if !slices.Equal(u.log, want) {
 		t.Errorf("dry run log = %q, want %q", u.log, want)
 	}
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
@@ -303,6 +307,7 @@ func TestInstallPackagesDNF(t *testing.T) {
 	fakeOSRelease(t, s, map[string]string{"ID": "fedora"})
 	onlyManager(f, "dnf")
 	f.set("sudo", fakeCmd{Real: "/usr/bin/env"})
+	f.set("rpm", fakeCmd{Code: 1})
 	s.DryRun = true
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
@@ -314,7 +319,7 @@ func TestInstallPackagesDNF(t *testing.T) {
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
 	}
-	got := pkgCalls(f, "dnf", "rpm")
+	got := slices.DeleteFunc(pkgCalls(f, "dnf", "rpm"), func(c string) bool { return strings.HasPrefix(c, "rpm -q --whatprovides ") })
 	if len(got) != 1 || !strings.HasPrefix(got[0], "dnf install -y ") || !slices.Contains(strings.Fields(got[0]), "vim-enhanced") {
 		t.Errorf("calls = %q, want one dnf install with vim-enhanced and no EPEL check on Fedora", got)
 	}

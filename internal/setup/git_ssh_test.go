@@ -26,17 +26,24 @@ func gitConfig(t *testing.T, f *fakes, args ...string) []string {
 func TestConfigureGitDryRun(t *testing.T) {
 	s, u, _ := gitTest(t, "home", "full")
 	s.DryRun = true
-	writeTestFile(t, s.Home+"/.gitconfig", "[core]\n\teditor = vi\n")
+	writeTestFile(t, s.Home+"/.gitconfig", "[core]\n\teditor = vi\n[alias]\n\ta = add\n[Pull]\n\trebase = false\n")
 	before := snapshotHome(t)
 	if err := s.ConfigureGit(); err != nil {
 		t.Fatal(err)
 	}
 	n := len(s.Cfg.GitConfig)
-	if n == 0 {
-		t.Fatal("git/gitconfig has no settings")
+	if n < 7 || !slices.Contains(s.Cfg.GitConfig, "pull.rebase=true") {
+		t.Fatalf("git/gitconfig has no pull.rebase=true, or too few settings: %q", s.Cfg.GitConfig)
 	}
 	checkUILog(t, u.log, []string{
-		"note:   would write " + strconv.Itoa(n) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig",
+		"note:   would write " + strconv.Itoa(n) + " git settings to " + s.GitFile + " and include it from ~/.gitconfig:",
+		"note:     + advice.statushints = false",
+		"note:     = alias.a = add (the same in your ~/.gitconfig)",
+		"note:     + alias.ap = add --patch",
+		"note:     + alias.aa = add .",
+		"note:     + alias.b = branch",
+		"warn:     ~ pull.rebase: false → true (overrides your ~/.gitconfig)",
+		"note:     +" + strconv.Itoa(n-6) + " more",
 		"note:   would ask for your git user.name",
 		"note:   would ask for your git user.email",
 	})
@@ -83,7 +90,12 @@ func TestConfigureGitRuns(t *testing.T) {
 	if err := s.ConfigureGit(); err != nil {
 		t.Fatal(err)
 	}
-	checkUILog(t, u.log, []string{"note:   would rewrite " + s.GitFile + " (" + strconv.Itoa(len(s.Cfg.GitConfig)) + " git settings)"})
+	if want := "note:   would rewrite " + s.GitFile + " (" + strconv.Itoa(len(s.Cfg.GitConfig)) + " git settings):"; len(u.log) == 0 || u.log[0] != want {
+		t.Errorf("UI log = %q, want %q first", u.log, want)
+	}
+	if slices.ContainsFunc(u.log, func(l string) bool { return strings.Contains(l, "overrides") || strings.Contains(l, "the same") }) {
+		t.Errorf("the settings in %s count as your own: %q", s.GitFile, u.log)
+	}
 	s.DryRun = false
 
 	u.answer("yes")
@@ -443,12 +455,11 @@ func TestSetUpSSHKeyUserOwned(t *testing.T) {
 }
 
 func TestSetUpSSHKeyUserKey(t *testing.T) {
-	s, u, f := gitTest(t, "home", "full")
+	s, _, f := gitTest(t, "home", "full")
 	writeTestFile(t, s.Home+"/.ssh/id_ed25519", "mine\n")
 	if err := s.SetUpSSHKey(); err != nil {
 		t.Fatal(err)
 	}
-	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}

@@ -208,9 +208,15 @@ func TestMainUninstall(t *testing.T) {
 	}
 	tmpLeft()
 
+	if err := os.WriteFile(rc, []byte("mine\n"+RCBegin+"\nx\n"+RCEnd+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	scriptUI(t, nil, []string{"no"})
 	if got := Main([]string{"--uninstall"}, ""); got != 0 {
 		t.Errorf("Main(--uninstall) cancelled = %d, want 0", got)
+	}
+	if b, _ := os.ReadFile(rc); !strings.Contains(string(b), RCBegin) {
+		t.Errorf(".bashrc = %q, want the block kept after a no", b)
 	}
 }
 

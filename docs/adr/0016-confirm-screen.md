@@ -23,7 +23,7 @@ The cheaper design runs the dry run, shows its lines, and then runs the action f
 2. A wrapper UI, `planUI`, collects the output of the dry run.
    `ui.ConfirmList` then shows that output on one screen.
    The default answer is No.
-3. During the dry run, `planUI` answers no yes/no question and no toggle list.
+3. During the dry run, `planUI` does not answer a yes/no question or a toggle list.
    It adds the question to the screen as "would ask: …".
    The real run then asks the question once.
 4. Paste config is the exception.

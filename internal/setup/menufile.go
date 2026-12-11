@@ -21,6 +21,9 @@ var menuSettings = map[string]bool{
 	"ENVSETUP_SHELL":      false,
 	"ENVSETUP_XDG_NINJA":  false,
 	"ENVSETUP_REPO_URL":   false,
+
+	"ENVSETUP_CONFIG_REPO_SKIP": true,
+	"ENVSETUP_CONFIG_REPO_PUSH": false,
 }
 
 const readMenuScript = `

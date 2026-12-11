@@ -38,6 +38,8 @@ The name, the meaning and the default of each setting are part of the API.
 | `ENVSETUP_SHELL` | `bash` | The value `zsh` also sets up zsh + oh-my-zsh. |
 | `ENVSETUP_XDG_NINJA` | `0` | The value `1` adds **Move dotfiles to XDG dirs** to **Run everything**. |
 | `ENVSETUP_REPO_URL` | `https://github.com/hunterdw0007/envsetup.git` | The repo that the `envsetup` command downloads from. |
+| `ENVSETUP_CONFIG_REPO_SKIP` | Empty. | The config repo files that envsetup does not load or run, such as `shell.d/work.sh`. |
+| `ENVSETUP_CONFIG_REPO_PUSH` | `0` | The value `1` pushes the config repo after each commit that envsetup makes there. |
 
 ## The `install.sh` command
 
@@ -87,6 +89,7 @@ The names of these menu actions are part of the API:
 - **Select profile**
 - **Paste config**
 - **Edit config**
+- **Config repo**
 - **Link shell config**
 - **Set up zsh + oh-my-zsh**
 - **Configure git**
@@ -127,6 +130,7 @@ They can change while users test the menu.
 | `config` | **Config** (group) |
 | `config/paste` | **Paste config** |
 | `config/edit` | **Edit config** |
+| `config/repo` | **Config repo** |
 | `shell` | **Shell** (group) |
 | `shell/link` | **Link shell config** |
 | `shell/zsh` | **Set up zsh + oh-my-zsh** |
@@ -167,7 +171,7 @@ These paths are part of the API:
 | Path | What it holds |
 | --- | --- |
 | `~/.config/envsetup`, or `$XDG_CONFIG_HOME/envsetup` | The user's files, such as `config.sh`, `menu.sh` and `shell.d`. Its path is `$ENVSETUP_STATE`. |
-| `$ENVSETUP_STATE/repo` | The clone of `ENVSETUP_CONFIG_REPO`. envsetup uses its `config.sh`, `shell.d/` and `installers/`. envsetup runs this code with the user's rights. |
+| `$ENVSETUP_STATE/repo` | The clone of `ENVSETUP_CONFIG_REPO`. envsetup uses its `config.sh`, `menu.sh`, `shell.d/` and `installers/`. envsetup runs this code with the user's rights. |
 | `~/.local/share/envsetup`, or `$XDG_DATA_HOME/envsetup` | The copy of `shell/` that new shells load, and its `version` file. |
 | `~/.local/state/envsetup/installed`, or `$XDG_STATE_HOME/envsetup/installed` | The tools that envsetup installed. |
 

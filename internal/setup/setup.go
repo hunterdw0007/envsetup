@@ -143,7 +143,11 @@ func (s *Setup) Quiet(name string, args ...string) error {
 func (s *Setup) Environ() []string { return s.environ(os.Environ()) }
 
 func (s *Setup) environ(base []string) []string {
-	return append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp, "ENVSETUP_MENU_CONFIG="+s.MenuFile())
+	env := append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp, "ENVSETUP_MENU_CONFIG="+s.MenuFile())
+	if s.DryRun && readlink(s.State+"/config.sh") == s.Clone+"/config.sh" {
+		env = append(env, "ENVSETUP_REPO_CONFIG="+s.UserConfig)
+	}
+	return env
 }
 
 var geteuid = os.Geteuid

@@ -240,7 +240,7 @@ func copyTree(src, dst string) {
 func (s *Setup) RunStep(step func() error) {
 	s.asked = ""
 	err := step()
-	if err == nil {
+	if err == nil || errors.Is(err, ErrCancelled) {
 		return
 	}
 	var ee *exec.ExitError

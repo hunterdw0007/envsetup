@@ -227,6 +227,38 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 	}
 }
 
+func TestScriptConfirmListMatchesFakeGum(t *testing.T) {
+	gum, err := filepath.Abs("../../tests/gum.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	setup := func(name string) {
+		t.Setenv("SMOKE_LOG", filepath.Join(dir, name+".log"))
+		t.Setenv("SMOKE_CONFIRMS", filepath.Join(dir, name+".confirms"))
+		t.Setenv("SMOKE_CHOICES", filepath.Join(dir, name+".choices"))
+		write(t, os.Getenv("SMOKE_CONFIRMS"), "yes\n")
+	}
+	setup("bash")
+	out, err := exec.Command("bash", gum, "pager", "Changes:", "  would add a", "  would ask: b?").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	yes := exec.Command("bash", gum, "confirm", "--default=false", "Go?").Run() == nil
+
+	setup("go")
+	var gotYes, cancelled bool
+	got := capture(t, &os.Stdout, func() {
+		gotYes, cancelled = New().ConfirmList("Changes:", []Line{{Note, "  would add a"}, {Warn, "  would ask: b?"}}, "Go?")
+	})
+	if got != string(out) || gotYes != yes || !yes || cancelled {
+		t.Errorf("printed %q, yes %v, cancelled %v; the fake gum printed %q, yes %v", got, gotYes, cancelled, out, yes)
+	}
+	if g, w := read(t, filepath.Join(dir, "go.log")), read(t, filepath.Join(dir, "bash.log")); g != w || !strings.Contains(w, "gum pager Changes:") {
+		t.Errorf("logged %q, the fake gum logged %q", g, w)
+	}
+}
+
 func pick(text string, ok bool) result { return result{text, ok} }
 
 func toggled(on []string, action string) result {

@@ -79,26 +79,27 @@ envsetup::record_installed ohmyzsh
 		}
 	}
 
-	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
 	if d := diffSnapshots(after, snapshotHome(t)); len(d) > 0 {
 		t.Errorf("the second Uninstall changed %q", d)
 	}
+	if last := u.log[len(u.log)-1]; last != "note: Nothing to change." {
+		t.Errorf("the second Uninstall ended with %q, want that it has nothing to change", last)
+	}
 }
 
 func TestUninstallFreshHome(t *testing.T) {
 	s, u, _ := uninstallTest(t)
 	before := snapshotHome(t)
-	u.answer("yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
 		t.Errorf("Uninstall on a fresh home changed %q", d)
 	}
-	if last := u.log[len(u.log)-1]; last != "plain: - your git user.name and user.email" {
+	if last := u.log[len(u.log)-1]; last != "note: Nothing to change." {
 		t.Errorf("last line = %q", last)
 	}
 }
@@ -111,7 +112,7 @@ func TestUninstallNo(t *testing.T) {
 	if err := s.Uninstall(); err != ErrCancelled {
 		t.Errorf("err = %v, want ErrCancelled", err)
 	}
-	if last := u.log[len(u.log)-1]; last != "plain: Uninstall removed nothing." {
+	if last := u.log[len(u.log)-1]; last != "plain: Nothing changed." {
 		t.Errorf("last line = %q", last)
 	}
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
@@ -225,7 +226,7 @@ func TestUninstallDryRun(t *testing.T) {
 	writeTestFile(t, s.Data+"/shell/init.sh", "")
 	s.DryRun = true
 	before := snapshotHome(t)
-	u.answer("yes", "no", "no", "no", "no", "no")
+	u.answer("no", "no", "no", "no", "no")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +258,7 @@ func TestUninstallDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.log = nil
-	u.answer("yes", "yes", "yes", "yes", "yes")
+	u.answer("yes", "yes", "yes", "yes")
 	if err := s.Uninstall(); err != nil {
 		t.Fatal(err)
 	}

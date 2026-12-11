@@ -43,6 +43,8 @@ type Setup struct {
 	asked     string
 	firstFail string
 	nextSteps []string
+	planning  bool
+	accepted  []string
 	startEnv  []string
 }
 

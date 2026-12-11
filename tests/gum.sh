@@ -32,5 +32,6 @@ write)
 	if [[ ${SMOKE_WRITE-ESC} == ESC ]]; then exit 1; fi
 	printf '%s\n' "$SMOKE_WRITE"
 	;;
+pager) printf '%s\n' "${@:2}" ;;
 style) echo "${*: -1}" ;;
 esac

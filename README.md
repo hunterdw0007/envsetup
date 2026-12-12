@@ -96,16 +96,22 @@ The preview also shows the version that envsetup installed, and whether an updat
 **Extras** shows each tool from `installers/extras/` with its pinned version.
 **Git settings** shows each git setting that **Configure git** writes.
 It marks a setting whose value overrides a different value in your `~/.gitconfig`.
+The first use of **Config repo** clones your config repo.
+After that, **Config repo** opens a list of its files and a Push after each commit item.
+That list has no action.
 
 - Press space to turn the highlighted item on or off.
 - Press enter, h, the left arrow, esc or ctrl+c to save and go back.
-- Press r to save and run the list's action: **Install packages**, **Run installers** or **Configure git**.
+- Press r to save and run the list's action.
+  **Packages** runs **Install packages**.
+  **Installers** and **Extras** run **Run installers**.
+  **Git settings** runs **Configure git**.
 - Press x to save and pick the action from a list.
 - Press / to filter the list. Press esc to close the filter.
 
 Every way out of the list saves, so no change is lost.
 
-The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS` or `ENVSETUP_GIT_SKIP` in `menu.sh`.
+The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS`, `ENVSETUP_GIT_SKIP`, `ENVSETUP_CONFIG_REPO_SKIP` or `ENVSETUP_CONFIG_REPO_PUSH` in `menu.sh`.
 Off on an installer, or on a package of your profile, adds it to `ENVSETUP_SKIP`.
 Off on a package that you added to `ENVSETUP_PACKAGES` removes it from that list.
 Off only stops future installs.
@@ -137,6 +143,7 @@ A dry run keeps your choices until you quit.
 6. **Move dotfiles to XDG dirs**, only if you set `ENVSETUP_XDG_NINJA=1`.
 
 With `ENVSETUP_SHELL=zsh`, **Link shell config** also runs **Set up zsh + oh-my-zsh**.
+**Run everything** shows one [screen of changes](#the-screen-of-changes) for all its actions.
 If one action fails, **Run everything** continues with the next action.
 At the end, a summary shows each action as finished, failed or skipped.
 A dry run shows "would run" in place of "finished".
@@ -168,14 +175,21 @@ Work lite skips **Install packages** and **Run installers**.
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).
 
+</details>
+
 ### The screen of changes
 
 An action that changes the machine first shows a screen with its changes.
 Select Yes to make the changes.
 The default answer is No, and No changes nothing.
+Press y for Yes or n for No.
+The left and right arrows move between the answers.
+Enter selects the highlighted answer.
+Esc also changes nothing.
 The screen lists each later question as "would ask: …".
 The action asks those questions after you select Yes.
 If the action has nothing to change, it says so and asks nothing.
+With `--dry-run`, an action shows the same changes without the question.
 
 **Configure git** marks each git setting on the screen:
 
@@ -183,8 +197,6 @@ If the action has nothing to change, it says so and asks nothing.
 - `=` sets the same value that your `~/.gitconfig` has.
 - `~` changes a value in your `~/.gitconfig`. The screen shows the old and the new value.
 - `+ … (adds to …)` adds a second value to a key that can have several, such as `credential.helper`.
-
-</details>
 
 ### What your shell gets
 
@@ -196,6 +208,33 @@ Every profile except work lite also gets environment variables.
 For example, `git pull` rebases your commits and does not merge.
 Also, `git aa` adds every file that `.gitignore` does not exclude, including `.env` files.
 Read [the git settings](docs/shell.md#git-settings) before you run **Configure git**.
+
+## Moving from 2.x
+
+3.0.0 has two breaking changes:
+
+- The menu is a tree. Nine actions leave the top level.
+- **Uninstall** asks "Remove envsetup from this machine?" on the screen of changes. The default answer is now No, not Yes. With `--dry-run`, **Uninstall** does not ask that question.
+
+Each action keeps its name.
+This table shows where each 2.x action is now:
+
+| 2.x action | Place in 3.0.0 |
+| --- | --- |
+| **Select profile**, **Preview everything**, **Run everything** | The top level |
+| **Paste config**, **Edit config** | **Config** |
+| **Link shell config**, **Set up zsh + oh-my-zsh**, **Move dotfiles to XDG dirs** | **Shell** |
+| **Configure git**, **Set up SSH key** | **Git** |
+| **Install packages** | Press r in **Packages**, under **Software** |
+| **Run installers** | Press r in **Installers** or **Extras**, under **Software** |
+| **Check status**, **Uninstall**, **Quit** | The top level |
+
+You also see these changes:
+
+- The menu saves your choices in `~/.config/envsetup/menu.sh`. A setting in `config.sh` still wins.
+- New shells load the `shell.d` files of your config repo. **Run installers** also runs the `installers` files of your config repo. See [docs/customizing.md](docs/customizing.md#shell-files-and-installers-in-your-config-repo).
+
+[Use the menu](#use-the-menu) and [The screen of changes](#the-screen-of-changes) explain the rest of the new menu.
 
 ## Supported systems
 
@@ -235,7 +274,7 @@ The menu saves its choices to `~/.config/envsetup/menu.sh`.
 envsetup rewrites that file, so do not edit it.
 `config.sh` loads after `menu.sh`, so a setting in `config.sh` wins.
 
-The fastest way is **Paste config** in the menu.
+The fastest way is **Paste config**, under **Config** in the menu.
 Paste your settings or shell code into the text box.
 Save or cancel with the keys that the menu shows under the box.
 Then pick where the text goes:

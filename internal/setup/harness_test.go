@@ -249,6 +249,7 @@ type fakeUI struct {
 	t       *testing.T
 	answers []string
 	log     []string
+	items   map[string][]ui.Option
 }
 
 func newFakeUI(t *testing.T) *fakeUI {
@@ -340,6 +341,10 @@ func (u *fakeUI) Write(header string) (string, bool) {
 func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string) {
 	u.t.Helper()
 	a := u.next("toggle: " + header + " [" + strings.Join(on, ",") + "]")
+	if u.items == nil {
+		u.items = map[string][]ui.Option{}
+	}
+	u.items[header] = items
 	if a == cancel {
 		return on, ""
 	}

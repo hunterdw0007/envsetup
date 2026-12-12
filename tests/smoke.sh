@@ -659,7 +659,7 @@ check "  ...and changed nothing in \$HOME" [ "$(snapshot "$h")" = "$before" ]
 ((failures)) && show $W/status.out
 sed -i '/^# >>> envsetup >>>$/,/^# <<< envsetup <<<$/d' "$h/.bashrc"
 check "without the ~/.bashrc block: exited 1" not status
-check "  ...and said the block is missing" grep -qx "missing  $h/.bashrc has no envsetup block. Select Link shell config" $W/status.out
+check "  ...and said the block is missing" grep -qx "missing  $h/.bashrc has no envsetup block. Select Shell, then Link shell config" $W/status.out
 check "  ...on the only missing line" [ "$(grep -c '^missing ' $W/status.out)" = 1 ]
 check "Check status in the menu: exited 0" run_menu "$h" status quit
 check "  ...and said the block is missing" grep -qF "missing  $h/.bashrc has no envsetup block" "$h/setup.out"

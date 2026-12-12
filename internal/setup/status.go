@@ -29,7 +29,7 @@ func (s *Setup) Status() (int, error) {
 	if b, err := os.ReadFile(s.Data + "/version"); isFile(s.Data+"/version") && err == nil {
 		l.line("ok", "new shells use "+strings.TrimRight(string(b), "\n")+" ("+newest+")")
 	} else {
-		l.line("missing", "no copy of shell/ in "+s.Data+". Select Link shell config ("+newest+")")
+		l.line("missing", "no copy of shell/ in "+s.Data+". Select Shell, then Link shell config ("+newest+")")
 	}
 
 	profile, mode := s.ReadState("profile", ""), s.ReadState("mode", "full")
@@ -56,14 +56,14 @@ func (s *Setup) Status() (int, error) {
 		if b, err := os.ReadFile(rc); err == nil && strings.Contains(string(b), RCBegin) {
 			l.line("ok", rc+" has the envsetup block")
 		} else {
-			l.line("missing", rc+" has no envsetup block. Select Link shell config")
+			l.line("missing", rc+" has no envsetup block. Select Shell, then Link shell config")
 		}
 	}
 
 	if s.GitIncluded() {
 		l.line("ok", s.Home+"/.gitconfig includes "+s.GitFile)
 	} else {
-		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Configure git")
+		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Git, then Configure git")
 	}
 
 	if isDir(s.Clone + "/.git") {

@@ -66,6 +66,17 @@ func (s *Setup) PkgManager() string {
 	return out
 }
 
+func (s *Setup) PkgManagers() []string {
+	out, _ := s.libOutput("envsetup::pkg_managers")
+	return strings.Fields(out)
+}
+
+func pkgTag(pkg string) (manager, name string, ok bool) {
+	manager, name, ok = strings.Cut(pkg, ":")
+	_, known := searchCmds[manager]
+	return manager, name, ok && known
+}
+
 func (s *Setup) PkgName(manager, pkg string) string {
 	out, _ := s.libOutput("envsetup::pkg_name", manager, pkg)
 	return out

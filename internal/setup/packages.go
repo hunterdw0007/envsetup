@@ -1,8 +1,10 @@
 package setup
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hunterdw0007/envsetup/internal/ui"
@@ -18,27 +20,65 @@ func (s *Setup) InstallPackages() error {
 		s.Fail("No supported package manager found.")
 		return ErrFailed
 	}
-	var names []string
+	managers := s.PkgManagers()
+	pkgs, skipped := s.packagesByManager(manager, managers)
+	for _, pkg := range skipped {
+		m, _, _ := pkgTag(pkg)
+		s.Note("Skipping " + pkg + ": this machine has no " + m + ".")
+	}
+	names := map[string][]string{}
+	total := 0
+	for m, list := range pkgs {
+		for _, pkg := range list {
+			if name := s.PkgName(m, pkg); name != "" {
+				names[m] = append(names[m], name)
+				total++
+			}
+		}
+	}
+	if total == 0 {
+		if len(skipped) == 0 {
+			s.Warn("No packages listed for " + s.Cfg.Profile + ".")
+		}
+		return nil
+	}
+	var first error
+	for _, m := range managers {
+		if len(names[m]) == 0 {
+			continue
+		}
+		if m == "dnf" {
+			if err := s.enableEPEL(); err != nil {
+				first = cmp.Or(first, err)
+				continue
+			}
+		}
+		if s.DryRun {
+			s.wouldInstall(m, names[m])
+			continue
+		}
+		s.UI.Print(ui.Step, "Installing with "+m+": "+strings.Join(names[m], " "))
+		if err := s.PkgInstall(m, pkgs[m]...); err != nil {
+			first = cmp.Or(first, err)
+		}
+	}
+	return first
+}
+
+func (s *Setup) packagesByManager(manager string, managers []string) (map[string][]string, []string) {
+	pkgs := map[string][]string{}
+	var skipped []string
 	for _, pkg := range s.Cfg.ResolvedPackages {
-		if name := s.PkgName(manager, pkg); name != "" {
-			names = append(names, name)
+		m, _, tagged := pkgTag(pkg)
+		if !tagged {
+			m = manager
+		} else if !slices.Contains(managers, m) {
+			skipped = append(skipped, pkg)
+			continue
 		}
+		pkgs[m] = append(pkgs[m], pkg)
 	}
-	if len(names) == 0 {
-		s.Warn("No packages listed for " + s.Cfg.Profile + ".")
-		return nil
-	}
-	if manager == "dnf" {
-		if err := s.enableEPEL(); err != nil {
-			return err
-		}
-	}
-	if s.DryRun {
-		s.wouldInstall(manager, names)
-		return nil
-	}
-	s.UI.Print(ui.Step, "Installing with "+manager+": "+strings.Join(names, " "))
-	return s.PkgInstall(manager, s.Cfg.ResolvedPackages...)
+	return pkgs, skipped
 }
 
 func (s *Setup) wouldInstall(manager string, names []string) {

@@ -29,7 +29,7 @@ The name, the meaning and the default of each setting are part of the API.
 | --- | --- | --- |
 | `ENVSETUP_PROFILE` | The profile from the menu: `home` or `work`. | The profile of this machine. `config.sh` reads it. |
 | `ENVSETUP_MODE` | `full`. For `work`, the mode from the menu: `full` or `lite`. | The mode of this machine. `config.sh` reads it. |
-| `ENVSETUP_PACKAGES` | `packages/common.txt` + `packages/<profile>.txt` | The packages that **Install packages** installs. |
+| `ENVSETUP_PACKAGES` | `packages/common.txt` + `packages/<profile>.txt` | The packages that **Install packages** installs. A plain name is a Debian name, and `packages/names.txt` maps it. `manager:name`, such as `brew:ripgrep`, installs only with that manager. The managers are `apt`, `dnf`, `zypper`, `pacman`, `apk`, `brew` and `nix`. |
 | `ENVSETUP_GIT_CONFIG` | `git/gitconfig`, as `key=value`. | The git settings that **Configure git** writes. Later entries win. |
 | `ENVSETUP_GIT_SKIP` | Empty. | The keys of the git settings that **Configure git** leaves out, such as `alias.aa`. |
 | `ENVSETUP_INSTALLER_DIRS` | `installers/common` + `installers/<profile>`, + `installers/` in the config repo if it has one | The folders of scripts that **Run installers** runs. |
@@ -97,6 +97,7 @@ The names of these menu actions are part of the API:
 - **Set up SSH key**
 - **Packages**
 - **Install packages**
+- **Search packages**
 - **Installers**
 - **Run installers**
 - **Extras**
@@ -139,7 +140,7 @@ They can change while users test the menu.
 | `git/settings` | **Git settings**, with the action **Configure git** |
 | `git/ssh` | **Set up SSH key** |
 | `software` | **Software** (group) |
-| `software/packages` | **Packages**, with the action **Install packages** |
+| `software/packages` | **Packages**, with the actions **Install packages** and **Search packages** |
 | `software/installers` | **Installers**, with the action **Run installers** |
 | `software/extras` | **Extras**, with the action **Run installers** |
 | `status` | **Check status** |

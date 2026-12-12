@@ -95,19 +95,27 @@ func (s *Setup) Status() (int, error) {
 
 func (s *Setup) statusPackages(l *statusLines) {
 	manager, _ := output(s.Lib("envsetup::pkg_manager"), true)
-	pkgs := s.Cfg.ResolvedPackages
-	before := l.missing
 	if manager == "" {
-		l.line("missing", fmt.Sprintf("no supported package manager, so envsetup cannot check %d packages", len(pkgs)))
-	} else {
-		for _, pkg := range pkgs {
-			if name := s.PkgName(manager, pkg); name != "" && !s.pkgInstalled(manager, name) {
+		l.line("missing", fmt.Sprintf("no supported package manager, so envsetup cannot check %d packages", len(s.Cfg.ResolvedPackages)))
+		return
+	}
+	managers := s.PkgManagers()
+	pkgs, skipped := s.packagesByManager(manager, managers)
+	before, checked := l.missing, 0
+	for _, m := range managers {
+		for _, pkg := range pkgs[m] {
+			checked++
+			if name := s.PkgName(m, pkg); name != "" && !s.pkgInstalled(m, name) {
 				l.line("missing", "package "+pkg+" is not installed. Select Software, then Packages, then Install packages")
 			}
 		}
 	}
-	if before == l.missing {
-		l.line("ok", fmt.Sprintf("all %d packages are installed", len(pkgs)))
+	for _, pkg := range skipped {
+		m, _, _ := pkgTag(pkg)
+		l.line("skipped", "package "+pkg+": this machine has no "+m)
+	}
+	if before == l.missing && (checked > 0 || len(skipped) == 0) {
+		l.line("ok", fmt.Sprintf("all %d packages are installed", checked))
 	}
 }
 

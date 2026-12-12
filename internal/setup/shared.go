@@ -3,7 +3,6 @@ package setup
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -74,7 +73,8 @@ func (s *Setup) PkgManagers() []string {
 
 func pkgTag(pkg string) (manager, name string, ok bool) {
 	manager, name, ok = strings.Cut(pkg, ":")
-	return manager, name, ok && slices.Contains([]string{"apt", "dnf", "zypper", "pacman", "apk", "brew", "nix"}, manager)
+	_, known := searchCmds[manager]
+	return manager, name, ok && known
 }
 
 func (s *Setup) PkgName(manager, pkg string) string {

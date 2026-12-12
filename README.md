@@ -89,14 +89,8 @@ The header then names your profile, your mode and the group that you are in.
 - Press esc at the top level, or ctrl+c anywhere, to close the menu.
 
 **Packages**, **Installers**, **Extras** and **Git settings** open a list of items that you turn on or off.
-**Packages** shows each package for your profile.
+**Packages** shows each package for your profile, and each package that you added.
 The preview names the package manager and the package's name for it.
-Its action **Search packages** asks for a word and searches every package manager on the machine.
-Each result shows its manager.
-envsetup saves a found package with its manager, such as `brew:ripgrep`.
-It installs that package only where the manager exists, and skips it elsewhere.
-Search changes nothing on the machine, so it also works in a dry run.
-brew, nix, dnf and zypper may use the network to search.
 **Installers** shows each installer with its pinned version.
 The preview also shows the version that envsetup installed, and whether an update is waiting.
 **Extras** shows each tool from `installers/extras/` with its pinned version.
@@ -113,9 +107,20 @@ That list has no action.
   **Installers** and **Extras** run **Run installers**.
   **Git settings** runs **Configure git**.
 - Press x to save and pick the action from a list.
+  **Packages** also has **Search packages** there.
 - Press / to filter the list. Press esc to close the filter.
 
 Every way out of the list saves, so no change is lost.
+
+**Search packages** asks for a word.
+Then it searches each package manager on the machine for that word.
+Each result shows its manager.
+The results that you turn on join the Packages list as `manager:name`, such as `brew:ripgrep`.
+The managers are `apt`, `dnf`, `zypper`, `pacman`, `apk`, `brew` and `nix`.
+A package with a manager installs only with that manager.
+On a machine without that manager, **Install packages** skips the package and says so.
+Search changes nothing on the machine, so it also works in a dry run.
+brew, nix, dnf and zypper may use the network to search.
 
 The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS`, `ENVSETUP_GIT_SKIP`, `ENVSETUP_CONFIG_REPO_SKIP` or `ENVSETUP_CONFIG_REPO_PUSH` in `menu.sh`.
 Off on an installer, or on a package of your profile, adds it to `ENVSETUP_SKIP`.
@@ -176,7 +181,8 @@ Work lite skips **Install packages** and **Run installers**.
 - **Check status** checks what envsetup set up on this machine.
   It changes nothing.
   `./setup.sh --status` runs the same check without the menu.
-  Each line starts with "ok" or "missing".
+  Each line starts with "ok", "missing" or "skipped".
+  "skipped" marks a package for a package manager that this machine does not have.
   `--status` exits 1 if any line is "missing".
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).

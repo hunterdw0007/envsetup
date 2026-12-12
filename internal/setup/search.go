@@ -98,9 +98,14 @@ func (s *Setup) SearchPackages() error {
 		s.Warn("A search term cannot start with -.")
 		return nil
 	}
+	s.Note("Searching " + strings.Join(managers, ", ") + " for " + term + "...")
 	var results []ui.Option
 	for _, m := range managers {
-		out, _ := output(s.Cmd(searchCmds[m][0], append(slices.Clone(searchCmds[m][1:]), term)...), true)
+		word := term
+		if slices.Contains([]string{"apt", "pacman", "nix"}, m) {
+			word = regexp.QuoteMeta(term)
+		}
+		out, _ := output(s.Cmd(searchCmds[m][0], append(slices.Clone(searchCmds[m][1:]), word)...), true)
 		for _, f := range parseSearch(m, out) {
 			if v := m + ":" + f.name; !slices.ContainsFunc(results, func(o ui.Option) bool { return o.Value == v }) {
 				results = append(results, ui.Option{Value: v, Desc: f.desc})
@@ -126,7 +131,7 @@ func (s *Setup) SearchPackages() error {
 	}
 	s.LoadConfig(s.Cfg.Profile, s.Cfg.Mode)
 	if lost := slices.DeleteFunc(picked, func(p string) bool { return slices.Contains(s.Cfg.Packages, p) }); len(lost) > 0 {
-		s.Warn("config.sh replaces ENVSETUP_PACKAGES, so envsetup does not install "+strings.Join(lost, " ")+".",
+		s.Warn("config.sh sets ENVSETUP_PACKAGES, so envsetup does not install "+strings.Join(lost, " ")+".",
 			"Change it with Edit config, under Config.")
 	}
 	return s.TogglePackages()

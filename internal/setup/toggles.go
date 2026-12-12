@@ -181,7 +181,7 @@ func (s *Setup) packageItems() []ui.Option {
 }
 
 func (s *Setup) TogglePackages() error {
-	items := s.packageItems()
+	items, menuAdded := s.packageItems(), s.readMenu()["ENVSETUP_PACKAGES"]
 	save := func(on []string) settings {
 		var off, drop []string
 		for _, o := range items {
@@ -193,9 +193,12 @@ func (s *Setup) TogglePackages() error {
 				drop = append(drop, pkg)
 			}
 		}
-		added := slices.DeleteFunc(slices.Clone(s.Cfg.Packages), func(p string) bool {
-			return slices.Contains(s.Cfg.ProfilePackages, p) || slices.Contains(drop, p)
-		})
+		for _, pkg := range drop {
+			if !slices.Contains(menuAdded, pkg) {
+				s.Warn("config.sh adds "+pkg+" to ENVSETUP_PACKAGES, so envsetup cannot turn it off.", "Change it with Edit config, under Config.")
+			}
+		}
+		added := slices.DeleteFunc(slices.Clone(menuAdded), func(p string) bool { return slices.Contains(drop, p) })
 		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off), "ENVSETUP_PACKAGES": added}
 	}
 	return s.toggleList("Packages", items, s.Cfg.ResolvedPackages, save,
@@ -269,5 +272,5 @@ printf %s "${_envsetup_v[*]}"`, "envsetup", s.cfgProfile(), s.cfgMode(), s.UserC
 	c.Env = append(c.Env, "ENVSETUP_MENU_CONFIG="+probe)
 	c.Stdin = nil
 	out, _ := output(c, true)
-	return out != "envsetup-probe"
+	return !slices.Contains(strings.Fields(out), "envsetup-probe")
 }

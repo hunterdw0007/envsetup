@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -160,6 +161,14 @@ func TestSearchDryRunAndNoResults(t *testing.T) {
 	if !slices.Contains(u.log, "note:   would save ENVSETUP_PACKAGES in "+s.State+"/menu.sh") || !slices.Contains(s.Cfg.ResolvedPackages, "apt:ripgrep") {
 		t.Errorf("the dry run lost the choice: %q\n%s", s.Cfg.ResolvedPackages, strings.Join(u.log, "\n"))
 	}
+	f.set("apt-cache", fakeCmd{})
+	u.answer("lib(")
+	if err := s.SearchPackages(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(pkgCalls(f, "apt-cache"), `apt-cache search --names-only lib\(`) || !slices.Contains(u.log, "note: Searching apt for lib(...") {
+		t.Errorf("the term was not escaped for apt, or no note: %q\n%s", pkgCalls(f, "apt-cache"), strings.Join(u.log, "\n"))
+	}
 	u.answer("-rf")
 	if err := s.SearchPackages(); err != nil || !slices.Contains(u.log, "warn: A search term cannot start with -.") {
 		t.Errorf("a term with - = %v:\n%s", err, strings.Join(u.log, "\n"))
@@ -177,7 +186,7 @@ func TestSearchConfigReplaces(t *testing.T) {
 	if err := s.SearchPackages(); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(u.log, "warn: config.sh replaces ENVSETUP_PACKAGES, so envsetup does not install apt:ripgrep.") {
+	if !slices.Contains(u.log, "warn: config.sh sets ENVSETUP_PACKAGES, so envsetup does not install apt:ripgrep.") {
 		t.Errorf("no warning:\n%s", strings.Join(u.log, "\n"))
 	}
 }
@@ -193,4 +202,39 @@ func TestPackagesSearchAction(t *testing.T) {
 	if !menuLogged(u, "input: Search apt for a package.") {
 		t.Errorf("Search packages did not ask for a term:\n%s", strings.Join(u.log, "\n"))
 	}
+}
+
+func TestStatusTaggedPackages(t *testing.T) {
+	s, _, f := menuSetup(t, "home", "full")
+	statusReady(t, s, f)
+	fakeScript(t, f, "dpkg-query", "for p; do :; done\n[ \"$p\" = mytool ] || echo 'install ok installed'\n")
+	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_PACKAGES+=(apt:mytool dnf:hello)\n")
+	missing, out := menuStatus(t, s)
+	for _, want := range []string{
+		"missing  package apt:mytool is not installed. Select Software, then Packages, then Install packages\n",
+		"skipped  package dnf:hello: this machine has no dnf\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	if missing != 1 || strings.Contains(out, "packages are installed") {
+		t.Errorf("missing = %d, want 1 and no ok line for packages:\n%s", missing, out)
+	}
+
+	fakeScript(t, f, "dpkg-query", "echo 'install ok installed'\n")
+	missing, out = menuStatus(t, s)
+	if want := fmt.Sprintf("ok       all %d packages are installed\n", len(s.Cfg.ResolvedPackages)-1); missing != 0 || !strings.Contains(out, want) {
+		t.Errorf("missing = %d, want 0 and %q:\n%s", missing, want, out)
+	}
+}
+
+func TestInstallOnlySkippedPackages(t *testing.T) {
+	s, u, f := newTestSetup(t, "home", "full")
+	onlyManager(f, "apt")
+	s.Cfg.ResolvedPackages = []string{"dnf:hello"}
+	if err := s.InstallPackages(); err != nil {
+		t.Fatal(err)
+	}
+	checkUILog(t, u.log, []string{"note: Skipping dnf:hello: this machine has no dnf."})
 }

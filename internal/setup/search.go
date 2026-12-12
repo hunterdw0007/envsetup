@@ -108,7 +108,7 @@ func (s *Setup) SearchPackages() error {
 		out, _ := output(s.Cmd(searchCmds[m][0], append(slices.Clone(searchCmds[m][1:]), word)...), true)
 		for _, f := range parseSearch(m, out) {
 			if v := m + ":" + f.name; !slices.ContainsFunc(results, func(o ui.Option) bool { return o.Value == v }) {
-				results = append(results, ui.Option{Value: v, Desc: f.desc})
+				results = append(results, ui.Option{Value: v, Desc: f.desc, Preview: f.desc})
 			}
 		}
 	}

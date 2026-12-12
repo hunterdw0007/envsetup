@@ -116,11 +116,12 @@ Every way out of the list saves, so no change is lost.
 Then it searches each package manager on the machine for that word.
 Each result shows its manager.
 The results that you turn on join the Packages list as `manager:name`, such as `brew:ripgrep`.
-The managers are `apt`, `dnf`, `zypper`, `pacman`, `apk`, `brew` and `nix`.
-A package with a manager installs only with that manager.
+The `manager:` part is the manager tag.
+The manager tags are `apt`, `dnf`, `zypper`, `pacman`, `apk`, `brew` and `nix`.
+A package that has a manager tag installs only with that manager.
 On a machine without that manager, **Install packages** skips the package and says so.
 Search changes nothing on the machine, so it also works in a dry run.
-brew, nix, dnf and zypper may use the network to search.
+**Search packages** may use the network for brew, nix, dnf and zypper.
 
 The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS`, `ENVSETUP_GIT_SKIP`, `ENVSETUP_CONFIG_REPO_SKIP` or `ENVSETUP_CONFIG_REPO_PUSH` in `menu.sh`.
 Off on an installer, or on a package of your profile, adds it to `ENVSETUP_SKIP`.
@@ -128,7 +129,11 @@ Off on a package that you added to `ENVSETUP_PACKAGES` removes it from that list
 Off only stops future installs.
 envsetup removes nothing from the machine.
 If your `config.sh` sets the same setting, `config.sh` wins.
+This is true for `=` and for `+=`.
 The list then says so and saves no change to that setting.
+`ENVSETUP_PACKAGES` differs, because `menu.sh` also adds to it with `+=`.
+A `+=` to `ENVSETUP_PACKAGES` in `config.sh` does not stop the list from saving.
+The list cannot turn off a package that `config.sh` adds, and it warns you.
 A dry run keeps your choices until you quit.
 
 | Item | Actions |
@@ -182,7 +187,7 @@ Work lite skips **Install packages** and **Run installers**.
   It changes nothing.
   `./setup.sh --status` runs the same check without the menu.
   Each line starts with "ok", "missing" or "skipped".
-  "skipped" marks a package for a package manager that this machine does not have.
+  "skipped" marks a package that has a manager tag for a manager that this machine does not have.
   `--status` exits 1 if any line is "missing".
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).

@@ -114,15 +114,22 @@ func TestExtrasConfigWins(t *testing.T) {
 	}
 }
 
-func TestConfigSetsOnlyReplace(t *testing.T) {
+func TestConfigSetsSeesAppend(t *testing.T) {
 	s, _, f := newTestSetup(t, "home", "full")
 	f.realGit()
 	if s.configSets("ENVSETUP_GIT_SKIP") {
 		t.Error("configSets without config.sh = true")
 	}
-	writeTestFile(t, s.UserConfig, "ENVSETUP_GIT_SKIP+=(pull.rebase)\nENVSETUP_EXTRAS=(uv)\n")
-	if s.configSets("ENVSETUP_GIT_SKIP") || !s.configSets("ENVSETUP_EXTRAS") {
-		t.Error("configSets counted the += in config.sh, or missed the = in config.sh")
+	writeTestFile(t, s.UserConfig, "ENVSETUP_GIT_SKIP+=(pull.rebase)\nENVSETUP_PACKAGES+=(mine)\n")
+	if !s.configSets("ENVSETUP_GIT_SKIP") || s.configSets("ENVSETUP_EXTRAS") {
+		t.Error("configSets missed the += in config.sh, or saw a setting that config.sh does not set")
+	}
+	if s.configSets("ENVSETUP_PACKAGES") {
+		t.Error("configSets counted the += to ENVSETUP_PACKAGES in config.sh")
+	}
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES=(mine)\n")
+	if !s.configSets("ENVSETUP_PACKAGES") {
+		t.Error("configSets missed the = to ENVSETUP_PACKAGES in config.sh")
 	}
 }
 

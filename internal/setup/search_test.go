@@ -191,6 +191,22 @@ func TestSearchConfigReplaces(t *testing.T) {
 	}
 }
 
+func TestSearchSkipsListedPick(t *testing.T) {
+	s, u, f := newTestSetup(t, "home", "full")
+	f.realGit()
+	onlyManager(f, "apt")
+	f.set("apt-cache", fakeCmd{Out: searchOutputs["apt"]})
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES+=(apt:ripgrep)\n")
+	s.LoadConfig("home", "full")
+	u.answer("ripgrep", "apt:ripgrep,apt:ripgrep-all", cancel)
+	if err := s.SearchPackages(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.readMenu()["ENVSETUP_PACKAGES"]; !slices.Equal(got, []string{"apt:ripgrep-all"}) {
+		t.Errorf("menu.sh ENVSETUP_PACKAGES = %q, want only apt:ripgrep-all", got)
+	}
+}
+
 func TestPackagesSearchAction(t *testing.T) {
 	s, u, f := newTestSetup(t, "home", "full")
 	f.realGit()
@@ -227,6 +243,12 @@ func TestStatusTaggedPackages(t *testing.T) {
 	if want := fmt.Sprintf("ok       all %d packages are installed\n", len(s.Cfg.ResolvedPackages)-1); missing != 0 || !strings.Contains(out, want) {
 		t.Errorf("missing = %d, want 0 and %q:\n%s", missing, want, out)
 	}
+
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES=(dnf:hello)\n")
+	missing, out = menuStatus(t, s)
+	if missing != 0 || !strings.Contains(out, "skipped  package dnf:hello") || strings.Contains(out, "packages are installed") {
+		t.Errorf("missing = %d, want 0, a skipped line and no ok line for packages:\n%s", missing, out)
+	}
 }
 
 func TestInstallOnlySkippedPackages(t *testing.T) {
@@ -237,4 +259,29 @@ func TestInstallOnlySkippedPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkUILog(t, u.log, []string{"note: Skipping dnf:hello: this machine has no dnf."})
+}
+
+func TestInstallEPELFailsOtherManagerInstalls(t *testing.T) {
+	s, u, f := newTestSetup(t, "home", "full")
+	fakeOSRelease(t, s, map[string]string{"ID": "rocky", "ID_LIKE": "rhel centos fedora"})
+	asUser(t, 0)
+	onlyManager(f, "dnf")
+	f.set("apk", fakeCmd{})
+	f.set("sudo", fakeCmd{Real: "/usr/bin/env"})
+	f.set("rpm", fakeCmd{Code: 1})
+	f.set("crb", fakeCmd{Code: 1})
+	u.answer("yes")
+	s.Cfg.ResolvedPackages = []string{"vim", "apk:jq"}
+	if err := s.InstallPackages(); err == nil {
+		t.Error("InstallPackages = nil, want the crb error")
+	}
+	got := pkgCalls(f, "dnf", "crb", "apk")
+	for _, want := range []string{"dnf install -y epel-release", "crb enable", "apk add jq"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("calls = %q, want %q", got, want)
+		}
+	}
+	if slices.ContainsFunc(got, func(c string) bool { return strings.Contains(c, "vim") }) {
+		t.Errorf("dnf installed vim after the EPEL error: %q", got)
+	}
 }

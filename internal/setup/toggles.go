@@ -272,5 +272,8 @@ printf %s "${_envsetup_v[*]}"`, "envsetup", s.cfgProfile(), s.cfgMode(), s.UserC
 	c.Env = append(c.Env, "ENVSETUP_MENU_CONFIG="+probe)
 	c.Stdin = nil
 	out, _ := output(c, true)
-	return !slices.Contains(strings.Fields(out), "envsetup-probe")
+	if setting == "ENVSETUP_PACKAGES" {
+		return !slices.Contains(strings.Fields(out), "envsetup-probe")
+	}
+	return out != "envsetup-probe"
 }

@@ -248,7 +248,9 @@ envsetup::pkg_install() {
 	esac
 	for pkg; do
 		name=$(envsetup::pkg_name "$manager" "$pkg")
-		if [[ -z "$name" ]]; then
+		if [[ -z "$name" && "$pkg" == ?*:* && "${pkg%%:*}" != "$manager" ]]; then
+			echo "Skipping $pkg: envsetup installs it only with ${pkg%%:*}." >&2
+		elif [[ -z "$name" ]]; then
 			echo "Skipping $pkg: $manager needs no package for it." >&2
 		else
 			pkgs+=("$pkg") names+=("$prefix$name")

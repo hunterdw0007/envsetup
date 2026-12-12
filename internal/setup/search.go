@@ -122,7 +122,7 @@ func (s *Setup) SearchPackages() error {
 	}
 	added := s.readMenu()["ENVSETUP_PACKAGES"]
 	for _, p := range picked {
-		if !slices.Contains(added, p) {
+		if !slices.Contains(added, p) && !slices.Contains(s.Cfg.Packages, p) {
 			added = append(added, p)
 		}
 	}

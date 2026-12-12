@@ -114,7 +114,7 @@ func (s *Setup) statusPackages(l *statusLines) {
 		m, _, _ := pkgTag(pkg)
 		l.line("skipped", "package "+pkg+": this machine has no "+m)
 	}
-	if before == l.missing {
+	if before == l.missing && (checked > 0 || len(skipped) == 0) {
 		l.line("ok", fmt.Sprintf("all %d packages are installed", checked))
 	}
 }

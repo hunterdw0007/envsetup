@@ -120,9 +120,16 @@ func TestConfigSetsSeesAppend(t *testing.T) {
 	if s.configSets("ENVSETUP_GIT_SKIP") {
 		t.Error("configSets without config.sh = true")
 	}
-	writeTestFile(t, s.UserConfig, "ENVSETUP_GIT_SKIP+=(pull.rebase)\n")
+	writeTestFile(t, s.UserConfig, "ENVSETUP_GIT_SKIP+=(pull.rebase)\nENVSETUP_PACKAGES+=(mine)\n")
 	if !s.configSets("ENVSETUP_GIT_SKIP") || s.configSets("ENVSETUP_EXTRAS") {
 		t.Error("configSets missed the += in config.sh, or saw a setting that config.sh does not set")
+	}
+	if s.configSets("ENVSETUP_PACKAGES") {
+		t.Error("configSets counted the += to ENVSETUP_PACKAGES in config.sh")
+	}
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES=(mine)\n")
+	if !s.configSets("ENVSETUP_PACKAGES") {
+		t.Error("configSets missed the = to ENVSETUP_PACKAGES in config.sh")
 	}
 }
 
@@ -433,7 +440,7 @@ func TestPackagesDuplicateAndCase(t *testing.T) {
 	if err := s.TogglePackages(); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_PACKAGES+=(mine mine)\n"; got != want {
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_PACKAGES+=(mine mine git)\n"; got != want {
 		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)
 	}
 	if slices.Contains(s.Cfg.ResolvedPackages, "Mine") || !slices.Contains(s.Cfg.ResolvedPackages, "mine") || slices.Contains(s.Cfg.Skip, "mine") {
@@ -458,24 +465,36 @@ func TestSoftwareListsInLite(t *testing.T) {
 func TestPackagesConfigWins(t *testing.T) {
 	s, u, _ := menuSetup(t, "home", "full")
 	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES+=(mine)\n")
+	writeTestFile(t, s.MenuFile(), MenuHeader+"\nENVSETUP_PACKAGES+=(apt:ripgrep)\n")
 	s.LoadConfig("home", "full")
-	u.answer(allBut(s.Cfg.ResolvedPackages, "mine", "tig"))
+	u.answer(allBut(s.Cfg.ResolvedPackages, "mine", "tig", "apt:ripgrep"))
 	if err := s.TogglePackages(); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_SKIP=(tig)\n"; got != want {
-		t.Errorf("menu.sh:\n%s\nwant:\n%s", got, want)
+	if got, want := readTestFile(t, s.MenuFile()), MenuHeader+"\nENVSETUP_PACKAGES+=()\nENVSETUP_SKIP=(tig)\n"; got != want {
+		t.Errorf("+= in config.sh: menu.sh:\n%s\nwant:\n%s", got, want)
+	}
+	if !slices.Contains(u.log, "warn: config.sh adds mine to ENVSETUP_PACKAGES, so envsetup cannot turn it off.") || menuLogged(u, "note: config.sh sets") {
+		t.Errorf("+= in config.sh: want one warning about mine and no note:\n%s", strings.Join(u.log, "\n"))
+	}
+	if !slices.Contains(s.Cfg.ResolvedPackages, "mine") || slices.Contains(s.Cfg.AllPackages, "apt:ripgrep") || slices.Contains(s.Cfg.ResolvedPackages, "tig") {
+		t.Errorf("packages = %q, want mine on, apt:ripgrep gone and tig off", s.Cfg.ResolvedPackages)
+	}
+
+	writeTestFile(t, s.UserConfig, "ENVSETUP_PACKAGES=(git mine)\n")
+	s.LoadConfig("home", "full")
+	u.log = nil
+	u.answer("git")
+	if err := s.TogglePackages(); err != nil {
+		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"note: config.sh sets ENVSETUP_PACKAGES.",
-		"warn: envsetup did not save ENVSETUP_PACKAGES, because config.sh sets it. Change it with Edit config, under Config.",
+		"warn: config.sh adds mine to ENVSETUP_PACKAGES, so envsetup cannot turn it off.",
 	} {
 		if !slices.Contains(u.log, want) {
-			t.Errorf("no %q in:\n%s", want, strings.Join(u.log, "\n"))
+			t.Errorf("= in config.sh: no %q in:\n%s", want, strings.Join(u.log, "\n"))
 		}
-	}
-	if !slices.Contains(s.Cfg.ResolvedPackages, "mine") || slices.Contains(s.Cfg.ResolvedPackages, "tig") {
-		t.Errorf("packages = %q, want mine on and tig off", s.Cfg.ResolvedPackages)
 	}
 }
 

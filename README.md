@@ -89,7 +89,7 @@ The header then names your profile, your mode and the group that you are in.
 - Press esc at the top level, or ctrl+c anywhere, to close the menu.
 
 **Packages**, **Installers**, **Extras** and **Git settings** open a list of items that you turn on or off.
-**Packages** shows each package for your profile.
+**Packages** shows each package for your profile, and each package that you added.
 The preview names the package manager and the package's name for it.
 **Installers** shows each installer with its pinned version.
 The preview also shows the version that envsetup installed, and whether an update is waiting.
@@ -102,14 +102,26 @@ That list has no action.
 
 - Press space to turn the highlighted item on or off.
 - Press enter, h, the left arrow, esc or ctrl+c to save and go back.
-- Press r to save and run the list's action.
+- Press r to save and run the list's main action.
   **Packages** runs **Install packages**.
   **Installers** and **Extras** run **Run installers**.
   **Git settings** runs **Configure git**.
 - Press x to save and pick the action from a list.
+  **Packages** also has **Search packages** there.
 - Press / to filter the list. Press esc to close the filter.
 
 Every way out of the list saves, so no change is lost.
+
+**Search packages** asks for a word.
+Then it searches each package manager on the machine for that word.
+Each result shows its manager.
+The results that you turn on join the Packages list as `manager:name`, such as `brew:ripgrep`.
+The `manager:` part is the manager tag.
+The manager tags are `apt`, `dnf`, `zypper`, `pacman`, `apk`, `brew` and `nix`.
+A package that has a manager tag installs only with that manager.
+On a machine without that manager, **Install packages** skips the package and says so.
+Search changes nothing on the machine, so it also works in a dry run.
+**Search packages** may use the network for brew, nix, dnf and zypper.
 
 The list saves `ENVSETUP_SKIP`, `ENVSETUP_PACKAGES`, `ENVSETUP_EXTRAS`, `ENVSETUP_GIT_SKIP`, `ENVSETUP_CONFIG_REPO_SKIP` or `ENVSETUP_CONFIG_REPO_PUSH` in `menu.sh`.
 Off on an installer, or on a package of your profile, adds it to `ENVSETUP_SKIP`.
@@ -117,7 +129,11 @@ Off on a package that you added to `ENVSETUP_PACKAGES` removes it from that list
 Off only stops future installs.
 envsetup removes nothing from the machine.
 If your `config.sh` sets the same setting, `config.sh` wins.
+This is true for `=` and for `+=`.
 The list then says so and saves no change to that setting.
+`ENVSETUP_PACKAGES` differs, because `menu.sh` also adds to it with `+=`.
+A `+=` to `ENVSETUP_PACKAGES` in `config.sh` does not stop the list from saving.
+The list cannot turn off a package that `config.sh` adds, and it warns you.
 A dry run keeps your choices until you quit.
 
 | Item | Actions |
@@ -170,7 +186,8 @@ Work lite skips **Install packages** and **Run installers**.
 - **Check status** checks what envsetup set up on this machine.
   It changes nothing.
   `./setup.sh --status` runs the same check without the menu.
-  Each line starts with "ok" or "missing".
+  Each line starts with "ok", "missing" or "skipped".
+  "skipped" marks a package that has a manager tag for a manager that this machine does not have.
   `--status` exits 1 if any line is "missing".
 - **Uninstall** removes what envsetup added.
   See [Uninstall](#uninstall).
@@ -322,6 +339,7 @@ envsetup runs it after it loads the defaults.
 ```sh
 ENVSETUP_PACKAGES+=(neovim)                        # add to the default package list
 ENVSETUP_PACKAGES+=(fd-find zoxide btop git-delta) # any package, by its Debian name
+ENVSETUP_PACKAGES+=(brew:ripgrep)                  # only where brew exists
 ENVSETUP_EXTRAS=(lazygit k9s)                      # tools that distros do not package
 ENVSETUP_SKIP=(docker terraform)                   # remove a default package or installer
 ENVSETUP_SHELL=zsh                                 # also set up zsh + oh-my-zsh

@@ -93,7 +93,16 @@ func (s *Setup) ToggleGitSettings() error {
 
 type settings map[string][]string
 
-func (s *Setup) toggleList(header string, items []ui.Option, on []string, save func(on []string) settings, action ui.Option, run func() error) error {
+type toggleAction struct {
+	ui.Option
+	run func() error
+}
+
+func (s *Setup) toggleList(header string, items []ui.Option, on []string, save func(on []string) settings, action ui.Option, run func() error, more ...toggleAction) error {
+	actions := []ui.Option{action}
+	for _, a := range more {
+		actions = append(actions, a.Option)
+	}
 	before := save(on)
 	names := slices.Sorted(maps.Keys(before))
 	mine := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return !s.configSets(name) })
@@ -103,7 +112,7 @@ func (s *Setup) toggleList(header string, items []ui.Option, on []string, save f
 	if s.DryRun {
 		s.Note("Dry run: envsetup keeps your choices until you quit. It saves them nowhere.")
 	}
-	result, act := s.UI.Toggle(header, items, on, action)
+	result, act := s.UI.Toggle(header, items, on, actions...)
 	after, saved := save(result), false
 	for _, name := range names {
 		switch {
@@ -119,6 +128,11 @@ func (s *Setup) toggleList(header string, items []ui.Option, on []string, save f
 	}
 	if saved {
 		s.LoadConfig(s.Cfg.Profile, s.Cfg.Mode)
+	}
+	for _, a := range more {
+		if act == a.Value {
+			return a.run()
+		}
 	}
 	if act == "" {
 		return nil
@@ -137,12 +151,19 @@ func skipOff(skip, on, off []string) []string {
 }
 
 func (s *Setup) packageItems() []ui.Option {
-	manager := s.PkgManager()
+	manager, managers := s.PkgManager(), s.PkgManagers()
 	items := make([]ui.Option, len(s.Cfg.AllPackages))
 	for i, pkg := range s.Cfg.AllPackages {
-		name := s.PkgName(manager, pkg)
+		tag, name, tagged := pkgTag(pkg)
+		if !tagged {
+			name = s.PkgName(manager, pkg)
+		}
 		install := "Install packages installs " + pkg + " with " + manager + "."
 		switch {
+		case tagged && slices.Contains(managers, tag):
+			install = "Install packages installs " + name + " with " + tag + "."
+		case tagged:
+			install = "This machine has no " + tag + ", so Install packages skips " + pkg + "."
 		case manager == "":
 			install = "envsetup found no supported package manager on this machine."
 		case name == "":
@@ -160,7 +181,7 @@ func (s *Setup) packageItems() []ui.Option {
 }
 
 func (s *Setup) TogglePackages() error {
-	items := s.packageItems()
+	items, menuAdded := s.packageItems(), s.readMenu()["ENVSETUP_PACKAGES"]
 	save := func(on []string) settings {
 		var off, drop []string
 		for _, o := range items {
@@ -172,13 +193,17 @@ func (s *Setup) TogglePackages() error {
 				drop = append(drop, pkg)
 			}
 		}
-		added := slices.DeleteFunc(slices.Clone(s.Cfg.Packages), func(p string) bool {
-			return slices.Contains(s.Cfg.ProfilePackages, p) || slices.Contains(drop, p)
-		})
+		for _, pkg := range drop {
+			if !slices.Contains(menuAdded, pkg) {
+				s.Warn("config.sh adds "+pkg+" to ENVSETUP_PACKAGES, so envsetup cannot turn it off.", "Change it with Edit config, under Config.")
+			}
+		}
+		added := slices.DeleteFunc(slices.Clone(menuAdded), func(p string) bool { return slices.Contains(drop, p) })
 		return settings{"ENVSETUP_SKIP": skipOff(s.Cfg.Skip, on, off), "ENVSETUP_PACKAGES": added}
 	}
 	return s.toggleList("Packages", items, s.Cfg.ResolvedPackages, save,
-		ui.Option{Value: "software/packages", Label: "Install packages"}, s.confirmed(s.InstallPackages))
+		ui.Option{Value: "software/packages", Label: "Install packages"}, s.confirmed(s.InstallPackages),
+		toggleAction{ui.Option{Value: "search", Label: "Search packages"}, s.SearchPackages})
 }
 
 func (s *Setup) liteNote() string {
@@ -247,5 +272,8 @@ printf %s "${_envsetup_v[*]}"`, "envsetup", s.cfgProfile(), s.cfgMode(), s.UserC
 	c.Env = append(c.Env, "ENVSETUP_MENU_CONFIG="+probe)
 	c.Stdin = nil
 	out, _ := output(c, true)
+	if setting == "ENVSETUP_PACKAGES" {
+		return !slices.Contains(strings.Fields(out), "envsetup-probe")
+	}
 	return out != "envsetup-probe"
 }

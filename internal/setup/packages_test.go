@@ -150,6 +150,26 @@ func TestPackageManagers(t *testing.T) {
 			t.Errorf("calls = %q, want nix profile install nixpkgs#vim", got)
 		}
 	})
+	t.Run("tag for another manager", func(t *testing.T) {
+		sandbox(t)
+		f := fakeCommands(t)
+		onlyManager(f, "brew")
+		s := &Setup{Root: os.Getenv("ENVSETUP_FILES"), Tmp: t.TempDir()}
+		c := s.Lib("envsetup::pkg_install", "brew", "apt:foo", "bsdextrautils", "brew:jq")
+		var stderr strings.Builder
+		c.Stderr = &stderr
+		if err := c.Run(); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"Skipping apt:foo: envsetup installs it only with apt.", "Skipping bsdextrautils: brew needs no package for it."} {
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("no %q in stderr:\n%s", want, stderr.String())
+			}
+		}
+		if got := pkgCalls(f, "brew"); !slices.Contains(got, "brew install jq") {
+			t.Errorf("calls = %q, want brew install jq", got)
+		}
+	})
 }
 
 func TestPkgInstalled(t *testing.T) {

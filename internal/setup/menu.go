@@ -227,6 +227,7 @@ func (s *Setup) actionPreview(id, profile string) string {
 		return needsProfile + "Lists " + plural(len(s.Cfg.AllPackages), "package") + " to turn on or off. On now: " + plural(pkgs, "package") + ". " +
 			"Off now: " + orNone(offNames(s.Cfg.AllPackages, s.Cfg.ResolvedPackages)) + ". It saves your choices as ENVSETUP_SKIP and ENVSETUP_PACKAGES in menu.sh. " +
 			"Install packages installs each package that is on with the package manager (sudo, network). " +
+			"Search packages searches each package manager on this machine for more packages to add. " +
 			"It skips installed packages. On RHEL and similar systems, it may ask to turn on EPEL. Off and Uninstall keep the packages."
 	case "software/installers":
 		if s.Lite() {

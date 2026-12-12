@@ -48,7 +48,12 @@
 # Use the Debian or Ubuntu name.
 # packages/names.txt translates the name for other distros.
 # envsetup passes any other name to the package manager unchanged.
+# A name with a manager in front, such as brew:ripgrep, installs only with that manager.
+# envsetup skips it on a machine without that manager, and says so.
+# The managers are apt, dnf, zypper, pacman, apk, brew and nix.
+# "Search packages" in the menu saves found packages in this form.
 # ENVSETUP_PACKAGES+=(neovim)          # add to the defaults
+# ENVSETUP_PACKAGES+=(brew:ripgrep)    # only where brew exists
 # ENVSETUP_PACKAGES=(git tmux curl)    # or replace the defaults
 # [[ $ENVSETUP_PROFILE == work ]] && ENVSETUP_PACKAGES+=(kubectx)
 

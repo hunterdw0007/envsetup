@@ -2,6 +2,7 @@ package setup
 
 import (
 	"fmt"
+	"github.com/hunterdw0007/envsetup/internal/ui"
 	"slices"
 	"strings"
 	"testing"
@@ -78,6 +79,10 @@ func TestSearchSavesAndInstalls(t *testing.T) {
 	}
 	if !slices.Contains(s.Cfg.ResolvedPackages, "apt:ripgrep") || !menuLogged(u, "toggle: Packages [") {
 		t.Errorf("the Packages list did not reopen with the new items: %q", s.Cfg.ResolvedPackages)
+	}
+	found := u.items["Packages that match ripgrep. Turn on each one to add."]
+	if i := slices.IndexFunc(found, func(o ui.Option) bool { return o.Value == "apt:ripgrep" }); i < 0 || found[i].Preview != "Recursively searches directories for a regex pattern" {
+		t.Errorf("the search results do not preview the description: %+v", found)
 	}
 
 	u.answer("ripgrep", "apt:ripgrep", cancel)

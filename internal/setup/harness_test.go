@@ -249,6 +249,7 @@ type fakeUI struct {
 	t       *testing.T
 	answers []string
 	log     []string
+	items   map[string][]ui.Option
 }
 
 func newFakeUI(t *testing.T) *fakeUI {
@@ -284,6 +285,11 @@ func (u *fakeUI) Eprint(k ui.Kind, lines ...string) { u.Print(k, lines...) }
 
 func (u *fakeUI) Choose(header string, options ...ui.Option) (string, bool) {
 	u.t.Helper()
+	return ui.Walk(u.list, header, options)
+}
+
+func (u *fakeUI) list(header string, options ...ui.Option) (string, bool) {
+	u.t.Helper()
 	a := u.next("choose: " + header)
 	if a == cancel {
 		return "", false
@@ -309,6 +315,17 @@ func (u *fakeUI) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	}
 }
 
+func (u *fakeUI) ConfirmList(header string, lines []ui.Line, prompt string) (bool, bool) {
+	u.t.Helper()
+	u.log = append(u.log, "screen: "+header)
+	for _, l := range lines {
+		for _, text := range strings.Split(l.Text, "\n") {
+			u.log = append(u.log, "screen "+kindNames[l.Kind]+": "+text)
+		}
+	}
+	return u.Confirm(prompt, true)
+}
+
 func (u *fakeUI) Input(placeholder, header string) (string, bool) {
 	u.t.Helper()
 	a := u.next("input: " + header)
@@ -319,6 +336,34 @@ func (u *fakeUI) Write(header string) (string, bool) {
 	u.t.Helper()
 	a := u.next("write: " + header)
 	return a, a != cancel
+}
+
+func (u *fakeUI) Toggle(header string, items []ui.Option, on []string, actions ...ui.Option) ([]string, string) {
+	u.t.Helper()
+	a := u.next("toggle: " + header + " [" + strings.Join(on, ",") + "]")
+	if u.items == nil {
+		u.items = map[string][]ui.Option{}
+	}
+	u.items[header] = items
+	if a == cancel {
+		return on, ""
+	}
+	picks, action, _ := strings.Cut(a, " | ")
+	var result []string
+	for _, p := range strings.Split(picks, ",") {
+		if p != "" && !slices.ContainsFunc(items, func(o ui.Option) bool { return o.Value == p }) {
+			u.t.Fatalf("answer %q is not an item of %q: %+v", p, header, items)
+		}
+	}
+	for _, o := range items {
+		if slices.Contains(strings.Split(picks, ","), o.Value) {
+			result = append(result, o.Value)
+		}
+	}
+	if action != "" && !slices.ContainsFunc(actions, func(o ui.Option) bool { return o.Value == action }) {
+		u.t.Fatalf("answer %q is not an action of %q: %+v", action, header, actions)
+	}
+	return result, action
 }
 
 func newTestSetup(t *testing.T, profile, mode string) (*Setup, *fakeUI, *fakes) {

@@ -170,15 +170,21 @@ envsetup::gpg_verify() (
 	fi
 )
 
-envsetup::pkg_manager() {
+envsetup::pkg_managers() {
 	local cmd cmds=(brew apt-get dnf zypper pacman apk nix-env)
 	if envsetup::immutable; then cmds=(brew nix-env); fi
 	for cmd in "${cmds[@]}"; do
-		if envsetup::has_cmd "$cmd"; then
-			echo "${cmd%-*}"
-			return 0
-		fi
+		if envsetup::has_cmd "$cmd"; then echo "${cmd%-*}"; fi
 	done
+}
+
+envsetup::pkg_manager() {
+	local managers
+	managers=$(envsetup::pkg_managers)
+	if [[ -n "$managers" ]]; then
+		echo "${managers%%$'\n'*}"
+		return 0
+	fi
 	if envsetup::immutable; then
 		echo "/usr is read-only on this system (Silverblue, Bazzite, SteamOS, MicroOS, ...). So the system's package manager cannot install anything. Install Homebrew (https://brew.sh), then run envsetup again." >&2
 	fi
@@ -187,6 +193,10 @@ envsetup::pkg_manager() {
 envsetup::pkg_name() {
 	local -A col=([apt]=1 [dnf]=2 [zypper]=3 [pacman]=4 [apk]=5 [brew]=6 [nix]=7)
 	local fields=() name=$2
+	if [[ "$2" == ?*:* && -n "${col[${2%%:*}]:-}" ]]; then
+		if [[ "${2%%:*}" == "$1" ]]; then echo "${2#*:}"; fi
+		return 0
+	fi
 	while read -ra fields; do
 		if [[ "${fields[0]:-}" == "$2" ]]; then
 			name=${fields[${col[$1]:-0}]:-=}
@@ -238,7 +248,9 @@ envsetup::pkg_install() {
 	esac
 	for pkg; do
 		name=$(envsetup::pkg_name "$manager" "$pkg")
-		if [[ -z "$name" ]]; then
+		if [[ -z "$name" && "$pkg" == ?*:* && "${pkg%%:*}" != "$manager" ]]; then
+			echo "Skipping $pkg: envsetup installs it only with ${pkg%%:*}." >&2
+		elif [[ -z "$name" ]]; then
 			echo "Skipping $pkg: $manager needs no package for it." >&2
 		else
 			pkgs+=("$pkg") names+=("$prefix$name")
@@ -252,5 +264,6 @@ envsetup::pkg_install() {
 	done
 	((${#failed[@]} == 0)) && return 0
 	echo "Couldn't install: ${failed[*]}" >&2
+	if [[ -n "${ENVSETUP_TMP:-}" ]]; then echo "${failed[*]}" >"$ENVSETUP_TMP/pkg-failed"; fi
 	return 1
 }

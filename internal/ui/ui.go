@@ -21,7 +21,8 @@ const (
 )
 
 type Option struct {
-	Value, Label, Desc string
+	Value, Label, Desc, Preview string
+	Children                    []Option
 }
 
 func Options(values ...string) []Option {
@@ -39,13 +40,20 @@ func (o Option) label() string {
 	return o.Value
 }
 
+type Line struct {
+	Kind Kind
+	Text string
+}
+
 type UI interface {
 	Print(k Kind, lines ...string)
 	Eprint(k Kind, lines ...string)
 	Choose(header string, options ...Option) (value string, ok bool)
 	Confirm(prompt string, defaultNo bool) (yes, cancelled bool)
+	ConfirmList(header string, lines []Line, prompt string) (yes, cancelled bool)
 	Input(placeholder, header string) (text string, ok bool)
 	Write(header string) (text string, ok bool)
+	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string)
 }
 
 func New() UI {
@@ -61,4 +69,14 @@ func join(parts ...[]string) string {
 		all = append(all, p...)
 	}
 	return strings.Join(all, " ")
+}
+
+func onValues(items []Option, on map[string]bool) []string {
+	var values []string
+	for _, o := range items {
+		if on[o.Value] {
+			values = append(values, o.Value)
+		}
+	}
+	return values
 }

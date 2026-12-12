@@ -26,8 +26,19 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
 - A local repo needs an absolute path, such as `/srv/dotfiles`.
 - A URL without a scheme uses https.
   An SSH URL such as `git@github.com:me/dotfiles.git` works too.
+- You can also select **Config repo** under **Config** in the menu.
+  When no clone exists, it asks for the URL.
+  The short forms above work there too.
+  It lists the clone and the links on a screen of changes before it clones.
 - envsetup clones the repo into `~/.config/envsetup/repo` before the menu opens.
 - Then `config.sh` becomes a symlink to the `config.sh` in the repo.
+- `menu.sh` becomes a symlink to the `menu.sh` in the clone, too.
+  So every machine that uses the config repo gets the same menu choices.
+  If the clone has no `menu.sh`, envsetup moves your `menu.sh` into the clone.
+  If the clone has its own `menu.sh`, its choices win.
+  envsetup then moves your `menu.sh` to `menu.sh.bak`.
+- If you delete the clone, the next run deletes the `menu.sh` symlink.
+  The menu then saves its choices on this machine only.
 - You may already have a `config.sh`.
   Then envsetup asks "Keep …?" first.
   The default answer keeps your file.
@@ -35,6 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
   If you keep your file, later runs do not ask to pull.
 - Each later run asks to pull the repo before the menu opens.
   Later runs do not need `ENVSETUP_CONFIG_REPO`.
+  After a pull, envsetup lists the new and changed files.
 - Your `config.sh` then lives in the clone.
   Commit and push your edits there.
   Otherwise a later pull can fail.
@@ -42,6 +54,63 @@ curl -fsSL https://raw.githubusercontent.com/hunterdw0007/envsetup/main/install.
   The menu still opens.
 - A dry run only describes the clone and the link.
   A dry-run edit changes a copy of `config.sh`, not the clone.
+- `--status` reports changes in the clone that are not committed.
+
+### Turn files in your config repo on or off
+
+Once the clone exists, **Config repo** opens a list.
+The list has an item for `config.sh` and for each file in `shell.d/` and `installers/`.
+envsetup does not load or run a file that is off.
+
+- The list saves the files that are off in `ENVSETUP_CONFIG_REPO_SKIP`, in `menu.sh`.
+  A file that a pull brings is not in that list, so it starts on.
+- `menu.sh` lives in the clone.
+  So a file that is off is off on every machine that uses the config repo.
+- The item **Push after each commit** sets `ENVSETUP_CONFIG_REPO_PUSH`.
+  It is off by default.
+- After an action changes the clone's `menu.sh`, envsetup offers one commit.
+  It lists the commit and the push on a screen of changes, then asks once.
+  Every action that changes `menu.sh` offers it, such as **Extras**.
+  The commit holds only `menu.sh`.
+  The default answer is No.
+- With `ENVSETUP_CONFIG_REPO_PUSH=1`, envsetup pushes after the commit.
+  A failed push keeps the commit and shows a warning.
+- A dry run describes the commit and the push.
+  It commits and pushes nothing.
+
+### Shell files and installers in your config repo
+
+Your config repo can hold more than `config.sh`.
+envsetup uses these paths in the clone.
+Each path is optional.
+
+| Path in your config repo | What envsetup does with it |
+| --- | --- |
+| `config.sh` | Links `~/.config/envsetup/config.sh` to it. |
+| `menu.sh` | Links `~/.config/envsetup/menu.sh` to it. The menu saves its choices there. |
+| `shell.d/` | New interactive shells load its files, after `config.sh`. |
+| `installers/` | **Run installers** runs its `*.sh` files. |
+
+- The files in `shell.d/` follow the [rules of the local `shell.d`](shell.md#your-own-shell-files).
+  A `.sh` file loads in bash and zsh.
+  A `.bash` or `.zsh` file loads in one shell only.
+- The local `~/.config/envsetup/shell.d` loads last.
+  So a file there can change a setting for one machine.
+- envsetup adds `installers/` to the default `ENVSETUP_INSTALLER_DIRS`.
+  Once the clone exists, a dry run lists its installers.
+  `work` in lite mode runs no installers.
+- `--status` lists each of these folders that envsetup uses.
+- New shells read the clone from disk.
+  They never pull it.
+- Your `config.sh` may already add the clone's `installers/` to `ENVSETUP_INSTALLER_DIRS`.
+  envsetup still runs each installer once.
+- Your `config.sh` may already source the files in the clone's `shell.d/`.
+  Delete those lines.
+  Otherwise new shells load those files twice.
+
+envsetup runs the code in your config repo with your rights.
+envsetup does not check that code.
+So point `ENVSETUP_CONFIG_REPO` only at a config repo that you control.
 
 ## Popular packages
 
@@ -81,4 +150,5 @@ Add these tools with `ENVSETUP_EXTRAS`.
 
 You can keep your own installer scripts in a folder outside this repo.
 Add that folder to `ENVSETUP_INSTALLER_DIRS` in `config.sh`.
+Or put the scripts in the `installers/` folder of [your config repo](#shell-files-and-installers-in-your-config-repo).
 [CONTRIBUTING.md](../CONTRIBUTING.md#add-an-installer) explains how to write an installer.

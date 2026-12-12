@@ -74,8 +74,28 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 		},
 		{
 			name: "choose with an unknown signal", choices: "SIGFOO\n",
-			args: []string{"choose", "a"},
-			call: func(_ *testing.T, u UI) result { return pick(u.Choose("", Options("a")...)) },
+			args: []string{"choose", "SIGFOO"},
+			call: func(_ *testing.T, u UI) result { return pick(u.Choose("", Options("SIGFOO")...)) },
+		},
+		{
+			name: "toggle: the answer lists the values of the items that end on", choices: "a,b\n",
+			args: []string{"choose", "--no-limit", "--header", "Extras", "--selected", "beta 2.0", "alpha 1.0  first", "beta 2.0", "gamma 3.0"},
+			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", toggleItems(), []string{"b"})) },
+		},
+		{
+			name: "toggle: an action follows a space, a bar and a space", choices: "a,c | run\n",
+			args: []string{"choose", "--no-limit", "--header", "Extras", "alpha 1.0  first", "beta 2.0", "gamma 3.0"},
+			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", toggleItems(), nil, runAction)) },
+		},
+		{
+			name: "toggle: NONE turns every item off", choices: "NONE\n",
+			args: []string{"choose", "--no-limit", "--header", "Extras", "--selected", "alpha 1.0  first,gamma 3.0", "alpha 1.0  first", "beta 2.0", "gamma 3.0"},
+			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", toggleItems(), []string{"c", "a"})) },
+		},
+		{
+			name: "toggle with an unknown signal", choices: "SIGFOO\n",
+			args: []string{"choose", "--no-limit", "--header", "Extras", "SIGFOO"},
+			call: func(_ *testing.T, u UI) result { return toggled(u.Toggle("Extras", Options("SIGFOO"), nil)) },
 		},
 		{
 			name: "confirm yes", confirms: "yes\n",
@@ -207,7 +227,50 @@ func TestScriptMatchesFakeGum(t *testing.T) {
 	}
 }
 
+func TestScriptConfirmListMatchesFakeGum(t *testing.T) {
+	gum, err := filepath.Abs("../../tests/gum.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	setup := func(name string) {
+		t.Setenv("SMOKE_LOG", filepath.Join(dir, name+".log"))
+		t.Setenv("SMOKE_CONFIRMS", filepath.Join(dir, name+".confirms"))
+		t.Setenv("SMOKE_CHOICES", filepath.Join(dir, name+".choices"))
+		write(t, os.Getenv("SMOKE_CONFIRMS"), "yes\n")
+	}
+	setup("bash")
+	out, err := exec.Command("bash", gum, "pager", "Changes:", "  would add a", "  would ask: b?").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	yes := exec.Command("bash", gum, "confirm", "--default=false", "Go?").Run() == nil
+
+	setup("go")
+	var gotYes, cancelled bool
+	got := capture(t, &os.Stdout, func() {
+		gotYes, cancelled = New().ConfirmList("Changes:", []Line{{Note, "  would add a"}, {Warn, "  would ask: b?"}}, "Go?")
+	})
+	if got != string(out) || gotYes != yes || !yes || cancelled {
+		t.Errorf("printed %q, yes %v, cancelled %v; the fake gum printed %q, yes %v", got, gotYes, cancelled, out, yes)
+	}
+	if g, w := read(t, filepath.Join(dir, "go.log")), read(t, filepath.Join(dir, "bash.log")); g != w || !strings.Contains(w, "gum pager Changes:") {
+		t.Errorf("logged %q, the fake gum logged %q", g, w)
+	}
+}
+
 func pick(text string, ok bool) result { return result{text, ok} }
+
+func toggled(on []string, action string) result {
+	text := strings.Join(on, ",")
+	if text == "" {
+		text = "NONE"
+	}
+	if action != "" {
+		text += " | " + action
+	}
+	return result{text, true}
+}
 
 func confirm(t *testing.T, u UI, prompt string, defaultNo, wantCancel bool) result {
 	yes, cancelled := u.Confirm(prompt, defaultNo)
@@ -240,22 +303,49 @@ func TestPickValue(t *testing.T) {
 		{Value: "Select profile", Label: "Select profile (current: home)"},
 		{Value: "work", Desc: "bash · 3 packages"},
 		{Value: "Paste config"},
+		{Value: "config", Label: "Config", Desc: "Paste config, Edit config"},
+		{Value: "config/paste", Label: "Paste config"},
+		{Value: "config/pasted", Label: "Pasted"},
+		{Value: "shell", Label: "Shell", Desc: "Link shell config"},
 	}
 	for answer, want := range map[string]string{
-		"work":                           "work",
-		"work  bash · 3 packages":        "work",
-		"work  (as gum returns it)":      "work",
-		"Select profile":                 "Select profile",
-		"Select profile (current: home)": "Select profile",
-		"Select profile (current: work)": "Select profile",
-		"Paste config now":               "Paste config now",
-		"Paste config":                   "Paste config",
-		"Paste":                          "Paste",
-		"Quit":                           "Quit",
+		"work":                              "work",
+		"work  bash · 3 packages":           "work",
+		"work  (as gum returns it)":         "work",
+		"Select profile":                    "Select profile",
+		"Select profile (current: home)":    "Select profile",
+		"Select profile (current: work)":    "",
+		"Paste config now":                  "",
+		"Paste config":                      "Paste config",
+		"Paste":                             "",
+		"Quit":                              "",
+		"config/past":                       "",
+		"shell/link":                        "",
+		"config":                            "config",
+		"config/paste":                      "config/paste",
+		"config/pasted":                     "config/pasted",
+		"Config  Paste config, Edit config": "config",
 	} {
-		if got := pickValue(answer, opts); got != want {
-			t.Errorf("pickValue(%q) = %q, want %q", answer, got, want)
+		got, found := pickValue(answer, opts)
+		if got != want || found != (want != "") {
+			t.Errorf("pickValue(%q) = %q, %v, want %q", answer, got, found, want)
 		}
+	}
+}
+
+func TestScriptChooseUnknownAnswerExits(t *testing.T) {
+	if os.Getenv("UI_UNKNOWN_ANSWER") == "1" {
+		New().Choose("", Options("a")...)
+		return
+	}
+	dir := t.TempDir()
+	write(t, dir+"/choices", "b\n")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestScriptChooseUnknownAnswerExits$")
+	cmd.Env = append(os.Environ(), "UI_UNKNOWN_ANSWER=1", "SMOKE_CHOICES="+dir+"/choices", "SMOKE_LOG="+dir+"/log")
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), `"b" is not an option of: a`) {
+		t.Errorf("err %v, output:\n%s", err, out)
 	}
 }
 

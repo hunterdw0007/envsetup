@@ -38,10 +38,14 @@ type Setup struct {
 	UserConfig string
 	Clone      string
 
-	Cfg      *Config
-	warned   string
-	asked    string
-	startEnv []string
+	Cfg       *Config
+	warned    string
+	asked     string
+	firstFail string
+	nextSteps []string
+	planning  bool
+	accepted  []string
+	startEnv  []string
 }
 
 var ErrFailed = errors.New("step failed")
@@ -94,7 +98,12 @@ func (s *Setup) Success(lines ...string) { s.UI.Print(ui.Success, lines...) }
 
 func (s *Setup) Warn(lines ...string) { s.UI.Print(ui.Warn, lines...) }
 
-func (s *Setup) Fail(lines ...string) { s.UI.Print(ui.Fail, lines...) }
+func (s *Setup) Fail(lines ...string) {
+	if s.firstFail == "" && len(lines) > 0 {
+		s.firstFail = lines[0]
+	}
+	s.UI.Print(ui.Fail, lines...)
+}
 
 func (s *Setup) Note(lines ...string) { s.UI.Print(ui.Note, lines...) }
 
@@ -134,7 +143,11 @@ func (s *Setup) Quiet(name string, args ...string) error {
 func (s *Setup) Environ() []string { return s.environ(os.Environ()) }
 
 func (s *Setup) environ(base []string) []string {
-	return append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp)
+	env := append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp, "ENVSETUP_MENU_CONFIG="+s.MenuFile())
+	if s.DryRun && readlink(s.State+"/config.sh") == s.Clone+"/config.sh" {
+		env = append(env, "ENVSETUP_REPO_CONFIG="+s.UserConfig)
+	}
+	return env
 }
 
 var geteuid = os.Geteuid

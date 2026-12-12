@@ -2,6 +2,7 @@ package setup
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -65,13 +66,30 @@ func (s *Setup) PkgManager() string {
 	return out
 }
 
+func (s *Setup) PkgManagers() []string {
+	out, _ := s.libOutput("envsetup::pkg_managers")
+	return strings.Fields(out)
+}
+
+func pkgTag(pkg string) (manager, name string, ok bool) {
+	manager, name, ok = strings.Cut(pkg, ":")
+	_, known := searchCmds[manager]
+	return manager, name, ok && known
+}
+
 func (s *Setup) PkgName(manager, pkg string) string {
 	out, _ := s.libOutput("envsetup::pkg_name", manager, pkg)
 	return out
 }
 
 func (s *Setup) PkgInstall(manager string, pkgs ...string) error {
-	return s.Lib("envsetup::pkg_install", append([]string{manager}, pkgs...)...).Run()
+	failed := filepath.Join(s.Tmp, "pkg-failed")
+	os.Remove(failed)
+	err := s.Lib("envsetup::pkg_install", append([]string{manager}, pkgs...)...).Run()
+	if names, _ := os.ReadFile(failed); err != nil && len(names) > 0 && s.firstFail == "" {
+		s.firstFail = "Couldn't install: " + strings.TrimSpace(string(names))
+	}
+	return err
 }
 
 func (s *Setup) Pin(name string) (string, error) {

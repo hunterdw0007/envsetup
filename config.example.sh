@@ -9,6 +9,10 @@
 # ENVSETUP_CONFIG_REPO=me/dotfiles is short for github.com/me/dotfiles.
 # envsetup clones the repo into ~/.config/envsetup/repo and links this file to it.
 # Each later run asks to pull the repo again.
+# New shells also load the files in the repo's shell.d folder.
+# "Run installers" also runs the scripts in the repo's installers folder.
+# envsetup runs that code with your rights.
+# So use only a repo that you control.
 # This file then lives in that clone, so commit and push your edits there.
 # New shells load the copy of shell/ in ~/.local/share/envsetup.
 # Put your own changes in this file, not in that copy.
@@ -44,7 +48,12 @@
 # Use the Debian or Ubuntu name.
 # packages/names.txt translates the name for other distros.
 # envsetup passes any other name to the package manager unchanged.
+# A name with a manager in front, such as brew:ripgrep, installs only with that manager.
+# envsetup skips it on a machine without that manager, and says so.
+# The managers are apt, dnf, zypper, pacman, apk, brew and nix.
+# "Search packages" in the menu saves found packages in this form.
 # ENVSETUP_PACKAGES+=(neovim)          # add to the defaults
+# ENVSETUP_PACKAGES+=(brew:ripgrep)    # only where brew exists
 # ENVSETUP_PACKAGES=(git tmux curl)    # or replace the defaults
 # [[ $ENVSETUP_PROFILE == work ]] && ENVSETUP_PACKAGES+=(kubectx)
 
@@ -52,6 +61,7 @@
 # Ubuntu LTS and Fedora do not package these popular tools.
 # "Run installers" installs them from each project's own releases.
 # The extras are starship, lazygit, k9s, yq, mise and uv (installers/extras/).
+# "Extras" in the menu saves this list for you.
 # ENVSETUP_EXTRAS=(lazygit k9s)
 
 # --- Installer scripts ------------------------------------------------------------
@@ -107,6 +117,21 @@
 # 	"core.hooksPath=$HOME/.git-templates/hooks"
 # 	"http.sslCAInfo=$HOME/.config/corp-ca-bundle.crt"
 # )
+# The default of ENVSETUP_GIT_SKIP is empty.
+# List any git setting by its key, such as alias.aa.
+# "Configure git" leaves out each key in this list.
+# "Git settings" in the menu saves this list for you.
+# ENVSETUP_GIT_SKIP=(alias.aa credential.helper)
+
+# --- Config repo --------------------------------------------------------------------
+# The default of ENVSETUP_CONFIG_REPO_SKIP is empty.
+# List any file in your config repo that envsetup must not load or run.
+# Name each file by its path in the repo: config.sh, shell.d/<file> or installers/<file>.
+# "Config repo" in the menu saves this list for you.
+# ENVSETUP_CONFIG_REPO_SKIP=(shell.d/work.sh installers/vpn.sh)
+# The default of ENVSETUP_CONFIG_REPO_PUSH is 0.
+# The value 1 pushes your config repo after each commit that envsetup makes there.
+# ENVSETUP_CONFIG_REPO_PUSH=1
 
 # --- Shell --------------------------------------------------------------------------
 # Everything else is normal shell config.

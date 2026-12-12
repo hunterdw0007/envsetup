@@ -35,7 +35,7 @@ Sleep 500ms
 Enter
 Sleep 3s
 
-# Select profile, then home.
+# Select profile is the 1st menu item. home is the 2nd profile.
 Enter
 Sleep 1500ms
 Down
@@ -43,14 +43,42 @@ Sleep 500ms
 Enter
 Sleep 1500ms
 
-# Preview everything is the 11th menu item.
-Down 10
+# Git is the 6th menu item. The right column shows its actions.
+Down 5
+Sleep 1500ms
+# l opens the group, and h goes back.
+Type "l"
+Sleep 2s
+Type "h"
+Sleep 1s
+
+# Software is the 7th menu item. Extras is its 3rd item.
+Down
+Sleep 1500ms
+Type "l"
+Sleep 1500ms
+Down 2
+Sleep 1500ms
+Enter
+Sleep 1500ms
+
+# Space turns on lazygit, the 2nd extra. Enter saves the list and goes back.
+Down
+Sleep 500ms
+Space
+Sleep 1500ms
+Enter
+Sleep 1500ms
+
+# After each action, the menu starts again at its 1st item.
+# Preview everything is the 2nd menu item. It lists lazygit with the installers.
+Down
 Sleep 1s
 Enter
 Sleep 7s
 
-# Quit is the 15th menu item.
-Down 14
+# Quit is the 10th menu item.
+Down 9
 Sleep 1s
 Enter
 Sleep 1500ms

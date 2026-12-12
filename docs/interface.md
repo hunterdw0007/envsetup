@@ -137,12 +137,12 @@ They can change while users test the menu.
 | `shell/xdg` | **Move dotfiles to XDG dirs** |
 | `git` | **Git** (group) |
 | `git/configure` | **Configure git** |
-| `git/settings` | **Git settings** |
+| `git/settings` | **Git settings**, with the action **Configure git** |
 | `git/ssh` | **Set up SSH key** |
 | `software` | **Software** (group) |
 | `software/packages` | **Packages**, with the actions **Install packages** and **Search packages** |
 | `software/installers` | **Installers**, with the action **Run installers** |
-| `software/extras` | **Extras** |
+| `software/extras` | **Extras**, with the action **Run installers** |
 | `status` | **Check status** |
 | `uninstall` | **Uninstall** |
 | `quit` | **Quit** |

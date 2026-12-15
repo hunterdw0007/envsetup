@@ -313,12 +313,28 @@ func (c *columns) level(i int) string {
 
 func (c *columns) body(width, height int) string {
 	if width < wideWidth {
-		return c.stacked(width, height)
+		out, _ := c.stacked(width, height, true, c.about())
+		return out
 	}
-	return c.wide(width, height)
+	out, _ := c.wide(width, height, true, c.about())
+	return out
 }
 
-func (c *columns) wide(width, height int) string {
+type side struct {
+	title  string
+	render func(width, height int) string
+	active bool
+}
+
+func (c *columns) about() *side {
+	o, ok := c.hovered()
+	if !ok || !slices.ContainsFunc(c.current().options, hasPreview) {
+		return nil
+	}
+	return &side{title: "About", render: func(w, _ int) string { return preview(o, w) }}
+}
+
+func (c *columns) wide(width, height int, active bool, right *side) (string, int) {
 	col := c.current()
 	inner := height - 2
 	var panes []string
@@ -336,33 +352,31 @@ func (c *columns) wide(width, height int) string {
 	}
 	title := c.title(c.header)
 	midWidth := min(max(labelWidth(col.options), lipgloss.Width(title)+1)+4, width*2/5)
-	if !slices.ContainsFunc(col.options, hasPreview) {
+	if right == nil {
 		midWidth = width - leftWidth
 	}
 	rightWidth := width - leftWidth - midWidth
 	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, inner, midWidth-4)
-	panes = append(panes, pane(title, mid, midWidth, height, true))
-	if rightWidth > 0 {
-		o, _ := c.hovered()
-		panes = append(panes, pane("About", preview(o, rightWidth-4), rightWidth, height, false))
+	panes = append(panes, pane(title, mid, midWidth, height, active))
+	if right != nil {
+		panes = append(panes, pane(right.title, right.render(rightWidth-4, height-2), rightWidth, height, right.active))
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, panes...)
+	return lipgloss.JoinHorizontal(lipgloss.Top, panes...), leftWidth + midWidth
 }
 
-func (c *columns) stacked(width, height int) string {
+func (c *columns) stacked(width, height int, active bool, below *side) (string, int) {
 	col := c.current()
 	want := len(col.options) + 2
 	listHeight := max(min(want, max(height/2, height-previewHeight(col.options, width-4)-2)), 3)
-	if height-listHeight < 3 || !slices.ContainsFunc(col.options, hasPreview) {
+	if height-listHeight < 3 || below == nil {
 		listHeight = height
 	}
 	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, listHeight-2, width-4)
-	out := pane(c.title(c.header), list, width, listHeight, true)
+	out := pane(c.title(c.header), list, width, listHeight, active)
 	if listHeight < height {
-		o, _ := c.hovered()
-		out += "\n" + pane("About", preview(o, width-4), width, height-listHeight, false)
+		out += "\n" + pane(below.title, below.render(width-4, height-listHeight-2), width, height-listHeight, below.active)
 	}
-	return out
+	return out, listHeight
 }
 
 func (c *columns) plain(keys string) string {

@@ -246,6 +246,7 @@ var kindNames = map[ui.Kind]string{
 }
 
 type fakeUI struct {
+	tty     *os.File
 	t       *testing.T
 	answers []string
 	log     []string
@@ -600,3 +601,6 @@ func TestSetUpZshDryRun(t *testing.T) {
 		t.Errorf("the dry run ran %q", c)
 	}
 }
+
+func (u *fakeUI) Terminal() *os.File { return u.tty }
+func (u *fakeUI) Close()             {}

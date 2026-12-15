@@ -10,6 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	xansi "github.com/charmbracelet/x/ansi"
+	xterm "github.com/charmbracelet/x/term"
 )
 
 type term struct {
@@ -17,9 +19,14 @@ type term struct {
 	out     io.Writer
 	chrome  *chrome
 	printed bool
+	live    bool
+	sh      *session
 }
 
-func newTerm() UI { return &term{out: os.Stderr, chrome: &chrome{}} }
+func newTerm() UI {
+	live := os.Getenv("TERM") != "dumb" && xterm.IsTerminal(os.Stderr.Fd())
+	return &term{out: os.Stderr, chrome: &chrome{}, live: live}
+}
 
 func (t *term) programOptions() []tea.ProgramOption {
 	opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
@@ -50,20 +57,23 @@ func (t *term) settle() {
 }
 
 func (t *term) show(w io.Writer, k Kind, lines []string) {
-	if t.chrome != nil && os.Getenv("TERM") != "dumb" {
-		switch k {
-		case Title:
-			t.chrome.title = lines[0]
-			if len(lines) > 1 {
-				t.chrome.badge = lines[1]
-			}
-			return
-		case Welcome:
-			t.chrome.welcome = lines
-			return
+	if t.chrome != nil && os.Getenv("TERM") != "dumb" && (k == Title || k == Welcome) {
+		if t.sh != nil {
+			t.sh.prog.Send(chromeMsg{k, lines})
+		} else {
+			t.chrome.set(k, lines)
 		}
+		return
 	}
 	t.printed = true
+	if sh := t.start(); sh != nil {
+		width := int(sh.model.work.width.Load())
+		fmt.Fprintln(sh.model.work.tty, xansi.Wrap(theme[k].Render(strings.Join(lines, "\n")), width, ""))
+		if k == Fail {
+			sh.prog.Send(failMsg{})
+		}
+		return
+	}
 	t.print(w, k, lines)
 }
 
@@ -155,6 +165,9 @@ func newChooser(header string, options []Option) *filterSelect {
 }
 
 func (t *term) Choose(header string, options ...Option) (string, bool) {
+	if t.start() != nil {
+		return t.liveChoose(header, options)
+	}
 	if os.Getenv("TERM") != "dumb" {
 		return t.miller(header, options)
 	}
@@ -172,6 +185,9 @@ func (t *term) list(header string, options ...Option) (string, bool) {
 }
 
 func (t *term) Confirm(prompt string, defaultNo bool) (bool, bool) {
+	if t.start() != nil {
+		return t.liveConfirm(prompt, defaultNo)
+	}
 	yes := !defaultNo
 	if !t.run(huh.NewConfirm().Title(prompt).Affirmative("Yes").Negative("No").Value(&yes)) {
 		return false, true
@@ -180,6 +196,9 @@ func (t *term) Confirm(prompt string, defaultNo bool) (bool, bool) {
 }
 
 func (t *term) Input(placeholder, header string) (string, bool) {
+	if t.start() != nil {
+		return t.liveInput(placeholder, header)
+	}
 	var text string
 	in := huh.NewInput().Placeholder(placeholder).Value(&text)
 	if header != "" {
@@ -192,6 +211,9 @@ func (t *term) Input(placeholder, header string) (string, bool) {
 }
 
 func (t *term) Write(header string) (string, bool) {
+	if t.start() != nil {
+		return t.liveWrite(header)
+	}
 	var text string
 	field := huh.NewText().Title(header).Description("Press esc to cancel.").
 		CharLimit(0).Lines(15).ShowLineNumbers(true).Value(&text)

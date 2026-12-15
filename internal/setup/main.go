@@ -67,6 +67,7 @@ func Main(args []string, version string) int {
 	defer removeTemp()
 
 	s := &Setup{UI: ui.New(), startEnv: os.Environ()}
+	defer s.UI.Close()
 	s.paths()
 	root, err := s.root()
 	if err != nil {

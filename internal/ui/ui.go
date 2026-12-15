@@ -54,6 +54,8 @@ type UI interface {
 	Input(placeholder, header string) (text string, ok bool)
 	Write(header string) (text string, ok bool)
 	Toggle(header string, items []Option, on []string, actions ...Option) (result []string, action string)
+	Terminal() *os.File
+	Close()
 }
 
 func New() UI {

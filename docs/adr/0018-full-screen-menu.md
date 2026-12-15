@@ -1,6 +1,6 @@
 # 0018. The menu uses the whole terminal
 
-**Status:** proposed.
+**Status:** proposed. [ADR 0019](0019-tui-design.md) replaces decisions 1, 6, 7, 8 and 9.
 This ADR adds details to decision 4 of [ADR 0001](0001-menu-tree.md).
 
 ## Context

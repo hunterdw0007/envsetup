@@ -201,3 +201,6 @@ func (s script) Toggle(header string, items []Option, on []string, actions ...Op
 	}
 	return onValues(items, picked), action
 }
+
+func (script) Terminal() *os.File { return nil }
+func (script) Close()             {}

@@ -77,17 +77,23 @@ func (t *toggles) View() tea.View {
 	if t.done {
 		return tea.NewView("")
 	}
+	return t.screen(helpLines(t.width, t.bindings()))
+}
+
+func (t *toggles) bindings() []key.Binding {
 	bindings := []key.Binding{menuKeys.Up, menuKeys.Down, menuKeys.Toggle, menuKeys.Filter}
 	if len(t.actions) > 0 {
 		bindings = append(bindings, menuKeys.Run, menuKeys.Actions)
 	}
-	bindings = append(bindings, menuKeys.Save)
-	return t.screen(helpLines(t.width, bindings))
+	return append(bindings, menuKeys.Save)
 }
 
 func (t *term) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
 	if os.Getenv("TERM") == "dumb" {
 		return t.plainToggle(header, items, on), ""
+	}
+	if t.start() != nil {
+		return t.liveToggle(header, items, on, actions)
 	}
 	m := newToggles(header, items, on, actions)
 	m.chrome = t.chrome

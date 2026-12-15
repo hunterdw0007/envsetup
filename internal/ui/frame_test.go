@@ -6,22 +6,16 @@ import (
 	"testing"
 )
 
-func TestChooseWaitsForEnterAfterOutput(t *testing.T) {
+func TestSettleWaitsForEnterAfterOutput(t *testing.T) {
 	for _, tc := range []struct {
 		printed bool
-		want    string
-	}{{false, "profile"}, {true, "shell/link"}} {
-		tm := keys("\rjl\r")
-		tm.out = io.Discard
-		tm.chrome = &chrome{}
-		if tc.printed {
-			tm.printed = true
-		}
-		if got, ok := tm.Choose("Profile: home", tree()...); got != tc.want || !ok {
-			t.Errorf("after output %v: got (%q, %v), want (%q, true)", tc.printed, got, ok, tc.want)
-		}
-		if tm.printed {
-			t.Errorf("after output %v: the menu did not reset the pause", tc.printed)
+		rest    string
+	}{{false, "\rjl\r"}, {true, "jl\r"}} {
+		in := strings.NewReader("\rjl\r")
+		tm := &term{in: in, out: io.Discard, printed: tc.printed}
+		tm.settle()
+		if rest, _ := io.ReadAll(in); string(rest) != tc.rest || tm.printed {
+			t.Errorf("after output %v: left %q and printed %v, want %q and false", tc.printed, rest, tm.printed, tc.rest)
 		}
 	}
 }

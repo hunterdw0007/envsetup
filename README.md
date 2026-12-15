@@ -84,7 +84,13 @@ At the top level, it shows a welcome on a first run.
 The middle column shows the current list.
 The right column shows what the highlighted item does, and the actions of a group.
 On a narrower terminal, the menu shows the current list, with what the highlighted item does below it.
-After an action prints its output, press enter to go back to the menu.
+
+When you select an action, it runs in the right column.
+Its messages, its questions and its commands all show there, so the menu stays on screen.
+While it runs, your keys go to the action, for example to type a sudo password.
+An editor, such as the one that Edit config opens, takes the whole screen inside a border.
+When the action ends, the right column keeps its output until you move the cursor.
+When you quit, envsetup prints the output of the last action in your terminal.
 
 - Press j and k, or the up and down arrows, to move.
 - Press l, the right arrow or enter to open a group or run an action.

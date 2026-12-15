@@ -115,6 +115,11 @@ func HasCmd(name string) bool {
 func (s *Setup) Cmd(name string, args ...string) *exec.Cmd {
 	c := exec.Command(name, args...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if tty := s.terminal(); tty != nil {
+		c.Stdin, c.Stdout, c.Stderr = tty, tty, tty
+		c.ExtraFiles = []*os.File{tty}
+		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 3}
+	}
 	c.Env = s.Environ()
 	return c
 }
@@ -228,4 +233,11 @@ func exitCode(err error) int {
 		return 1
 	}
 	return 0
+}
+
+func (s *Setup) terminal() *os.File {
+	if s.UI == nil {
+		return nil
+	}
+	return s.UI.Terminal()
 }

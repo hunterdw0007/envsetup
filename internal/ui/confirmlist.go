@@ -31,13 +31,25 @@ func (m *listConfirm) resize(width, height int) {
 		width -= 4
 		height -= 2
 	}
+	m.fit(width, height-4)
+}
+
+func (m *listConfirm) fit(width, height int) {
 	text := make([]string, len(m.lines))
 	for i, l := range m.lines {
 		text[i] = theme[l.Kind].Width(width).Render(l.Text)
 	}
 	m.vp.SetWidth(width)
 	m.vp.SetContent(strings.Join(text, "\n"))
-	m.vp.SetHeight(max(min(m.vp.TotalLineCount(), height-4), 1))
+	m.vp.SetHeight(max(min(m.vp.TotalLineCount(), height), 1))
+}
+
+func (m *listConfirm) keys() string {
+	keys := "↑/↓ scroll · " + yesNoKeys
+	if !m.vp.AtTop() || !m.vp.AtBottom() {
+		keys = fmt.Sprintf("%3.f%% · %s", m.vp.ScrollPercent()*100, keys)
+	}
+	return keys
 }
 
 func (m *listConfirm) Init() tea.Cmd { return nil }
@@ -75,15 +87,8 @@ func (m *listConfirm) View() tea.View {
 	if m.done || m.cancelled {
 		return tea.NewView("")
 	}
-	yes, no := desc.Render(" Yes "), cursorStyle.Bold(true).Render("[No]")
-	if m.yes {
-		yes, no = cursorStyle.Bold(true).Render("[Yes]"), desc.Render(" No ")
-	}
-	keys := "↑/↓ scroll · ←/→ choose · enter select · y/n · esc cancel"
-	if !m.vp.AtTop() || !m.vp.AtBottom() {
-		keys = fmt.Sprintf("%3.f%% · %s", m.vp.ScrollPercent()*100, keys)
-	}
-	ask := theme[Ask].Render(m.prompt) + "  " + yes + " " + no
+	keys := m.keys()
+	ask := theme[Ask].Render(m.prompt) + "  " + buttons(m.yes)
 	content := strings.Join([]string{clip(theme[Heading].Render(m.header), m.width), m.vp.View(), "", clip(ask, m.width), clip(desc.Render(keys), m.width)}, "\n")
 	if help := ask + "\n" + desc.Render(keys); fits(m.width, m.height, help) {
 		content = m.chrome.frame(m.width, m.height, m.header, func(w, h int) string {
@@ -102,6 +107,9 @@ func (t *term) ConfirmList(header string, lines []Line, prompt string) (bool, bo
 			t.Print(l.Kind, l.Text)
 		}
 		return t.Confirm(prompt, true)
+	}
+	if t.start() != nil {
+		return t.liveConfirmList(header, lines, prompt)
 	}
 	m := newListConfirm(header, lines, prompt)
 	m.chrome = t.chrome

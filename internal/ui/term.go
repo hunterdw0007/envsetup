@@ -13,11 +13,59 @@ import (
 )
 
 type term struct {
-	in  io.Reader
-	out io.Writer
+	in      io.Reader
+	out     io.Writer
+	chrome  *chrome
+	printed bool
 }
 
-func newTerm() UI { return term{out: os.Stderr} }
+func newTerm() UI { return &term{out: os.Stderr, chrome: &chrome{}} }
+
+func (t *term) programOptions() []tea.ProgramOption {
+	opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
+	if t.in != nil {
+		opts = append(opts, tea.WithInput(t.in))
+	}
+	return opts
+}
+
+func (t *term) settle() {
+	if !t.printed {
+		return
+	}
+	t.printed = false
+	fmt.Fprint(t.out, "\n"+desc.Render("Press enter to continue."))
+	in := t.in
+	if in == nil {
+		in = os.Stdin
+	}
+	b := make([]byte, 1)
+	for {
+		n, err := in.Read(b)
+		if err != nil || n == 1 && (b[0] == '\n' || b[0] == '\r') {
+			break
+		}
+	}
+	fmt.Fprintln(t.out)
+}
+
+func (t *term) show(w io.Writer, k Kind, lines []string) {
+	if t.chrome != nil && os.Getenv("TERM") != "dumb" {
+		switch k {
+		case Title:
+			t.chrome.title = lines[0]
+			if len(lines) > 1 {
+				t.chrome.badge = lines[1]
+			}
+			return
+		case Welcome:
+			t.chrome.welcome = lines
+			return
+		}
+	}
+	t.printed = true
+	t.print(w, k, lines)
+}
 
 var (
 	indigo  = lipgloss.Color("#7571F9")
@@ -42,12 +90,12 @@ var theme = map[Kind]lipgloss.Style{
 	Welcome: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(grey).Padding(0, 1),
 }
 
-func (term) print(w io.Writer, k Kind, lines []string) {
+func (*term) print(w io.Writer, k Kind, lines []string) {
 	_, _ = lipgloss.Fprintln(w, theme[k].Render(strings.Join(lines, "\n")))
 }
 
-func (t term) Print(k Kind, lines ...string)  { t.print(os.Stdout, k, lines) }
-func (t term) Eprint(k Kind, lines ...string) { t.print(os.Stderr, k, lines) }
+func (t *term) Print(k Kind, lines ...string)  { t.show(os.Stdout, k, lines) }
+func (t *term) Eprint(k Kind, lines ...string) { t.show(os.Stderr, k, lines) }
 
 func keyMap() *huh.KeyMap {
 	km := huh.NewDefaultKeyMap()
@@ -61,7 +109,7 @@ func form(field huh.Field) *huh.Form {
 	return huh.NewForm(huh.NewGroup(field)).WithKeyMap(keyMap()).WithShowHelp(true)
 }
 
-func (t term) run(field huh.Field) (ok bool) {
+func (t *term) run(field huh.Field) (ok bool) {
 	defer func() {
 		if recover() != nil {
 			ok = false
@@ -106,14 +154,14 @@ func newChooser(header string, options []Option) *filterSelect {
 	return sel
 }
 
-func (t term) Choose(header string, options ...Option) (string, bool) {
-	if isTree(options) && os.Getenv("TERM") != "dumb" {
+func (t *term) Choose(header string, options ...Option) (string, bool) {
+	if os.Getenv("TERM") != "dumb" {
 		return t.miller(header, options)
 	}
 	return Walk(t.list, header, options)
 }
 
-func (t term) list(header string, options ...Option) (string, bool) {
+func (t *term) list(header string, options ...Option) (string, bool) {
 	var choice string
 	sel := newChooser(header, options)
 	sel.Value(&choice)
@@ -123,7 +171,7 @@ func (t term) list(header string, options ...Option) (string, bool) {
 	return choice, true
 }
 
-func (t term) Confirm(prompt string, defaultNo bool) (bool, bool) {
+func (t *term) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	yes := !defaultNo
 	if !t.run(huh.NewConfirm().Title(prompt).Affirmative("Yes").Negative("No").Value(&yes)) {
 		return false, true
@@ -131,7 +179,7 @@ func (t term) Confirm(prompt string, defaultNo bool) (bool, bool) {
 	return yes, false
 }
 
-func (t term) Input(placeholder, header string) (string, bool) {
+func (t *term) Input(placeholder, header string) (string, bool) {
 	var text string
 	in := huh.NewInput().Placeholder(placeholder).Value(&text)
 	if header != "" {
@@ -143,7 +191,7 @@ func (t term) Input(placeholder, header string) (string, bool) {
 	return text, true
 }
 
-func (t term) Write(header string) (string, bool) {
+func (t *term) Write(header string) (string, bool) {
 	var text string
 	field := huh.NewText().Title(header).Description("Press esc to cancel.").
 		CharLimit(0).Lines(15).ShowLineNumbers(true).Value(&text)

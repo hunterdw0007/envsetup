@@ -50,13 +50,13 @@ func TestConfirmListScrolls(t *testing.T) {
 		return out
 	}
 	first := view()
-	if first[0] != "Changes:" || !strings.Contains(first[1], "file-00") || !strings.HasPrefix(first[len(first)-2], "Go?") {
+	if first[1] != "Changes:" || !strings.Contains(first[3], "file-00") || !strings.HasPrefix(first[len(first)-2], "Go?") {
 		t.Errorf("the screen does not start with the header and the first change, or does not end with the question:\n%s", strings.Join(first, "\n"))
 	}
 	for range 200 {
 		m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	if last := view(); !slices.ContainsFunc(last, func(l string) bool { return strings.Contains(l, "file-59") }) || strings.Contains(last[1], "file-00") {
+	if last := view(); !slices.ContainsFunc(last, func(l string) bool { return strings.Contains(l, "file-59") }) || strings.Contains(last[3], "file-00") {
 		t.Errorf("scrolling down did not reach the last change:\n%s", strings.Join(last, "\n"))
 	}
 }

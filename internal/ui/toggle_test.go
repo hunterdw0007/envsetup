@@ -83,8 +83,8 @@ func TestToggleWide(t *testing.T) {
 	m.Update(keyPress("j"))
 	lines := toggleScreen(t, m, 120, 30)
 	text := strings.Join(lines, "\n")
-	if first := row(lines, "○ alpha 1.0"); !strings.HasPrefix(first, "Extras") || !strings.Contains(first, "  ○ alpha 1.0  Installs beta.") {
-		t.Errorf("want the header, the items and the preview of the item under the cursor:\n%s", text)
+	if first := row(lines, "○ alpha 1.0"); lines[1] != "Extras" || !strings.Contains(first, "  ○ alpha 1.0") || !strings.Contains(first, "Installs beta.") {
+		t.Errorf("want the path, the items and the preview of the item under the cursor:\n%s", text)
 	}
 	if row(lines, "> ● beta 2.0") == "" {
 		t.Errorf("want the cursor on beta, which is on:\n%s", text)
@@ -105,19 +105,19 @@ func TestToggleNarrow(t *testing.T) {
 	m := newToggles("Git settings", toggleItems(), nil, nil)
 	lines := toggleScreen(t, m, 80, 24)
 	text := strings.Join(lines, "\n")
-	if lines[0] != "Git settings" || strings.TrimSpace(lines[1]) != "> ○ alpha 1.0" || row(lines, "Installs alpha.") == "" {
-		t.Errorf("want the header, the items and a preview:\n%s", text)
+	if lines[1] != "Git settings" || strings.Trim(lines[3], "│ ") != "> ○ alpha 1.0" || row(lines, "Installs alpha.") == "" {
+		t.Errorf("want the path, the items and a preview:\n%s", text)
 	}
 	if help := lines[len(lines)-1]; strings.Contains(help, "r run") || strings.Contains(help, "actions") || !strings.Contains(help, "space toggle") {
 		t.Errorf("without actions, the help line lists r or x: %q", help)
 	}
 	m.Update(keyPress("/"))
 	m.Update(keyPress("b"))
-	if lines := toggleScreen(t, m, 80, 24); lines[0] != "Git settings  /b" || !strings.HasPrefix(lines[1], "> ○ beta 2.0") {
+	if lines := toggleScreen(t, m, 80, 24); lines[1] != "Git settings  /b" || !strings.HasPrefix(lines[3], "│ > ○ beta 2.0") {
 		t.Errorf("want the filter in the title and beta first:\n%s", strings.Join(lines, "\n"))
 	}
 	m.Update(keyPress("esc"))
-	if lines := toggleScreen(t, m, 80, 24); lines[0] != "Git settings" || row(lines, "> ○ beta 2.0") == "" {
+	if lines := toggleScreen(t, m, 80, 24); lines[1] != "Git settings" || row(lines, "> ○ beta 2.0") == "" {
 		t.Errorf("esc did not close only the filter, with the cursor still on beta:\n%s", strings.Join(lines, "\n"))
 	}
 	m.Update(keyPress("esc"))
@@ -157,7 +157,7 @@ func TestTermToggle(t *testing.T) {
 	}
 	t.Setenv("TERM", "dumb")
 	var out bytes.Buffer
-	tm := term{in: iotest.OneByteReader(strings.NewReader("1\n2\n0\n")), out: &out}
+	tm := &term{in: iotest.OneByteReader(strings.NewReader("1\n2\n0\n")), out: &out}
 	if on, action := tm.Toggle("Extras", toggleItems(), []string{"b"}, runAction); !slices.Equal(on, []string{"a"}) || action != "" {
 		t.Errorf("Toggle on a dumb terminal: got (%q, %q), want ([a], \"\")", on, action)
 	}

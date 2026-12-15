@@ -82,37 +82,30 @@ func (t *toggles) View() tea.View {
 		bindings = append(bindings, menuKeys.Run, menuKeys.Actions)
 	}
 	bindings = append(bindings, menuKeys.Save)
-	keys := helpLines(t.width, bindings)
-	if t.width < wideWidth || t.height < minWideHeight {
-		return tea.NewView(t.narrow(keys))
-	}
-	return tea.NewView(t.wide() + "\n\n" + keys)
+	return t.screen(helpLines(t.width, bindings))
 }
 
-func (t term) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
+func (t *term) Toggle(header string, items []Option, on []string, actions ...Option) ([]string, string) {
 	if os.Getenv("TERM") == "dumb" {
 		return t.plainToggle(header, items, on), ""
 	}
 	m := newToggles(header, items, on, actions)
+	m.chrome = t.chrome
 	for {
 		m.done, m.acting, m.action = false, false, ""
-		opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
-		if t.in != nil {
-			opts = append(opts, tea.WithInput(t.in))
-		}
-		if _, err := tea.NewProgram(m, opts...).Run(); err != nil {
+		if _, err := tea.NewProgram(m, t.programOptions()...).Run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		if !m.acting {
 			return onValues(items, m.on), m.action
 		}
-		if action, ok := t.list(header, actions...); ok {
+		if action, ok := t.Choose(header, actions...); ok {
 			return onValues(items, m.on), action
 		}
 	}
 }
 
-func (t term) plainToggle(header string, items []Option, on []string) []string {
+func (t *term) plainToggle(header string, items []Option, on []string) []string {
 	opts := make([]huh.Option[string], len(items))
 	for i, o := range items {
 		opts[i] = huh.NewOption(o.label(), o.Value).Selected(slices.Contains(on, o.Value))

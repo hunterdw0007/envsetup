@@ -79,18 +79,21 @@ func TestColumnsWide(t *testing.T) {
 		title   string
 		columns [][]string
 	}{
-		{nil, "", [][]string{{"Profile: home", "> Select profile", "Tells envsetup what kind of machine this is."}, {"Shell"}}},
-		{[]string{"j"}, "", [][]string{{"Profile: home", "  Select profile", "Opens Link shell config and Set up zsh."}, {"> Shell"}, {"Quit", "Link shell config"}, {"Set up zsh"}}},
-		{[]string{"l"}, "Shell", [][]string{{"  Select profile", "> Link shell config", "Copies shell/ and loads it."}, {"> Shell", "Set up zsh"}, {"Quit"}}},
-		{[]string{"j"}, "Shell", [][]string{{"  Select profile", "  Link shell config", "Installs zsh."}, {"> Shell", "> Set up zsh"}}},
-		{[]string{"h"}, "", [][]string{{"Profile: home", "  Select profile", "Opens Link shell config"}, {"> Shell"}, {"Quit", "Link shell config"}}},
-		{[]string{"/", "q"}, "/q", [][]string{{"Profile: home", "> Quit", "Closes the menu."}}},
+		{nil, "Profile: home", [][]string{{"> Select profile", "Tells envsetup what kind of machine this is."}, {"Shell"}}},
+		{[]string{"j"}, "Profile: home", [][]string{{"  Select profile", "Opens Link shell config and Set up zsh."}, {"> Shell"}, {"Quit", "Link shell config"}, {"Set up zsh"}}},
+		{[]string{"l"}, "Profile: home › Shell", [][]string{{"  Select profile", "> Link shell config", "Copies shell/ and loads it."}, {"> Shell", "Set up zsh"}, {"Quit"}}},
+		{[]string{"j"}, "Profile: home › Shell", [][]string{{"  Select profile", "  Link shell config", "Installs zsh."}, {"> Shell", "> Set up zsh"}}},
+		{[]string{"h"}, "Profile: home", [][]string{{"  Select profile", "Opens Link shell config"}, {"> Shell"}, {"Quit", "Link shell config"}}},
+		{[]string{"/", "q"}, "Profile: home  /q", [][]string{{"> Quit", "Closes the menu."}}},
 	} {
 		drive(c, tc.keys...)
 		lines := screen(t, c, 120, 30)
 		text := strings.Join(lines, "\n")
-		if strings.TrimSpace(lines[0]) != tc.title {
-			t.Errorf("after %q: the title is %q, want %q:\n%s", tc.keys, lines[0], tc.title, text)
+		if lines[0] != "envsetup" || lines[1] != tc.title {
+			t.Errorf("after %q: the title bar and path are %q and %q, want envsetup and %q:\n%s", tc.keys, lines[0], lines[1], tc.title, text)
+		}
+		if !strings.HasPrefix(lines[2], "╭") || !strings.HasPrefix(lines[len(lines)-2], "╰") {
+			t.Errorf("after %q: want bordered columns between the path and the help:\n%s", tc.keys, text)
 		}
 		for _, cols := range tc.columns {
 			r := row(lines, cols[0])
@@ -112,15 +115,15 @@ func TestColumnsWide(t *testing.T) {
 func TestColumnsNarrow(t *testing.T) {
 	c := newColumns("Profile: home", tree())
 	lines := screen(t, c, 80, 24)
-	if lines[0] != "Profile: home" || !strings.HasPrefix(lines[1], "> Select profile") || strings.TrimSpace(lines[2]) != "Shell" {
-		t.Errorf("want the header, then the list without descriptions:\n%s", strings.Join(lines, "\n"))
+	if lines[1] != "Profile: home" || !strings.HasPrefix(lines[3], "│ > Select profile") || strings.Trim(lines[4], "│ ") != "Shell" {
+		t.Errorf("want the path, then the list in a box without descriptions:\n%s", strings.Join(lines, "\n"))
 	}
-	if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Tells envsetup") }); i <= 3 {
+	if i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Tells envsetup") }); i <= slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Quit") }) {
 		t.Errorf("want the preview below the list:\n%s", strings.Join(lines, "\n"))
 	}
 	drive(c, "j", "l")
 	lines = screen(t, c, 80, 24)
-	if lines[0] != "Profile: home › Shell" || !strings.HasPrefix(lines[1], "> Link shell config") || row(lines, "Copies shell/") == "" {
+	if lines[1] != "Profile: home › Shell" || !strings.HasPrefix(lines[3], "│ > Link shell config") || row(lines, "Copies shell/") == "" {
 		t.Errorf("want the profile and the group in the header, then the children and a preview:\n%s", strings.Join(lines, "\n"))
 	}
 	if short := screen(t, c, 80, 6); row(short, "Copies shell/") != "" || row(short, "> Link shell config") == "" {
@@ -204,7 +207,7 @@ func TestColumnsHeightIsFixed(t *testing.T) {
 	c := newColumns("Profile: home", tree())
 	c.stack[0].cursor = 1
 	lines := screen(t, c, 60, 30)
-	if i, j := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Opens Link shell config") }), slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "Set up zsh" }); i < 0 || j <= i {
+	if i, j := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Opens Link shell config") }), slices.IndexFunc(lines, func(l string) bool { return strings.Trim(l, "│ ") == "Set up zsh" }); i < 0 || j <= i {
 		t.Errorf("want the group's children below its preview:\n%s", strings.Join(lines, "\n"))
 	}
 }
@@ -215,10 +218,10 @@ func TestColumnsResize(t *testing.T) {
 	for _, tc := range []struct {
 		width int
 		title string
-	}{{120, "Shell"}, {80, "Profile: home › Shell"}, {120, "Shell"}, {60, "Profile: home › Shell"}} {
+	}{{120, "Profile: home › Shell"}, {80, "Profile: home › Shell"}, {120, "Profile: home › Shell"}, {60, "Profile: home › Shell"}} {
 		lines := screen(t, c, tc.width, 24)
 		wide := strings.Contains(row(lines, "> Link shell config"), "Select profile")
-		if lines[0] != tc.title || wide != (tc.width >= wideWidth) {
+		if lines[1] != tc.title || wide != (tc.width >= wideWidth) {
 			t.Errorf("at %d columns, want the title %q and three columns %v:\n%s", tc.width, tc.title, tc.width >= wideWidth, strings.Join(lines, "\n"))
 		}
 	}
@@ -247,8 +250,8 @@ func rightColumn(lines []string, first string) string {
 	offset := strings.Index(lines[start], first)
 	var right []string
 	for _, l := range lines[start:] {
-		if len(l) > offset {
-			right = append(right, l[offset:])
+		if strings.HasPrefix(l, "│") && len(l) > offset {
+			right = append(right, strings.TrimSuffix(strings.TrimSpace(l[offset:]), "│"))
 		}
 	}
 	return strings.Join(strings.Fields(strings.Join(right, " ")), " ")
@@ -269,7 +272,7 @@ func TestColumnsGroupPreview(t *testing.T) {
 		for _, group := range []struct{ label, first, last string }{{"Config", "Paste config", "Edit config"}, {"Software", "Install packages", "Run installers"}} {
 			drive(c, "j")
 			lines := screen(t, c, width, 24)
-			right := rightColumn(lines[:len(lines)-2], "Dry run:")
+			right := rightColumn(lines[:len(lines)-1], "Dry run:")
 			if want := previews[group.label] + " " + group.first + " " + group.last; right != want {
 				t.Errorf("at %d columns, the right column for %s is %q, want %q", width, group.label, right, want)
 			}
@@ -281,14 +284,14 @@ func TestColumnsWidthCutoff(t *testing.T) {
 	label := "Select profile (current: work (full))"
 	opts := append([]Option{{Value: "profile", Label: label, Preview: "About profiles."}}, tree()[1:]...)
 	c := newColumns("Profile: work (full)", opts)
-	if lines := screen(t, c, wideWidth-1, 24); lines[0] != "Profile: work (full)" || !strings.HasPrefix(lines[1], "> "+label) {
-		t.Errorf("at %d columns, want one list under the header:\n%s", wideWidth-1, strings.Join(lines, "\n"))
+	if lines := screen(t, c, wideWidth-1, 24); lines[1] != "Profile: work (full)" || !strings.HasPrefix(lines[3], "│ > "+label) || row(lines, "About profiles.") == row(lines, label) {
+		t.Errorf("at %d columns, want one list under the path, and the preview below it:\n%s", wideWidth-1, strings.Join(lines, "\n"))
 	}
-	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, "Profile: work (full)"), "> "+label+"  ") {
-		t.Errorf("at %d columns, want the header and the whole label on one row:\n%s", wideWidth, strings.Join(lines, "\n"))
+	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, "About profiles."), "> "+label+" │") {
+		t.Errorf("at %d columns, want the whole label and the preview on one row:\n%s", wideWidth, strings.Join(lines, "\n"))
 	}
 	drive(c, "j", "l")
-	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, label), "  "+label+"  ") {
+	if lines := screen(t, c, wideWidth, 24); !strings.Contains(row(lines, label), "  "+label+" │") {
 		t.Errorf("at %d columns in a group, want the whole label in the left column:\n%s", wideWidth, strings.Join(lines, "\n"))
 	}
 }

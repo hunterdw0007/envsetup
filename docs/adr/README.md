@@ -29,6 +29,7 @@ ADRs 0003 to 0014 hold the decisions that code comments recorded before ADR 0002
 | [0015](0015-unstable-menu-path-ids.md) | Menu path IDs stay unstable until user testing ends | proposed |
 | [0016](0016-confirm-screen.md) | A screen of changes before each action | proposed |
 | [0017](0017-config-repo-menu.md) | The config repo in the menu | proposed |
+| [0018](0018-full-screen-menu.md) | The menu uses the whole terminal | proposed |
 
 ## Write a new ADR
 

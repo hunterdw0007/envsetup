@@ -11,6 +11,8 @@ import (
 
 type listConfirm struct {
 	header, prompt       string
+	chrome               *chrome
+	height               int
 	lines                []Line
 	vp                   viewport.Model
 	width                int
@@ -24,7 +26,11 @@ func newListConfirm(header string, lines []Line, prompt string) *listConfirm {
 }
 
 func (m *listConfirm) resize(width, height int) {
-	m.width = width
+	m.width, m.height = width, height
+	if fits(width, height, "\n") {
+		width -= 4
+		height -= 2
+	}
 	text := make([]string, len(m.lines))
 	for i, l := range m.lines {
 		text[i] = theme[l.Kind].Width(width).Render(l.Text)
@@ -77,16 +83,19 @@ func (m *listConfirm) View() tea.View {
 	if !m.vp.AtTop() || !m.vp.AtBottom() {
 		keys = fmt.Sprintf("%3.f%% · %s", m.vp.ScrollPercent()*100, keys)
 	}
-	return tea.NewView(strings.Join([]string{
-		clip(theme[Heading].Render(m.header), m.width),
-		m.vp.View(),
-		"",
-		clip(theme[Ask].Render(m.prompt)+"  "+yes+" "+no, m.width),
-		clip(desc.Render(keys), m.width),
-	}, "\n"))
+	ask := theme[Ask].Render(m.prompt) + "  " + yes + " " + no
+	content := strings.Join([]string{clip(theme[Heading].Render(m.header), m.width), m.vp.View(), "", clip(ask, m.width), clip(desc.Render(keys), m.width)}, "\n")
+	if help := ask + "\n" + desc.Render(keys); fits(m.width, m.height, help) {
+		content = m.chrome.frame(m.width, m.height, m.header, func(w, h int) string {
+			return pane("Changes", m.vp.View(), w, h, true)
+		}, help)
+	}
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
 }
 
-func (t term) ConfirmList(header string, lines []Line, prompt string) (bool, bool) {
+func (t *term) ConfirmList(header string, lines []Line, prompt string) (bool, bool) {
 	if os.Getenv("TERM") == "dumb" {
 		t.Print(Heading, header)
 		for _, l := range lines {
@@ -94,15 +103,13 @@ func (t term) ConfirmList(header string, lines []Line, prompt string) (bool, boo
 		}
 		return t.Confirm(prompt, true)
 	}
-	opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
-	if t.in != nil {
-		opts = append(opts, tea.WithInput(t.in))
-	}
-	res, err := tea.NewProgram(newListConfirm(header, lines, prompt), opts...).Run()
+	m := newListConfirm(header, lines, prompt)
+	m.chrome = t.chrome
+	res, err := tea.NewProgram(m, t.programOptions()...).Run()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return false, true
 	}
-	m := res.(*listConfirm)
+	m = res.(*listConfirm)
 	return m.done && m.yes, !m.done
 }

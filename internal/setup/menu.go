@@ -355,15 +355,13 @@ func (s *Setup) RunEverything() {
 }
 
 func (s *Setup) PickProfile() error {
-	s.UI.Print(ui.Ask, "What kind of machine is this?")
-	profile, ok := s.UI.Choose("", s.profileLabel("work"), s.profileLabel("home"))
+	profile, ok := s.UI.Choose("What kind of machine is this?", s.profileLabel("work"), s.profileLabel("home"))
 	if !ok {
 		return nil
 	}
 	mode := ""
 	if profile == "work" {
-		s.UI.Print(ui.Ask, "Do you have sudo on this machine?")
-		if mode, ok = s.UI.Choose("", s.modeLabels()...); !ok {
+		if mode, ok = s.UI.Choose("Do you have sudo on this machine?", s.modeLabels()...); !ok {
 			return nil
 		}
 	}

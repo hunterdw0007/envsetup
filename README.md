@@ -75,12 +75,16 @@ For example, `work` shows how many packages it installs and which installers it 
 
 The menu groups the other actions by area.
 Select a group to see its actions.
-On a terminal of 110 columns or more, the menu shows three columns.
-The left column shows the parent list, or your profile and mode at the top level.
+The menu fills the whole terminal.
+The top line names envsetup and its version, and says when a dry run is on.
+The next line names your profile, your mode and the group that you are in.
+On a terminal of 110 columns or more, the menu shows its lists in columns with borders.
+The left column shows the parent list.
+At the top level, it shows a welcome on a first run.
 The middle column shows the current list.
 The right column shows what the highlighted item does, and the actions of a group.
 On a narrower terminal, the menu shows the current list, with what the highlighted item does below it.
-The header then names your profile, your mode and the group that you are in.
+After an action prints its output, press enter to go back to the menu.
 
 - Press j and k, or the up and down arrows, to move.
 - Press l, the right arrow or enter to open a group or run an action.

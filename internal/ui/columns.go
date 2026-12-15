@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"slices"
@@ -35,11 +36,7 @@ var menuKeys = menuKeyMap{
 	Actions: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "actions")),
 }
 
-const (
-	wideWidth     = 110
-	minWideHeight = 8
-	columnGap     = 2
-)
+const wideWidth = 110
 
 var (
 	cursorStyle = lipgloss.NewStyle().Foreground(fuchsia)
@@ -66,17 +63,24 @@ func Walk(choose func(header string, options ...Option) (string, bool), header s
 	}
 }
 
-func (t term) miller(header string, options []Option) (string, bool) {
-	opts := []tea.ProgramOption{tea.WithOutput(t.out), tea.WithWindowSize(80, 24)}
-	if t.in != nil {
-		opts = append(opts, tea.WithInput(t.in))
+func (t *term) miller(header string, options []Option) (string, bool) {
+	c := newColumns(header, options)
+	c.chrome = &chrome{}
+	if t.chrome != nil {
+		*c.chrome = *t.chrome
+		t.chrome.welcome = nil
 	}
-	m, err := tea.NewProgram(newColumns(header, options), opts...).Run()
+	if isTree(options) {
+		t.settle()
+	} else {
+		c.chrome.welcome = nil
+	}
+	m, err := tea.NewProgram(c, t.programOptions()...).Run()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return "", false
 	}
-	c := m.(*columns)
+	c = m.(*columns)
 	return c.value, c.picked
 }
 
@@ -87,6 +91,7 @@ type column struct {
 
 type columns struct {
 	header        string
+	chrome        *chrome
 	stack         []column
 	query         []rune
 	filtering     bool
@@ -253,12 +258,14 @@ func helpLines(width int, bindings []key.Binding) string {
 }
 
 func preview(o Option, width int) string {
-	text := desc.Width(width).Render(o.Preview)
+	text := desc.Width(width).Render(cmp.Or(o.Preview, o.Desc))
 	if len(o.Children) > 0 {
 		text += "\n\n" + rows(o.Children, visible(o.Children, nil), -1, cursorStyle, len(o.Children), width)
 	}
 	return text
 }
+
+func hasPreview(o Option) bool { return o.Preview != "" || o.Desc != "" }
 
 func previewHeight(options []Option, width int) int {
 	h := 0
@@ -272,11 +279,17 @@ func (c *columns) View() tea.View {
 	if c.done {
 		return tea.NewView("")
 	}
-	keys := helpLines(c.width, menuKeys.ShortHelp())
-	if c.width < wideWidth || c.height < minWideHeight {
-		return tea.NewView(c.narrow(keys))
+	return c.screen(helpLines(c.width, menuKeys.ShortHelp()))
+}
+
+func (c *columns) screen(keys string) tea.View {
+	content := c.plain(keys)
+	if fits(c.width, c.height, keys) {
+		content = c.chrome.frame(c.width, c.height, c.path(), c.body, keys)
 	}
-	return tea.NewView(c.wide() + "\n\n" + keys)
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
 }
 
 func (c *columns) path() string {
@@ -290,7 +303,69 @@ func (c *columns) path() string {
 	return filterTitle(path, c.filtering, c.query)
 }
 
-func (c *columns) narrow(keys string) string {
+func (c *columns) level(i int) string {
+	if i == 0 {
+		return c.header
+	}
+	parent := c.stack[i-1]
+	return parent.options[parent.cursor].label()
+}
+
+func (c *columns) body(width, height int) string {
+	if width < wideWidth {
+		return c.stacked(width, height)
+	}
+	return c.wide(width, height)
+}
+
+func (c *columns) wide(width, height int) string {
+	col := c.current()
+	inner := height - 2
+	var panes []string
+	leftWidth := 0
+	switch {
+	case len(c.stack) > 1:
+		parent := c.stack[len(c.stack)-2]
+		leftWidth = min(labelWidth(parent.options)+4, width*2/5)
+		left := rows(parent.options, visible(parent.options, nil), parent.cursor, parentStyle, inner, leftWidth-4)
+		panes = append(panes, pane(c.level(len(c.stack)-2), left, leftWidth, height, false))
+	case c.chrome != nil && len(c.chrome.welcome) > 0:
+		leftWidth = width / 3
+		welcome := desc.Width(leftWidth - 4).Render(strings.Join(c.chrome.welcome, "\n\n"))
+		panes = append(panes, pane("Welcome", welcome, leftWidth, height, false))
+	}
+	title := c.title(c.header)
+	midWidth := min(max(labelWidth(col.options), lipgloss.Width(title)+1)+4, width*2/5)
+	if !slices.ContainsFunc(col.options, hasPreview) {
+		midWidth = width - leftWidth
+	}
+	rightWidth := width - leftWidth - midWidth
+	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, inner, midWidth-4)
+	panes = append(panes, pane(title, mid, midWidth, height, true))
+	if rightWidth > 0 {
+		o, _ := c.hovered()
+		panes = append(panes, pane("About", preview(o, rightWidth-4), rightWidth, height, false))
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, panes...)
+}
+
+func (c *columns) stacked(width, height int) string {
+	col := c.current()
+	want := len(col.options) + 2
+	listHeight := max(min(want, max(height/2, height-previewHeight(col.options, width-4)-2)), 3)
+	if height-listHeight < 3 || !slices.ContainsFunc(col.options, hasPreview) {
+		listHeight = height
+	}
+	list := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, listHeight-2, width-4)
+	out := pane(c.title(c.header), list, width, listHeight, true)
+	if listHeight < height {
+		o, _ := c.hovered()
+		out += "\n" + pane("About", preview(o, width-4), width, height-listHeight, false)
+	}
+	return out
+}
+
+func (c *columns) plain(keys string) string {
 	col := c.current()
 	listWant := min(len(col.options), 3)
 	footer := "\n\n" + keys
@@ -317,30 +392,4 @@ func (c *columns) narrow(keys string) string {
 		out += "\n\n" + lipgloss.NewStyle().PaddingLeft(2).Height(previewRows).MaxHeight(previewRows).Render(preview(o, width))
 	}
 	return out + footer
-}
-
-func (c *columns) wide() string {
-	col := c.current()
-	height := max(c.height-4, 1)
-	maxWidth := c.width * 2 / 5
-	leftWidth := min(lipgloss.Width(c.header), maxWidth)
-	left := clip(c.header, leftWidth)
-	if len(c.stack) > 1 {
-		parent := c.stack[len(c.stack)-2]
-		leftWidth = min(labelWidth(parent.options), maxWidth)
-		left = rows(parent.options, visible(parent.options, nil), parent.cursor, parentStyle, height, leftWidth)
-	}
-	midWidth := min(labelWidth(col.options), maxWidth)
-	rightWidth := c.width - leftWidth - midWidth - 2*columnGap
-	mid := rows(col.options, visible(col.options, c.query), col.cursor, cursorStyle, height, midWidth)
-	right := ""
-	if o, ok := c.hovered(); ok {
-		right = preview(o, rightWidth)
-	}
-	height = min(height, max(lipgloss.Height(left), len(col.options), previewHeight(col.options, rightWidth)))
-	box := func(s string, w int) string {
-		return lipgloss.NewStyle().Width(w).Height(height).MaxHeight(height).Render(s)
-	}
-	return clip(c.title(""), c.width) + "\n" + lipgloss.JoinHorizontal(lipgloss.Top,
-		box(left, leftWidth+columnGap), box(mid, midWidth+columnGap), box(right, rightWidth))
 }

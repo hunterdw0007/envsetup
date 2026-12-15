@@ -147,10 +147,11 @@ func Main(args []string, version string) int {
 		s.UserConfig = s.StateDir + "/config.sh"
 	}
 
-	s.UI.Print(ui.Title, "envsetup "+s.Version)
+	title := []string{"envsetup " + s.Version}
 	if s.DryRun {
-		s.Note("Dry run: envsetup saves, installs and links nothing. Your choices and config edits last until you quit.")
+		title = append(title, "Dry run: nothing changes")
 	}
+	s.UI.Print(ui.Title, title...)
 	if uninstall {
 		s.LoadConfig(s.ReadState("profile", ""), s.ReadState("mode", "full"))
 		if err := s.Uninstall(); err != nil && !errors.Is(err, ErrCancelled) {

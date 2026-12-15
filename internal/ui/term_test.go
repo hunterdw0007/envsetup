@@ -21,7 +21,7 @@ func TestTheme(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	for k := Plain; k <= Welcome; k++ {
 		var buf bytes.Buffer
-		term{}.print(&buf, k, []string{"first", "second"})
+		(&term{}).print(&buf, k, []string{"first", "second"})
 		out := buf.String()
 		if plain := ansi.ReplaceAllString(out, ""); !strings.Contains(plain, "first") || !strings.Contains(plain, "second") {
 			t.Errorf("kind %d lost its text: %q", k, out)
@@ -50,7 +50,7 @@ func TestPrintColor(t *testing.T) {
 				t.Setenv(k, v)
 			}
 			var buf bytes.Buffer
-			term{}.print(&buf, Success, []string{"hi"})
+			(&term{}).print(&buf, Success, []string{"hi"})
 			hasColor := strings.Contains(buf.String(), "38;")
 			if hasColor != tc.wantColor || ansi.ReplaceAllString(buf.String(), "") != "hi\n" {
 				t.Errorf("got %q, want color %v", buf.String(), tc.wantColor)
@@ -59,7 +59,7 @@ func TestPrintColor(t *testing.T) {
 	}
 }
 
-func keys(s string) term { return term{in: strings.NewReader(s), out: io.Discard} }
+func keys(s string) *term { return &term{in: strings.NewReader(s), out: io.Discard} }
 
 func TestMain(m *testing.M) {
 	os.Setenv("TERM", "xterm-256color")
@@ -159,9 +159,9 @@ func TestInputAndWrite(t *testing.T) {
 	}
 }
 
-func drawn(s string) (term, *bytes.Buffer) {
+func drawn(s string) (*term, *bytes.Buffer) {
 	var out bytes.Buffer
-	return term{in: strings.NewReader(s), out: &out}, &out
+	return &term{in: strings.NewReader(s), out: &out}, &out
 }
 
 func TestFormsDrawTheirText(t *testing.T) {

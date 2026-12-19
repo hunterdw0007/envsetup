@@ -191,7 +191,7 @@ jobs:
           echo "The merged coverage is $total%. The floor is $floor%."
 
   release:
-    needs: [shell-checks, smoke, go]
+    needs: [shell-checks, smoke, go, coverage]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -166,8 +166,8 @@ The file `version` next to the copy records the release.
   CI runs it on every push and PR, and the release job waits for it.
   Add to it whenever you change the release flow.
 - Two rulesets protect the repo.
-  The `main` ruleset requires a PR, a squash merge and three checks.
-  The checks are `shell-checks`, `smoke` and `conventional-commits`.
+  The `main` ruleset requires a PR, a squash merge and five checks.
+  The checks are `shell-checks`, `smoke`, `go`, `coverage` and `conventional-commits`.
   The `v*` ruleset protects the release tags.
   Only admins can bypass either ruleset.
 - So the job pushes with the `RELEASE_TOKEN` secret, not with `GITHUB_TOKEN`.
@@ -406,7 +406,7 @@ envsetup is a Go program: `cmd/envsetup`, `internal/setup` and `internal/ui`.
 ## Testing
 
 CI (`.github/workflows/ci.yml`) runs four jobs on every push and PR.
-On pushes to `main`, it also runs `release` after `shell-checks`, `smoke` and `go` pass (see Releases).
+On pushes to `main`, it also runs `release` after `shell-checks`, `smoke`, `go` and `coverage` pass (see Releases).
 `.github/workflows/commits.yml` checks the commit messages and the PR title on every PR.
 
 - `shell-checks` runs `shellcheck` and `shfmt` on every `*.sh` file.
@@ -439,7 +439,6 @@ On pushes to `main`, it also runs `release` after `shell-checks`, `smoke` and `g
   A PR that raises the coverage may raise the floor.
   A PR that lowers the floor gives the reason in its description.
   The job uses no outside coverage service, so CI needs no token for it.
-  After this job passes on 5 PRs, an admin adds it to the `main` ruleset.
 - The smoke test replaces only the menu's answers, package installs and vendor downloads with fakes.
 - CI runs the smoke test offline.
   It uses cached copies of the few packages that it installs with real apt.

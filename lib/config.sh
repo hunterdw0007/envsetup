@@ -2,23 +2,37 @@
 # shellcheck disable=SC2034 # internal/setup/config.go and the user's config read the ENVSETUP_* variables
 
 ENVSETUP_USER_CONFIG="$ENVSETUP_STATE/config.sh"
+ENVSETUP_MENU_CONFIG="${ENVSETUP_MENU_CONFIG:-$ENVSETUP_STATE/menu.sh}"
 ENVSETUP_CONFIG_CLONE="$ENVSETUP_STATE/repo"
+ENVSETUP_REPO_CONFIG="${ENVSETUP_REPO_CONFIG:-$ENVSETUP_CONFIG_CLONE/config.sh}"
 ENVSETUP_RENAMED=()
 
 envsetup::load_config() {
 	ENVSETUP_PROFILE=$1
 	ENVSETUP_MODE=$2
 
-	readarray -t ENVSETUP_PACKAGES < <(grep -hvE '^\s*(#|$)' \
-		"$ENVSETUP_ROOT/packages/common.txt" "$ENVSETUP_ROOT/packages/$ENVSETUP_PROFILE.txt" 2>/dev/null)
+	readarray -t ENVSETUP_PACKAGES < <(envsetup::profile_packages)
 	readarray -t ENVSETUP_GIT_CONFIG < <(git config --file "$ENVSETUP_ROOT/git/gitconfig" --list)
 	ENVSETUP_INSTALLER_DIRS=("$ENVSETUP_ROOT/installers/common" "$ENVSETUP_ROOT/installers/$ENVSETUP_PROFILE")
+	if [[ -d "$ENVSETUP_CONFIG_CLONE/installers" ]]; then
+		ENVSETUP_INSTALLER_DIRS+=("$ENVSETUP_CONFIG_CLONE/installers")
+	fi
 	ENVSETUP_EXTRAS=()
 	ENVSETUP_SKIP=()
+	ENVSETUP_GIT_SKIP=()
 	ENVSETUP_SHELL=bash
 	ENVSETUP_XDG_NINJA=0
+	ENVSETUP_CONFIG_REPO_SKIP=()
+	ENVSETUP_CONFIG_REPO_PUSH=0
 
+	if [[ -f "$ENVSETUP_MENU_CONFIG" ]]; then
+		# shellcheck source=/dev/null # envsetup writes this file
+		source "$ENVSETUP_MENU_CONFIG"
+	fi
 	[[ -f "$ENVSETUP_USER_CONFIG" ]] || return 0
+	if envsetup::repo_skipped config.sh && [[ "$ENVSETUP_USER_CONFIG" -ef "$ENVSETUP_REPO_CONFIG" ]]; then
+		return 0
+	fi
 	local _envsetup_opts=$- _envsetup_err='' _envsetup_line='' _envsetup_trap
 	if ! _envsetup_err=$("$BASH" -n "$ENVSETUP_USER_CONFIG" 2>&1); then
 		_envsetup_err=${_envsetup_err%%$'\n'*}
@@ -55,6 +69,10 @@ envsetup::load_config() {
 	fi
 }
 
+envsetup::profile_packages() {
+	grep -hvE '^\s*(#|$)' "$ENVSETUP_ROOT/packages/common.txt" "$ENVSETUP_ROOT/packages/$ENVSETUP_PROFILE.txt" 2>/dev/null
+}
+
 envsetup::copy_var() {
 	local -n _envsetup_from=$1 _envsetup_to=$2
 	unset _envsetup_to
@@ -79,6 +97,10 @@ envsetup::skipped() {
 	[[ " ${ENVSETUP_SKIP[*]:-} " == *" $1 "* ]]
 }
 
+envsetup::repo_skipped() {
+	[[ " ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " == *" $1 "* ]]
+}
+
 envsetup::resolved_packages() {
 	local pkg
 	local -A seen=()
@@ -91,6 +113,7 @@ envsetup::resolved_packages() {
 
 envsetup::resolved_installers() {
 	local dir script name scripts=()
+	local -A seen=()
 	for dir in "${ENVSETUP_INSTALLER_DIRS[@]}"; do
 		scripts+=("$dir"/*.sh)
 	done
@@ -103,14 +126,17 @@ envsetup::resolved_installers() {
 		fi
 	done
 	for script in "${scripts[@]}"; do
-		[[ -f "$script" ]] || continue
+		[[ -f "$script" && -z "${seen[$script]:-}" ]] || continue
+		seen[$script]=1
+		envsetup::repo_skipped "${script#"$ENVSETUP_CONFIG_CLONE/"}" && continue
 		name=${script##*/}
 		envsetup::skipped "${name%.sh}" || echo "$script"
 	done
 }
 
 ENVSETUP_SETTINGS=(Packages:PACKAGES Extras:EXTRAS Skip:SKIP Shell:SHELL "XDG ninja:XDG_NINJA"
-	"Git config:GIT_CONFIG" "Installer dirs:INSTALLER_DIRS")
+	"Git config:GIT_CONFIG" "Git skip:GIT_SKIP" "Installer dirs:INSTALLER_DIRS"
+	"Config repo skip:CONFIG_REPO_SKIP" "Config repo push:CONFIG_REPO_PUSH")
 
 envsetup::settings_of() {
 	(

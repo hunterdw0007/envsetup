@@ -71,8 +71,8 @@ func TestCopyTree(t *testing.T) {
 	copyTree(src+"/missing", dst)
 }
 
-func TestInstallersErrOnStderr(t *testing.T) {
-	s, _, _ := menuSetup(t, "home", "full")
+func TestInstallersErrWarns(t *testing.T) {
+	s, u, _ := menuSetup(t, "home", "full")
 	s.Cfg.ResolvedInstallers = nil
 	run := func() string {
 		t.Helper()
@@ -82,8 +82,8 @@ func TestInstallersErrOnStderr(t *testing.T) {
 		t.Errorf("RunInstallers without an error printed %q to stderr", got)
 	}
 	s.Cfg.InstallersErr = "envsetup: no folder x"
-	if got := run(); got != "envsetup: no folder x\n" {
-		t.Errorf("RunInstallers printed %q to stderr, want the error", got)
+	if got := run(); got != "" || menuCount(u, "warn: envsetup: no folder x") != 1 {
+		t.Errorf("RunInstallers printed %q to stderr and logged %q; want one warning in the UI", got, u.log)
 	}
 	if got := menuCapture(t, &os.Stderr, func() { s.profileLabel("home"); s.modeLabels() }); got != "" {
 		t.Errorf("the labels printed %q to stderr", got)

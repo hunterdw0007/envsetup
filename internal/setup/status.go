@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -28,7 +29,7 @@ func (s *Setup) Status() (int, error) {
 	if b, err := os.ReadFile(s.Data + "/version"); isFile(s.Data+"/version") && err == nil {
 		l.line("ok", "new shells use "+strings.TrimRight(string(b), "\n")+" ("+newest+")")
 	} else {
-		l.line("missing", "no copy of shell/ in "+s.Data+". Select Link shell config ("+newest+")")
+		l.line("missing", "no copy of shell/ in "+s.Data+". Select Shell, then Link shell config ("+newest+")")
 	}
 
 	profile, mode := s.ReadState("profile", ""), s.ReadState("mode", "full")
@@ -55,18 +56,29 @@ func (s *Setup) Status() (int, error) {
 		if b, err := os.ReadFile(rc); err == nil && strings.Contains(string(b), RCBegin) {
 			l.line("ok", rc+" has the envsetup block")
 		} else {
-			l.line("missing", rc+" has no envsetup block. Select Link shell config")
+			l.line("missing", rc+" has no envsetup block. Select Shell, then Link shell config")
 		}
 	}
 
 	if s.GitIncluded() {
 		l.line("ok", s.Home+"/.gitconfig includes "+s.GitFile)
 	} else {
-		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Configure git")
+		l.line("missing", s.Home+"/.gitconfig does not include "+s.GitFile+". Select Git, then Configure git")
 	}
 
+	if isDir(s.Clone + "/.git") {
+		if out, _ := output(s.Cmd("git", "-C", s.Clone, "status", "--porcelain"), true); out != "" {
+			l.line("missing", s.Clone+" has changes that are not committed. Commit and push them")
+		}
+	}
+	if isDir(s.Clone + "/shell.d") {
+		l.line("ok", "new shells load the files in "+s.Clone+"/shell.d")
+	}
 	if profile != "" && !s.Lite() {
 		s.statusPackages(&l)
+		if slices.Contains(cfg.InstallerDirs, s.Clone+"/installers") {
+			l.line("ok", "Run installers runs the scripts in "+s.Clone+"/installers")
+		}
 		s.statusInstallers(&l)
 	}
 
@@ -83,19 +95,27 @@ func (s *Setup) Status() (int, error) {
 
 func (s *Setup) statusPackages(l *statusLines) {
 	manager, _ := output(s.Lib("envsetup::pkg_manager"), true)
-	pkgs := s.Cfg.ResolvedPackages
-	before := l.missing
 	if manager == "" {
-		l.line("missing", fmt.Sprintf("no supported package manager, so envsetup cannot check %d packages", len(pkgs)))
-	} else {
-		for _, pkg := range pkgs {
-			if name := s.PkgName(manager, pkg); name != "" && !s.pkgInstalled(manager, name) {
-				l.line("missing", "package "+pkg+" is not installed. Select Install packages")
+		l.line("missing", fmt.Sprintf("no supported package manager, so envsetup cannot check %d packages", len(s.Cfg.ResolvedPackages)))
+		return
+	}
+	managers := s.PkgManagers()
+	pkgs, skipped := s.packagesByManager(manager, managers)
+	before, checked := l.missing, 0
+	for _, m := range managers {
+		for _, pkg := range pkgs[m] {
+			checked++
+			if name := s.PkgName(m, pkg); name != "" && !s.pkgInstalled(m, name) {
+				l.line("missing", "package "+pkg+" is not installed. Select Software, then Packages, then Install packages")
 			}
 		}
 	}
-	if before == l.missing {
-		l.line("ok", fmt.Sprintf("all %d packages are installed", len(pkgs)))
+	for _, pkg := range skipped {
+		m, _, _ := pkgTag(pkg)
+		l.line("skipped", "package "+pkg+": this machine has no "+m)
+	}
+	if before == l.missing && (checked > 0 || len(skipped) == 0) {
+		l.line("ok", fmt.Sprintf("all %d packages are installed", checked))
 	}
 }
 
@@ -114,9 +134,9 @@ func (s *Setup) statusInstallers(l *statusLines) {
 			pin = ""
 		}
 		if !HasCmd(cmd) {
-			l.line("missing", cmd+" is not on PATH. Select Run installers")
+			l.line("missing", cmd+" is not on PATH. Select Software, then Installers, then Run installers")
 		} else if record != "" && pin != "" && record != pin {
-			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Run installers")
+			l.line("missing", name+" "+record+" differs from the pin "+pin+". Select Software, then Installers, then Run installers")
 		}
 	}
 	if before == l.missing {

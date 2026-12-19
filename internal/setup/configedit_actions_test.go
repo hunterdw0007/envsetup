@@ -372,8 +372,8 @@ func TestPasteConfigSettings(t *testing.T) {
 	}
 	u.answer(cancel, "x=1", cancel)
 	for range 2 {
-		if err := s.PasteConfig(); err != nil {
-			t.Fatal(err)
+		if err := s.PasteConfig(); !errors.Is(err, ErrCancelled) {
+			t.Errorf("a cancel returned %v, want ErrCancelled", err)
 		}
 	}
 	if got := cfgRead(t, s.UserConfig); got != "ENVSETUP_SHELL=zsh\n" {
@@ -457,8 +457,8 @@ func TestPasteConfigShellFileSavesNothing(t *testing.T) {
 		msg     string
 	}{
 		{"empty text", []string{" \n", "shell"}, nil, "warn: The text is empty, so envsetup saved nothing."},
-		{"cancelled name", []string{"x=1", "shell", cancel}, nil, ""},
-		{"empty name", []string{"x=1", "shell", ""}, nil, ""},
+		{"cancelled name", []string{"x=1", "shell", cancel}, ErrCancelled, "plain: Nothing saved."},
+		{"empty name", []string{"x=1", "shell", ""}, ErrCancelled, "plain: Nothing saved."},
 		{"bad name", []string{"x=1", "shell", "../x"}, nil, `warn: "../x" is not a file name, so envsetup saved nothing.`},
 		{"syntax error", []string{"if true", "shell", "a"}, ErrFailed, "fail: The text has an error in bash, so envsetup saved nothing:"},
 		{"exit", []string{"exit 0", "shell", "a"}, ErrFailed, "fail: The text stops before its end in bash, for example at an exit."},

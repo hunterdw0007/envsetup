@@ -259,7 +259,7 @@ envsetup is a Go program: `cmd/envsetup`, `internal/setup` and `internal/ui`.
   In a dry run, it describes the change with `s.Would` instead.
   The smoke test's dry-run scenarios take a snapshot of `$HOME` and fail on any write.
   So the smoke test catches a missing check.
-- Each menu action that changes the machine shows a screen of its changes first (issue #56).
+- Each menu action that changes the machine shows a screen of its changes first.
   The user accepts or declines the changes on that screen.
   [ADR 0016](docs/adr/0016-confirm-screen.md) explains the design.
   `Setup.confirmed` (`internal/setup/confirm.go`) runs the action as a dry run first.

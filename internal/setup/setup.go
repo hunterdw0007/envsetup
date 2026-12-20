@@ -38,10 +38,14 @@ type Setup struct {
 	UserConfig string
 	Clone      string
 
-	Cfg      *Config
-	warned   string
-	asked    string
-	startEnv []string
+	Cfg       *Config
+	warned    string
+	asked     string
+	firstFail string
+	nextSteps []string
+	planning  bool
+	accepted  []string
+	startEnv  []string
 }
 
 var ErrFailed = errors.New("step failed")
@@ -94,7 +98,12 @@ func (s *Setup) Success(lines ...string) { s.UI.Print(ui.Success, lines...) }
 
 func (s *Setup) Warn(lines ...string) { s.UI.Print(ui.Warn, lines...) }
 
-func (s *Setup) Fail(lines ...string) { s.UI.Print(ui.Fail, lines...) }
+func (s *Setup) Fail(lines ...string) {
+	if s.firstFail == "" && len(lines) > 0 {
+		s.firstFail = lines[0]
+	}
+	s.UI.Print(ui.Fail, lines...)
+}
 
 func (s *Setup) Note(lines ...string) { s.UI.Print(ui.Note, lines...) }
 
@@ -106,6 +115,11 @@ func HasCmd(name string) bool {
 func (s *Setup) Cmd(name string, args ...string) *exec.Cmd {
 	c := exec.Command(name, args...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if tty := s.terminal(); tty != nil {
+		c.Stdin, c.Stdout, c.Stderr = tty, tty, tty
+		c.ExtraFiles = []*os.File{tty}
+		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 3}
+	}
 	c.Env = s.Environ()
 	return c
 }
@@ -134,7 +148,11 @@ func (s *Setup) Quiet(name string, args ...string) error {
 func (s *Setup) Environ() []string { return s.environ(os.Environ()) }
 
 func (s *Setup) environ(base []string) []string {
-	return append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp)
+	env := append(slices.Clip(base), "ENVSETUP_ROOT="+s.Root, "ENVSETUP_TMP="+s.Tmp, "ENVSETUP_MENU_CONFIG="+s.MenuFile())
+	if s.DryRun && readlink(s.State+"/config.sh") == s.Clone+"/config.sh" {
+		env = append(env, "ENVSETUP_REPO_CONFIG="+s.UserConfig)
+	}
+	return env
 }
 
 var geteuid = os.Geteuid
@@ -215,4 +233,11 @@ func exitCode(err error) int {
 		return 1
 	}
 	return 0
+}
+
+func (s *Setup) terminal() *os.File {
+	if s.UI == nil {
+		return nil
+	}
+	return s.UI.Terminal()
 }

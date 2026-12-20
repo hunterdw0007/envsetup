@@ -150,6 +150,26 @@ func TestPackageManagers(t *testing.T) {
 			t.Errorf("calls = %q, want nix profile install nixpkgs#vim", got)
 		}
 	})
+	t.Run("tag for another manager", func(t *testing.T) {
+		sandbox(t)
+		f := fakeCommands(t)
+		onlyManager(f, "brew")
+		s := &Setup{Root: os.Getenv("ENVSETUP_FILES"), Tmp: t.TempDir()}
+		c := s.Lib("envsetup::pkg_install", "brew", "apt:foo", "bsdextrautils", "brew:jq")
+		var stderr strings.Builder
+		c.Stderr = &stderr
+		if err := c.Run(); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"Skipping apt:foo: envsetup installs it only with apt.", "Skipping bsdextrautils: brew needs no package for it."} {
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("no %q in stderr:\n%s", want, stderr.String())
+			}
+		}
+		if got := pkgCalls(f, "brew"); !slices.Contains(got, "brew install jq") {
+			t.Errorf("calls = %q, want brew install jq", got)
+		}
+	})
 }
 
 func TestPkgInstalled(t *testing.T) {
@@ -203,14 +223,18 @@ func TestInstallPackages(t *testing.T) {
 		t.Fatalf("the home profile resolved only %q", names)
 	}
 	install := "apt-get install -y " + strings.Join(names, " ")
+	fakeScript(t, f, "dpkg-query", "[ \"$3\" = "+names[0]+" ] && echo 'install ok installed'\nexit 0\n")
 
 	s.DryRun = true
 	before := snapshotHome(t)
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("note:   would install %d packages with apt (as root), and skip the ones already installed: %s", len(names), strings.Join(names, " "))
-	if !slices.Equal(u.log, []string{want}) {
+	want := []string{
+		fmt.Sprintf("note:   would install %d packages with apt (as root): %s", len(names)-1, strings.Join(names[1:], " ")),
+		"note:   already installed (1): " + names[0],
+	}
+	if !slices.Equal(u.log, want) {
 		t.Errorf("dry run log = %q, want %q", u.log, want)
 	}
 	if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
@@ -303,6 +327,7 @@ func TestInstallPackagesDNF(t *testing.T) {
 	fakeOSRelease(t, s, map[string]string{"ID": "fedora"})
 	onlyManager(f, "dnf")
 	f.set("sudo", fakeCmd{Real: "/usr/bin/env"})
+	f.set("rpm", fakeCmd{Code: 1})
 	s.DryRun = true
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
@@ -314,7 +339,7 @@ func TestInstallPackagesDNF(t *testing.T) {
 	if err := s.InstallPackages(); err != nil {
 		t.Fatal(err)
 	}
-	got := pkgCalls(f, "dnf", "rpm")
+	got := slices.DeleteFunc(pkgCalls(f, "dnf", "rpm"), func(c string) bool { return strings.HasPrefix(c, "rpm -q --whatprovides ") })
 	if len(got) != 1 || !strings.HasPrefix(got[0], "dnf install -y ") || !slices.Contains(strings.Fields(got[0]), "vim-enhanced") {
 		t.Errorf("calls = %q, want one dnf install with vim-enhanced and no EPEL check on Fedora", got)
 	}
@@ -409,6 +434,76 @@ func TestRunInstallers(t *testing.T) {
 	s.Cfg.ResolvedInstallers = nil
 	if err := s.RunInstallers(); err != nil || !pkgLogged(u, "No installers for home.") {
 		t.Errorf("no installers: %v, log %q", err, u.log)
+	}
+}
+
+func TestRunInstallersFromConfigRepo(t *testing.T) {
+	for _, tc := range []struct{ profile, mode string }{{"home", "full"}, {"work", "full"}, {"work", "lite"}} {
+		t.Run(tc.profile+"/"+tc.mode, func(t *testing.T) {
+			s, u, f := newTestSetup(t, tc.profile, tc.mode)
+			f.passThrough("git")
+			if len(s.Cfg.InstallerDirs) != 2 {
+				t.Fatalf("InstallerDirs without a clone = %q, want the two defaults", s.Cfg.InstallerDirs)
+			}
+			dir := s.Clone + "/installers"
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mine := fakeInstaller(t, dir, "mine.sh", 0)
+			writeTestFile(t, s.UserConfig, "ENVSETUP_SKIP=("+strings.Join(installerNames(s.Cfg.ResolvedInstallers), " ")+")\n")
+			cfg, err := s.Load(tc.profile, tc.mode, s.UserConfig, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.Cfg = cfg
+			if !slices.Equal(cfg.InstallerDirs[2:], []string{dir}) || !slices.Equal(cfg.ResolvedInstallers, []string{mine}) {
+				t.Fatalf("InstallerDirs = %q, ResolvedInstallers = %q, want %s last", cfg.InstallerDirs, cfg.ResolvedInstallers, dir)
+			}
+
+			before := snapshotHome(t)
+			s.DryRun = true
+			if err := s.RunInstallers(); err != nil {
+				t.Fatal(err)
+			}
+			if d := diffSnapshots(before, snapshotHome(t)); len(d) > 0 {
+				t.Errorf("dry run wrote %q", d)
+			}
+			s.DryRun = false
+			if err := s.RunInstallers(); err != nil {
+				t.Fatal(err)
+			}
+			ran, _ := os.ReadFile(dir + "/ran")
+			if s.Lite() {
+				if len(ran) > 0 || !pkgLogged(u, "runs no installers") {
+					t.Errorf("lite ran %q, log %q", ran, u.log)
+				}
+				return
+			}
+			if string(ran) != "mine.sh\n" || !pkgLogged(u, "would run 1 installer scripts, and each one skips a tool that is already installed: mine") {
+				t.Errorf("ran %q, log %q", ran, u.log)
+			}
+		})
+	}
+}
+
+func TestResolvedInstallersOnce(t *testing.T) {
+	s, _, f := newTestSetup(t, "home", "full")
+	f.passThrough("git")
+	dir := s.Clone + "/installers"
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := fakeInstaller(t, dir, "mine.sh", 0)
+	writeTestFile(t, s.UserConfig, `ENVSETUP_INSTALLER_DIRS+=("$ENVSETUP_STATE/repo/installers")`+"\n")
+	cfg, err := s.Load("home", "full", s.UserConfig, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.InstallerDirs[2:], []string{dir, dir}) {
+		t.Fatalf("InstallerDirs = %q, want %s twice", cfg.InstallerDirs, dir)
+	}
+	if n := strings.Count(strings.Join(cfg.ResolvedInstallers, "\n"), mine); n != 1 {
+		t.Errorf("ResolvedInstallers = %q, want %s once", cfg.ResolvedInstallers, mine)
 	}
 }
 

@@ -85,6 +85,7 @@ func TestXDGTidy(t *testing.T) {
 	want := []string{
 		"note:   would move ~/.bar to ~/.local/share/bar",
 		"note:   would move ~/.foorc to ~/.config/foo/foorc and export FOORC",
+		"note:   Uninstall moves them back.",
 	}
 	if !slices.Equal(u.log, want) {
 		t.Errorf("dry run log = %q, want %q", u.log, want)

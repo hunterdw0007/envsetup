@@ -26,23 +26,32 @@ if [[ $- == *i* ]]; then
 		done
 	fi
 fi
-# shellcheck source=/dev/null # the user's own file
-[[ -f "$ENVSETUP_STATE/config.sh" ]] && source "$ENVSETUP_STATE/config.sh"
+# shellcheck source=/dev/null # envsetup writes this file
+[[ -f "$ENVSETUP_STATE/menu.sh" ]] && source "$ENVSETUP_STATE/menu.sh"
+if [[ -f "$ENVSETUP_STATE/config.sh" ]] && ! [[ " ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " == *" config.sh "* &&
+	"$ENVSETUP_STATE/config.sh" -ef "$ENVSETUP_STATE/repo/config.sh" ]]; then
+	# shellcheck source=/dev/null # the user's own file
+	source "$ENVSETUP_STATE/config.sh"
+fi
 
 if [[ $- == *i* ]]; then
-	_envsetup_ext=bash
-	if [[ -n "${ZSH_VERSION:-}" ]]; then
-		_envsetup_ext=zsh
-		eval '_envsetup_files=("$ENVSETUP_STATE/shell.d"/*(N))'
-	else
-		_envsetup_files=("$ENVSETUP_STATE/shell.d"/*)
-	fi
-	for _envsetup_f in "${_envsetup_files[@]}"; do
-		if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") ]]; then
-			# shellcheck disable=SC1090 # the user's own files
-			source "$_envsetup_f"
+	for _envsetup_d in "$ENVSETUP_STATE/repo/shell.d" "$ENVSETUP_STATE/shell.d"; do
+		[[ -d "$_envsetup_d" ]] || continue
+		_envsetup_ext=bash
+		if [[ -n "${ZSH_VERSION:-}" ]]; then
+			_envsetup_ext=zsh
+			eval '_envsetup_files=("$_envsetup_d"/*(N))'
+		else
+			_envsetup_files=("$_envsetup_d"/*)
 		fi
+		for _envsetup_f in "${_envsetup_files[@]}"; do
+			if [[ -f "$_envsetup_f" && ("$_envsetup_f" == *.sh || "$_envsetup_f" == *."$_envsetup_ext") &&
+				" ${ENVSETUP_CONFIG_REPO_SKIP[*]:-} " != *" ${_envsetup_f#"$ENVSETUP_STATE/repo/"} "* ]]; then
+				# shellcheck disable=SC1090 # the user's own files
+				source "$_envsetup_f"
+			fi
+		done
 	done
 fi
 
-unset _envsetup_files _envsetup_f _envsetup_ext
+unset _envsetup_files _envsetup_f _envsetup_ext _envsetup_d

@@ -172,7 +172,7 @@ func mainTest(t *testing.T) (home string, f *fakes, tmpLeft func()) {
 
 func TestMainDryRun(t *testing.T) {
 	home, _, tmpLeft := mainTest(t)
-	scriptUI(t, []string{"Quit"}, nil)
+	scriptUI(t, []string{"quit"}, nil)
 	before := snapshotHome(t)
 	if got := Main([]string{"--dry-run"}, ""); got != 0 {
 		t.Errorf("Main(--dry-run) = %d, want 0", got)
@@ -208,9 +208,15 @@ func TestMainUninstall(t *testing.T) {
 	}
 	tmpLeft()
 
+	if err := os.WriteFile(rc, []byte("mine\n"+RCBegin+"\nx\n"+RCEnd+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	scriptUI(t, nil, []string{"no"})
 	if got := Main([]string{"--uninstall"}, ""); got != 0 {
 		t.Errorf("Main(--uninstall) cancelled = %d, want 0", got)
+	}
+	if b, _ := os.ReadFile(rc); !strings.Contains(string(b), RCBegin) {
+		t.Errorf(".bashrc = %q, want the block kept after a no", b)
 	}
 }
 
@@ -241,7 +247,7 @@ func TestMainConfig(t *testing.T) {
 	if err := os.WriteFile(extra, []byte("ENVSETUP_SMOKE_EXTRA=1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	scriptUI(t, []string{"Quit"}, nil)
+	scriptUI(t, []string{"quit"}, nil)
 	if got := Main([]string{"--config", extra}, ""); got != 0 {
 		t.Errorf("Main(--config) = %d, want 0", got)
 	}

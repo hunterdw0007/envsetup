@@ -67,6 +67,7 @@ func Main(args []string, version string) int {
 	defer removeTemp()
 
 	s := &Setup{UI: ui.New(), startEnv: os.Environ()}
+	defer s.UI.Close()
 	s.paths()
 	root, err := s.root()
 	if err != nil {
@@ -147,10 +148,11 @@ func Main(args []string, version string) int {
 		s.UserConfig = s.StateDir + "/config.sh"
 	}
 
-	s.UI.Print(ui.Title, "envsetup "+s.Version)
+	title := []string{"envsetup " + s.Version}
 	if s.DryRun {
-		s.Note("Dry run: envsetup saves, installs and links nothing. Your choices and config edits last until you quit.")
+		title = append(title, "Dry run: nothing changes")
 	}
+	s.UI.Print(ui.Title, title...)
 	if uninstall {
 		s.LoadConfig(s.ReadState("profile", ""), s.ReadState("mode", "full"))
 		if err := s.Uninstall(); err != nil && !errors.Is(err, ErrCancelled) {
@@ -240,7 +242,7 @@ func copyTree(src, dst string) {
 func (s *Setup) RunStep(step func() error) {
 	s.asked = ""
 	err := step()
-	if err == nil {
+	if err == nil || errors.Is(err, ErrCancelled) {
 		return
 	}
 	var ee *exec.ExitError

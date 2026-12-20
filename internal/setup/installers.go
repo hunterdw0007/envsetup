@@ -2,7 +2,6 @@ package setup
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -15,7 +14,7 @@ func (s *Setup) RunInstallers() error {
 		return nil
 	}
 	if s.Cfg.InstallersErr != "" {
-		fmt.Fprintln(os.Stderr, s.Cfg.InstallersErr)
+		s.Warn(s.Cfg.InstallersErr)
 	}
 	scripts := s.Cfg.ResolvedInstallers
 	names := installerNames(scripts)
@@ -30,7 +29,7 @@ func (s *Setup) RunInstallers() error {
 		if err != nil {
 			continue
 		}
-		if had != "" && had != pin {
+		if updateWaiting(had, pin) {
 			updates = append(updates, name+" "+had+" → "+pin)
 		}
 	}

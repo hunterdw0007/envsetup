@@ -12,8 +12,12 @@ import (
 )
 
 func (s *Setup) SyncConfigRepo() error {
-	url := configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO"))
+	return s.syncConfigRepo(configRepoURL(os.Getenv("ENVSETUP_CONFIG_REPO")))
+}
+
+func (s *Setup) syncConfigRepo(url string) error {
 	repo, link := s.Clone, s.State+"/config.sh"
+	cloned := false
 	switch {
 	case isDir(repo + "/.git"):
 		origin, _ := output(s.Cmd("git", "-C", repo, "remote", "get-url", "origin"), true)
@@ -30,25 +34,36 @@ func (s *Setup) SyncConfigRepo() error {
 		if s.DryRun {
 			s.Would("ask to pull " + repo)
 		} else if yes, _ := s.UI.Confirm("Pull your config repo ("+repo+") before the menu opens?", false); yes {
+			head, _ := output(s.Cmd("git", "-C", repo, "rev-parse", "HEAD"), true)
 			if s.Run("git", "-C", repo, "pull", "-q", "--ff-only") != nil {
 				s.Warn("Couldn't pull " + repo + ". Commit and push your edits there, or undo them. envsetup uses the config.sh that it has.")
+			} else {
+				s.listPulled(head)
 			}
 		}
 	case url != "":
 		if s.DryRun {
 			s.Would("clone " + url + " into " + repo)
 			s.Would("link " + link + " to " + repo + "/config.sh")
-			return nil
+			return s.linkRepoMenu(true)
 		}
 		if s.Run("git", "clone", "-q", "--", url, repo) != nil {
-			s.Warn("Couldn't clone " + url + ". Check ENVSETUP_CONFIG_REPO, then run setup again. The menu opens without your repo.")
-			return nil
+			s.Warn("Couldn't clone " + url + ". Check the URL, then try again. envsetup goes on without your repo.")
+			return s.unlinkGoneMenu()
 		}
 		s.Success("Cloned " + url + " into " + repo)
+		cloned = true
 	default:
-		return nil
+		return s.unlinkGoneMenu()
 	}
+	if err := s.linkRepoConfig(); err != nil {
+		return err
+	}
+	return s.linkRepoMenu(cloned)
+}
 
+func (s *Setup) linkRepoConfig() error {
+	repo, link := s.Clone, s.State+"/config.sh"
 	if !isFile(repo + "/config.sh") {
 		s.Warn(repo + " has no config.sh, so envsetup links none.")
 		return nil
@@ -233,7 +248,7 @@ func (s *Setup) EditConfig() error {
 	if err := s.Run(args[0], args[1:]...); err != nil {
 		return err
 	}
-	if !s.checkConfig(file, file+" has an error. Run envsetup config, or select Edit config, to fix it:", "bash") {
+	if !s.checkConfig(file, file+" has an error. Run envsetup config, or select Edit config under Config, to fix it:", "bash") {
 		return ErrFailed
 	}
 	s.showChanges(before, s.SettingsOf(file))
@@ -266,18 +281,23 @@ func copyFile(src, dst string) error {
 func (s *Setup) PasteConfig() error {
 	text, ok := s.UI.Write("Paste your settings or shell code.")
 	if !ok {
-		return nil
+		return s.pasteCancelled()
 	}
 	choice, ok := s.UI.Choose("Where does the text go?",
 		ui.Option{Value: "settings", Desc: "the end of config.sh"},
 		ui.Option{Value: "shell", Desc: "a new file in shell.d, next to config.sh"})
 	if !ok {
-		return nil
+		return s.pasteCancelled()
 	}
 	if choice == "shell" {
 		return s.addShellFile(text)
 	}
 	return s.addConfig(text)
+}
+
+func (s *Setup) pasteCancelled() error {
+	s.Say("Nothing saved.")
+	return ErrCancelled
 }
 
 func cleanText(text string) string {
@@ -300,7 +320,7 @@ func (s *Setup) addShellFile(text string) error {
 	}
 	name, ok := s.UI.Input("aliases.sh", "File name. New bash and zsh shells load .sh files. Only bash loads .bash, and only zsh loads .zsh.")
 	if !ok || name == "" {
-		return nil
+		return s.pasteCancelled()
 	}
 	if !shellFileName.MatchString(name) {
 		s.Warn(`"` + name + `" is not a file name, so envsetup saved nothing. Use letters, digits, dots, dashes and underscores.`)
@@ -338,7 +358,7 @@ func (s *Setup) addShellFile(text string) error {
 			return ErrFailed
 		}
 	}
-	if s.DryRun {
+	if s.DryRun && !s.planning {
 		s.Warn("A dry run does not run the text. It checks only the syntax.",
 			"A real run also checks that the text runs to its end.")
 	}
@@ -393,7 +413,7 @@ func (s *Setup) addConfig(text string) error {
 	}
 	var old []byte
 	if isFile(s.UserConfig) {
-		if !s.checkConfig(s.UserConfig, "config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config, to fix it:", "bash") {
+		if !s.checkConfig(s.UserConfig, "config.sh already has an error, so envsetup saved nothing. Run envsetup config, or select Edit config under Config, to fix it:", "bash") {
 			return ErrFailed
 		}
 		var err error
@@ -414,8 +434,10 @@ func (s *Setup) addConfig(text string) error {
 	}
 	if s.DryRun {
 		s.Would("add the text to the end of config.sh")
-		s.Warn("A dry run does not run the text. It checks only the syntax.",
-			"A real run also checks that config.sh runs to its end.", "Then it shows the changed settings.")
+		if !s.planning {
+			s.Warn("A dry run does not run the text. It checks only the syntax.",
+				"A real run also checks that config.sh runs to its end.", "Then it shows the changed settings.")
+		}
 		return nil
 	}
 	before := s.SettingsOf(s.UserConfig)
@@ -453,7 +475,7 @@ func syntaxError(err, file string) string {
 	return strings.ReplaceAll(err, file+":", "line ")
 }
 
-var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Installer dirs"}
+var settingLabels = []string{"Packages", "Extras", "Skip", "Shell", "XDG ninja", "Git config", "Git skip", "Installer dirs", "Config repo skip", "Config repo push"}
 
 func (s *Setup) showChanges(before, after string) {
 	if after == "" {

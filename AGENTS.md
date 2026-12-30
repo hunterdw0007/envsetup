@@ -321,8 +321,14 @@ envsetup is a Go program: `cmd/envsetup`, `internal/setup` and `internal/ui`.
   It uses `RELEASE_TOKEN`, so CI runs on the PR.
   It also starts the distros workflow on the PR's branch.
   To get a bump PR now, run the workflow from the Actions tab.
-- Before you merge a bump PR, check the distros run and the list of changes.
-  The same version with new checksums means the project replaced a release's files.
+- A bump PR merges itself after CI and the distros run pass.
+  The `merge` job in `distros.yml` waits for CI, then merges the PR.
+  [ADR 0020](docs/adr/0020-automatic-merge-of-bump-prs.md) explains why.
+- A failed check leaves the bump PR open.
+  To try again, run the distros workflow on the `bump-versions` branch with `merge` on.
+- A person merges a bump PR that has the same version with new checksums.
+  That change means the project replaced a release's files.
+  Find out why before you merge.
 - A bump PR is a `fix(installers): ...`, so it makes a release.
 - `RELEASE_TOKEN` needs write access to Contents, Pull requests and Actions.
 - The `drop-eol-distros` workflow runs on the 2nd of each month.
@@ -416,6 +422,8 @@ On pushes to `main`, it also runs `release` after `shell-checks`, `smoke`, `go` 
   To run it locally, put `cz` on your PATH.
   It also runs `tests/eol.sh`.
   That script tests `drop-eol-distros.sh` and its PR step against fixed data and a local test remote.
+  It also runs `tests/bump.sh`.
+  That script tests the awscli lookup, and which bump PRs may merge themselves.
   It also runs `tests/distros-report.sh`.
   That script tests the report and the exit status of `tests/distros/run.sh` with a fake docker.
 - `go` checks the format with `gofmt`, runs `go vet` and `go test`, and builds for `amd64` and `arm64`.

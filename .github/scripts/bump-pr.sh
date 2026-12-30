@@ -10,6 +10,8 @@ server=${GITHUB_SERVER_URL:-https://github.com}
 branch=${BUMP_BRANCH:-bump-versions}
 file=${BUMP_FILE:-installers/versions.txt}
 title=${BUMP_TITLE:-"fix(installers): bump pinned tool versions"}
+merge=${BUMP_MERGE:-false}
+if grep -qF 'same version, other checksums' "$changes"; then merge=false; fi
 
 if git diff --quiet -- "$file"; then
 	echo "$file has no changes."
@@ -50,17 +52,25 @@ trap 'rm -f "$body"' EXIT
 if [[ -n "${BUMP_BODY:-}" ]]; then
 	cp "$BUMP_BODY" "$body"
 else
+	if "$merge"; then
+		how="This PR merges itself after CI and the distros run pass. If one of them fails, the PR stays open."
+	else
+		how="A person must merge this PR. The list below says why."
+	fi
 	cat >"$body" <<EOF
 This is the weekly bump of \`installers/versions.txt\`, from \`.github/scripts/bump-versions.sh\`.
 It has the newest release of each tool.
 It also has the sha256 that each project publishes for each download.
+
+$how
 
 $(<"$changes")
 
 ## Test plan
 - [ ] CI passes. The smoke test checks that every pinned name has a line and hashes.
 - [ ] The [distros run on \`$branch\`]($server/$repo/actions/workflows/distros.yml?query=branch%3A$branch) installed the work profile's tools from these pins on every distro. The tools are kubectl, helm, gh, terraform and awscli.
-- [ ] I read the release notes of each new major version. I checked for changes that break how people use the tool. The distros run does not cover the extras (k9s, lazygit, mise, starship, uv, yq).
+
+No check installs the extras (k9s, lazygit, mise, starship, uv, yq).
 
 The script writes this PR again each week while it is open. It replaces any edits pushed to \`$branch\`.
 EOF
@@ -70,6 +80,6 @@ if [[ -n "$(gh pr list --repo "$repo" --head "$branch" --state open --json numbe
 else
 	gh pr create --repo "$repo" --base main --head "$branch" --title "$title" --body-file "$body"
 fi
-if ! gh workflow run distros.yml --repo "$repo" --ref "$branch"; then
+if ! gh workflow run distros.yml --repo "$repo" --ref "$branch" -f merge="$merge"; then
 	echo "::warning::Couldn't start the distros workflow on $branch. Check that the token has Actions: write. Then start the workflow by hand."
 fi

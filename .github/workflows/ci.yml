@@ -57,6 +57,9 @@ jobs:
       - name: tests/eol.sh
         run: tests/eol.sh
 
+      - name: tests/bump.sh
+        run: tests/bump.sh
+
       - name: tests/distros-report.sh
         run: tests/distros-report.sh
 

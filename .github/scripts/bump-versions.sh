@@ -30,8 +30,8 @@ pin_ohmyzsh() {
 
 pin_awscli() {
 	local v
-	v=$(git ls-remote --tags --refs https://github.com/aws/aws-cli 'refs/tags/2.*' | sed 's#.*/##' | sort -V | tail -n 1)
-	printf %s "${v:?no 2.x tags in aws/aws-cli}"
+	v=$(git ls-remote --tags --refs https://github.com/aws/aws-cli 'refs/tags/2.*' | sed -nE 's#.*/(2\.[0-9]+\.[0-9]+)$#\1#p' | sort -V | tail -n 1)
+	printf %s "${v:?no 2.x.y tags in aws/aws-cli}"
 }
 
 pin_gh() {

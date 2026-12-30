@@ -11,7 +11,7 @@
 # envsetup checks awscli against AWS's signing key instead, so awscli has no hashes.
 # For ohmyzsh, the version is the commit of ohmyzsh/ohmyzsh whose tools/install.sh runs.
 ohmyzsh aa66aabd6b64e90c66d9e177bcd0d8e01c0201a5
-awscli 2.45.0-credsd-preview
+awscli 2.44.10
 gh 2.108.0 linux-amd64=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e linux-arm64=46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02
 helm 4.3.3 linux-amd64=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-arm64=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
 kubectl 1.38.0 linux-amd64=1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd linux-arm64=221b7e17e75568a6b65f8c73e8c2db5392784c0083328b83e9c80e603817eee0

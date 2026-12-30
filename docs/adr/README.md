@@ -26,6 +26,7 @@ ADRs 0003 to 0014 hold the decisions that code comments recorded before ADR 0002
 | [0012](0012-xdg-moves.md) | Moving dotfiles to XDG folders | accepted |
 | [0013](0013-terminal-ui.md) | The terminal UI | accepted |
 | [0014](0014-test-strategy.md) | The test strategy | accepted |
+| [0020](0020-automatic-merge-of-bump-prs.md) | Automatic merge of bump PRs | proposed |
 
 ## Write a new ADR
 

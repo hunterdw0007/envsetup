@@ -29,6 +29,7 @@ jobs:
 
       - name: Open or update the PR
         env:
+          BUMP_MERGE: "true"
           PUSH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: .github/scripts/bump-pr.sh "$RUNNER_TEMP/changes.md"

@@ -13,6 +13,11 @@ on:
         description: Packages and installers to skip, as in ENVSETUP_SKIP
         required: false
         default: ""
+      merge:
+        description: Merge this branch's PR after this run and CI pass
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +60,33 @@ jobs:
         with:
           name: distros-report
           path: ${{ runner.temp }}/distros-report
+
+  merge:
+    needs: distros
+    if: github.event_name == 'workflow_dispatch' && inputs.merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      checks: read
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Wait for CI on the same commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in ci.yml commits.yml; do
+            id=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event pull_request --limit 1 \
+              --json databaseId --jq '.[].databaseId')
+            [[ -n $id ]] || { echo "::error::$workflow has no run for $GITHUB_SHA."; exit 1; }
+            gh run watch "$id" --compact --interval 30 --exit-status
+          done
+
+      - name: Merge the PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh pr merge "$GITHUB_REF_NAME" --squash --match-head-commit "$GITHUB_SHA"
 
   report-failure:
     needs: distros

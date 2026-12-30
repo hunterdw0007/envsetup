@@ -4,6 +4,12 @@ Every release of envsetup, newest first, with what changed in it. CI writes each
 from the commits on `main` when it releases them (see "Releases" in AGENTS.md), so
 don't edit this file by hand.
 
+## v2.0.10 (2026-12-30)
+
+### Fixes
+
+- **installers**: pin awscli to a final release and merge bump PRs automatically (#268)
+
 ## v2.0.9 (2026-12-30)
 
 ### Fixes

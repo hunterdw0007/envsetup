@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"charm.land/huh/v2"
 )
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -70,6 +72,48 @@ func TestDumbTerminal(t *testing.T) {
 	if got, ok := keys("j\r").Choose("Pick", Options("a", "b")...); ok {
 		t.Errorf("Choose with no number before the end of input: got (%q, true), want a cancel", got)
 	}
+}
+
+func TestDumbTerminalEndOfInput(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	for _, input := range []string{"bad\n", "0", "3", "-1"} {
+		if got, ok := keys(input).Choose("Pick", Options("a", "b")...); ok {
+			t.Errorf("Choose %q: got %q, want a cancel", input, got)
+		}
+	}
+	if got, ok := keys("2").Choose("Pick", Options("a", "b")...); !ok || got != "b" {
+		t.Errorf("Choose 2 without a newline: got (%q, %v), want (b, true)", got, ok)
+	}
+}
+
+type brokenInput struct{}
+
+func (brokenInput) Read([]byte) (int, error) {
+	panic(io.ErrUnexpectedEOF)
+}
+
+func TestDumbTerminalKeepsInputPanics(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	defer func() {
+		if got := recover(); got != io.ErrUnexpectedEOF {
+			t.Errorf("got panic %v, want %v", got, io.ErrUnexpectedEOF)
+		}
+	}()
+	term{in: brokenInput{}, out: io.Discard}.Choose("Pick", Options("a", "b")...)
+}
+
+func TestRunKeepsFormPanics(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	const bug = "validation bug"
+	field := huh.NewSelect[string]().Options(huh.NewOption("a", "a")).Validate(func(string) error {
+		panic(bug)
+	})
+	defer func() {
+		if got := recover(); got != bug {
+			t.Errorf("got panic %v, want %q", got, bug)
+		}
+	}()
+	keys("1").run(field)
 }
 
 func TestChoose(t *testing.T) {

@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -57,12 +59,7 @@ func keyMap() *huh.KeyMap {
 	return km
 }
 
-func (t term) run(field huh.Field) (ok bool) {
-	defer func() {
-		if recover() != nil {
-			ok = false
-		}
-	}()
+func (t term) run(field huh.Field) bool {
 	f := huh.NewForm(huh.NewGroup(field)).
 		WithProgramOptions(tea.WithWindowSize(80, 24)).
 		WithKeyMap(keyMap()).WithShowHelp(true).WithOutput(t.out)
@@ -78,6 +75,17 @@ func (t term) run(field huh.Field) (ok bool) {
 
 var desc = lipgloss.NewStyle().Foreground(grey)
 
+type choiceInput struct {
+	io.Reader
+	ended bool
+}
+
+func (in *choiceInput) Read(p []byte) (int, error) {
+	n, err := in.Reader.Read(p)
+	in.ended = err == io.EOF
+	return n, err
+}
+
 func (t term) Choose(header string, options ...Option) (string, bool) {
 	var choice string
 	opts := make([]huh.Option[string], len(options))
@@ -91,6 +99,18 @@ func (t term) Choose(header string, options ...Option) (string, bool) {
 	sel := huh.NewSelect[string]().Options(opts...).Value(&choice)
 	if header != "" {
 		sel = sel.Title(header)
+	}
+	if os.Getenv("TERM") == "dumb" {
+		in := &choiceInput{Reader: cmp.Or[io.Reader](t.in, os.Stdin)}
+		t.in = in
+		defer func() {
+			if p := recover(); p != nil {
+				err, ok := p.(runtime.Error)
+				if !in.ended || !ok || !strings.HasPrefix(err.Error(), "runtime error: index out of range") {
+					panic(p)
+				}
+			}
+		}()
 	}
 	if !t.run(sel) {
 		return "", false
